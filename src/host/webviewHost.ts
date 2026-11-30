@@ -563,8 +563,8 @@ export class JishoViewProvider
         }
         return {};
       },
-      // oxlint-disable-next-line typescript/require-await -- `Handlers` must return a Promise, and this answer is synchronous; `Promise.resolve` instead trips unicorn/no-useless-promise-resolve-reject
-      getRecentSearches: async () => recent(),
+      // oxlint-disable-next-line unicorn/no-useless-promise-resolve-reject -- `Handlers` must return a Promise and this answer is synchronous; without `Promise.resolve`, `require-await` reports the function instead
+      getRecentSearches: async () => Promise.resolve(recent()),
       recordRecentSearch: async ({ query, headword }) => {
         await recordRecent(context, { query, headword });
         return recent();
