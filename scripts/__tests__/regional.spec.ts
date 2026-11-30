@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 import {
   buildGroups,
   parseCMap,
@@ -86,16 +86,19 @@ const glyphs = (
   table: Record<string, Tuple<number>>
 ): Tuple<Map<number, number>> => {
   const maps = noGlyphs();
-  for (const [char, ids] of Object.entries(table))
-    for (const [region, id] of ids.entries())
+  for (const [char, ids] of Object.entries(table)) {
+    for (const [region, id] of ids.entries()) {
       maps[region]?.set(char.codePointAt(0) ?? 0, id);
+    }
+  }
   return maps;
 };
 
 const group = (groups: RegionalGroup[], key: string): RegionalGroup => {
   const found = groups.find((g) => g.key === key);
-  if (!found)
+  if (!found) {
     throw new Error(`no group ${key}: ${groups.map((g) => g.key).join(" ")}`);
+  }
   return found;
 };
 
@@ -124,10 +127,10 @@ describe("source parsing", () => {
     const cmap = parseCMap(
       "1 begincidrange\n<4e00> <4e02> 100\nendcidrange\n1 begincidchar\n<4e10> 7\nendcidchar"
     );
-    expect(cmap.get(0x4e00)).toBe(100);
-    expect(cmap.get(0x4e02)).toBe(102);
-    expect(cmap.get(0x4e10)).toBe(7);
-    expect(cmap.has(0x4e03)).toBe(false);
+    expect(cmap.get(0x4e_00)).toBe(100);
+    expect(cmap.get(0x4e_02)).toBe(102);
+    expect(cmap.get(0x4e_10)).toBe(7);
+    expect(cmap.has(0x4e_03)).toBe(false);
   });
 
   it("reads the Unihan fields the lists and stroke counts need", () => {
@@ -250,6 +253,17 @@ describe("glyph signatures", () => {
   });
 });
 
+const input = (hk: string) => ({
+  opencc: opencc({
+    st: { 举: "舉" },
+    ts: { 舉: "举" },
+    jpShinjitai: { 挙: "擧 舉" }
+  }),
+  lists: lists({ cn: "举", hk, tw: "舉", jp: "挙" }),
+  sans: noGlyphs(),
+  serif: noGlyphs()
+});
+
 // ── Grouping ──────────────────────────────────────────────────────────────────────────────────────
 
 describe("grouping", () => {
@@ -280,16 +294,6 @@ describe("grouping", () => {
   it("treats two Hong Kong code points with one list index as one entry", () => {
     // WHY: Unihan gives Hong Kong's list index to the list's character and to its variant code
     // points (舉 and 擧). Read as two entries, 擧 becomes a group of its own that repeats 舉's.
-    const input = (hk: string) => ({
-      opencc: opencc({
-        st: { 举: "舉" },
-        ts: { 舉: "举" },
-        jpShinjitai: { 挙: "擧 舉" }
-      }),
-      lists: lists({ cn: "举", hk, tw: "舉", jp: "挙" }),
-      sans: noGlyphs(),
-      serif: noGlyphs()
-    });
     const oneEntry = buildGroups(input("舉:3374 擧:3374"));
     expect(oneEntry.map((g) => g.key)).toEqual(["舉"]);
     expect(group(oneEntry, "舉").chars).toEqual(["举", "舉", "舉", "挙"]);
@@ -463,6 +467,14 @@ describe("grouping", () => {
   });
 });
 
+const groupOf = (chars: [string, string, string, string]): RegionalGroup => ({
+  key: chars[2],
+  chars,
+  glyphSig: "0000",
+  cpSig: "0000",
+  tiers: [1, 1, 1, 1]
+});
+
 // ── Stroke counts ─────────────────────────────────────────────────────────────────────────────────
 
 describe("readings by region", () => {
@@ -476,30 +488,20 @@ describe("readings by region", () => {
       "U+4E91\tkMandarin\tyún yūn"
     ].join("\n")
   ]);
-  const group = (chars: [string, string, string, string]): RegionalGroup => ({
-    key: chars[2],
-    chars,
-    glyphSig: "0000",
-    cpSig: "0000",
-    tiers: [1, 1, 1, 1]
-  });
 
   it("gives China every reading of a polyphone, the most frequent first", () => {
     // WHY: 行 is read xíng, háng and héng; the 2013 standard lists them alphabetically, which
     // would lead with háng, the rarest, as if it were the character's main reading.
-    expect(regionalReadings(group(["行", "行", "行", "行"]), unihan)).toEqual([
-      "xíng, háng, héng",
-      "hang4, hong4",
-      "xíng",
-      null
-    ]);
+    expect(regionalReadings(groupOf(["行", "行", "行", "行"]), unihan)).toEqual(
+      ["xíng, háng, héng", "hang4, hong4", "xíng", null]
+    );
   });
 
   it("gives Taiwan its own Mandarin reading where it differs from China's", () => {
     // WHY: Unihan's second kMandarin value is Taiwan's; showing China's for Taiwan would claim
     // they read it alike.
     const [china, , taiwan] = regionalReadings(
-      group(["云", "云", "云", "云"]),
+      groupOf(["云", "云", "云", "云"]),
       unihan
     );
     expect([china, taiwan]).toEqual(["yún", "yūn"]);
@@ -508,26 +510,24 @@ describe("readings by region", () => {
   it("reads each region's own form, not the group's name", () => {
     // WHY: Hong Kong writes 學, so its Cantonese reading is 學's; China's 学 has no Unihan reading
     // in this fixture, and must not borrow 學's.
-    expect(regionalReadings(group(["学", "學", "學", "学"]), unihan)).toEqual([
-      null,
-      "hok6",
-      "xué",
-      null
-    ]);
+    expect(regionalReadings(groupOf(["学", "學", "學", "学"]), unihan)).toEqual(
+      [null, "hok6", "xué", null]
+    );
   });
+});
+
+const returnGroup = (glyphSig: string): RegionalGroup => ({
+  key: "返",
+  chars: ["返", "返", "返", "返"],
+  glyphSig,
+  cpSig: "0000",
+  tiers: [1, 1, 1, 2]
 });
 
 describe("stroke counts", () => {
   const unihan = parseUnihan([
     "U+8FD4\tkTotalStrokes\t7\nU+8457\tkTotalStrokes\t11"
   ]);
-  const returnGroup = (glyphSig: string): RegionalGroup => ({
-    key: "返",
-    chars: ["返", "返", "返", "返"],
-    glyphSig,
-    cpSig: "0000",
-    tiers: [1, 1, 1, 2]
-  });
 
   it("takes Taiwan's count from Taiwan's own data before Unihan's single count", () => {
     // WHY: Taiwan writes the "movement" radical in 4 strokes, so 返 is 8 there and 7 in China and
@@ -571,28 +571,29 @@ describe("stroke counts", () => {
 const DB_PATH = join(process.cwd(), "assets", "jisho.db");
 const describeIfDb = existsSync(DB_PATH) ? describe : describe.skip;
 
-describeIfDb("regional forms in the built database", () => {
-  const formsOf = (
-    key: string
-  ): Record<string, { char: string; strokes: number | null }> => {
-    using db = new DatabaseSync(DB_PATH, { readOnly: true });
-    const rows = db
-      .prepare(
-        `SELECT f.region, f.char, f.strokes FROM regional_forms f
-           JOIN regional_groups g ON g.id = f.group_id WHERE g.key = ?`
-      )
-      .all(key) as { region: string; char: string; strokes: number | null }[];
-    return Object.fromEntries(
-      rows.map((r) => [r.region, { char: r.char, strokes: r.strokes }])
-    );
-  };
-  const signaturesOf = (key: string): { glyph_sig: string; cp_sig: string } => {
-    using db = new DatabaseSync(DB_PATH, { readOnly: true });
-    return db
-      .prepare("SELECT glyph_sig, cp_sig FROM regional_groups WHERE key = ?")
-      .get(key) as { glyph_sig: string; cp_sig: string };
-  };
+const formsOf = (
+  key: string
+): Record<string, { char: string; strokes: number | null }> => {
+  using db = new DatabaseSync(DB_PATH, { readOnly: true });
+  const rows = db
+    .prepare(
+      `SELECT f.region, f.char, f.strokes FROM regional_forms f
+JOIN regional_groups g ON g.id = f.group_id WHERE g.key = ?`
+    )
+    .all(key) as { region: string; char: string; strokes: number | null }[];
+  return Object.fromEntries(
+    rows.map((r) => [r.region, { char: r.char, strokes: r.strokes }])
+  );
+};
 
+const signaturesOf = (key: string): { glyph_sig: string; cp_sig: string } => {
+  using db = new DatabaseSync(DB_PATH, { readOnly: true });
+  return db
+    .prepare("SELECT glyph_sig, cp_sig FROM regional_groups WHERE key = ?")
+    .get(key) as { glyph_sig: string; cp_sig: string };
+};
+
+describeIfDb("regional forms in the built database", () => {
   test("tells 晚 and 晩 apart by code point", () => {
     // WHY: Japan's 晩 is a separate code point, so a search for one never finds the other; this is
     // the difference a reader most needs pointed out.

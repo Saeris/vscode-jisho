@@ -82,8 +82,9 @@ export const formRows = (group: RegionalGroupDto): FormRow[] => {
     const strokes = group.strokes[column] ?? null;
     if (held) {
       held.columns.push(column);
-      if (strokes !== null && !held.strokes.includes(strokes))
+      if (strokes !== null && !held.strokes.includes(strokes)) {
         held.strokes.push(strokes);
+      }
       continue;
     }
     rows.push({
@@ -203,6 +204,9 @@ export interface NoteRow {
  */
 export const NOTE_SECTIONS = ["Translingual", "Japanese", "Chinese"] as const;
 
+const wiktionaryUrl = (char: string, section: string): string =>
+  `https://en.wiktionary.org/wiki/${encodeURIComponent(char)}#${section}`;
+
 /**
  * The group's Wiktionary notes by language (`NOTE_SECTIONS`), and within one in the chart's order
  * (Japan's form first). So 学 reads "Simplified from 學" first, then where Japanese がく came from,
@@ -230,9 +234,6 @@ export const noteRows = (group: RegionalGroupDto): NoteRow[] => {
       };
     });
 };
-
-const wiktionaryUrl = (char: string, section: string): string =>
-  `https://en.wiktionary.org/wiki/${encodeURIComponent(char)}#${section}`;
 
 /** The group's meanings in Chinese as the view shows them, from one form's page. */
 export interface MeaningsRow {

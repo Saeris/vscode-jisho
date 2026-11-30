@@ -31,6 +31,71 @@ import { BrowseHeader } from "../components/BrowseHeader";
 import styles from "./WordList.module.css";
 
 /**
+ * One kanji in a browsed character list.
+ *
+ * Mirrors the search view's kanji row — same literal-then-meaning-then-readings shape — because a
+ * browsed kanji and a searched one are the same thing arrived at two ways, and a reader should not
+ * have to re-learn the layout.
+ */
+const KanjiRow = ({ item }: { item: KanjiResultDto }): React.ReactElement => (
+  <ListBoxItem
+    id={item.literal}
+    textValue={item.literal}
+    className={styles.kanjiItem}
+  >
+    <span className={styles.kanjiLiteral} lang="ja">
+      {item.literal}
+    </span>
+    <span className={styles.kanjiInfo}>
+      <span className={styles.kanjiMeaning}>{item.meaningPreview}</span>
+      <span className={styles.kanjiReadings} lang="ja">
+        {[item.onPreview, item.kunPreview].filter(Boolean).join("　")}
+      </span>
+    </span>
+  </ListBoxItem>
+);
+
+/**
+ * One name in a browsed name list (`#name`/`#place`).
+ *
+ * Mirrors the search view's name row — headword, reading, type, then translation — for the same
+ * reason `KanjiRow` mirrors its kanji row: a browsed result and a searched one are the same thing
+ * arrived at two ways.
+ */
+const NameRow = ({ item }: { item: NameResultDto }): React.ReactElement => (
+  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
+    <span className={styles.itemTop}>
+      <span className={styles.headword} lang="ja">
+        {item.headword}
+      </span>
+      {item.reading ? (
+        <span className={styles.reading} lang="ja">
+          {item.reading}
+        </span>
+      ) : null}
+      {item.types.length > 0 ? (
+        <span className={styles.nameType}>{item.types.join(", ")}</span>
+      ) : null}
+    </span>
+    <span className={styles.gloss}>{item.translationPreview}</span>
+  </ListBoxItem>
+);
+
+const WordRow = ({ item }: { item: SearchResultDto }): React.ReactElement => (
+  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
+    <span className={styles.itemTop}>
+      <span className={styles.headword}>{item.headword}</span>
+      {item.reading ? (
+        <span className={styles.reading}>{item.reading}</span>
+      ) : null}
+      {item.common ? <Badge kind="common">common</Badge> : null}
+      <JlptBadge level={item.jlpt} />
+    </span>
+    <span className={styles.gloss}>{item.glossPreview}</span>
+  </ListBoxItem>
+);
+
+/**
  * One classifier's words (#54) — the list a browse tap or a `#tag` opens.
  *
  * Ordered by GOJŪON by default. This list is an index: a reader arriving at "N5 vocabulary" is
@@ -298,68 +363,3 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
     </div>
   );
 };
-
-/**
- * One kanji in a browsed character list.
- *
- * Mirrors the search view's kanji row — same literal-then-meaning-then-readings shape — because a
- * browsed kanji and a searched one are the same thing arrived at two ways, and a reader should not
- * have to re-learn the layout.
- */
-const KanjiRow = ({ item }: { item: KanjiResultDto }): React.ReactElement => (
-  <ListBoxItem
-    id={item.literal}
-    textValue={item.literal}
-    className={styles.kanjiItem}
-  >
-    <span className={styles.kanjiLiteral} lang="ja">
-      {item.literal}
-    </span>
-    <span className={styles.kanjiInfo}>
-      <span className={styles.kanjiMeaning}>{item.meaningPreview}</span>
-      <span className={styles.kanjiReadings} lang="ja">
-        {[item.onPreview, item.kunPreview].filter(Boolean).join("　")}
-      </span>
-    </span>
-  </ListBoxItem>
-);
-
-/**
- * One name in a browsed name list (`#name`/`#place`).
- *
- * Mirrors the search view's name row — headword, reading, type, then translation — for the same
- * reason `KanjiRow` mirrors its kanji row: a browsed result and a searched one are the same thing
- * arrived at two ways.
- */
-const NameRow = ({ item }: { item: NameResultDto }): React.ReactElement => (
-  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
-    <span className={styles.itemTop}>
-      <span className={styles.headword} lang="ja">
-        {item.headword}
-      </span>
-      {item.reading ? (
-        <span className={styles.reading} lang="ja">
-          {item.reading}
-        </span>
-      ) : null}
-      {item.types.length > 0 ? (
-        <span className={styles.nameType}>{item.types.join(", ")}</span>
-      ) : null}
-    </span>
-    <span className={styles.gloss}>{item.translationPreview}</span>
-  </ListBoxItem>
-);
-
-const WordRow = ({ item }: { item: SearchResultDto }): React.ReactElement => (
-  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
-    <span className={styles.itemTop}>
-      <span className={styles.headword}>{item.headword}</span>
-      {item.reading ? (
-        <span className={styles.reading}>{item.reading}</span>
-      ) : null}
-      {item.common ? <Badge kind="common">common</Badge> : null}
-      <JlptBadge level={item.jlpt} />
-    </span>
-    <span className={styles.gloss}>{item.glossPreview}</span>
-  </ListBoxItem>
-);

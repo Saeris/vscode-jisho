@@ -33,7 +33,7 @@ describe("kanji predicates", () => {
   it("includes the CJK compatibility block everywhere", () => {
     // WHY: those codepoints are real kanji a document can contain (and the stroke-SVG work showed
     // they reach us), so every predicate has to accept them.
-    const compat = String.fromCodePoint(0xfa47);
+    const compat = String.fromCodePoint(0xfa_47);
     expect(hasKanji(compat)).toBe(true);
     expect(isKanjiChar(compat)).toBe(true);
     expect(isKanjiForReading(compat)).toBe(true);

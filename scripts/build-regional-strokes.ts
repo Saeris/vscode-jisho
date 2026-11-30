@@ -22,8 +22,7 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { RegionalGroup } from "./regional.ts";
 import { ANIMCJK_SHA } from "./acjk.ts";
 import { transform } from "./build-strokes.ts";
@@ -33,7 +32,7 @@ import {
   regionalLists
 } from "./regional.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const JA_DIR = join(root, "assets", "kanji-svgs");
 const HANS_DIR = join(root, "assets", "hans-svgs");
 const HANT_DIR = join(root, "assets", "hant-svgs");
@@ -55,6 +54,9 @@ export interface StrokeManifest {
 /** A stroke's median, start to end, in the 1024-unit drawing space. */
 type Median = Array<[number, number]>;
 
+const distance = (p?: [number, number], q?: [number, number]): number =>
+  p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : Infinity;
+
 /**
  * Two drawings take the same strokes in the same order: as many strokes, each starting and ending
  * within `tolerance` units of the other's. AnimCJK draws each language's set separately, so the
@@ -67,8 +69,6 @@ export const sameOrder = (
   tolerance = 140
 ): boolean => {
   if (!a || !b || a.length !== b.length) return false;
-  const distance = (p?: [number, number], q?: [number, number]): number =>
-    p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : Infinity;
   return a.every(
     (median, i) =>
       distance(median[0], b[i]?.[0]) < tolerance &&
@@ -83,6 +83,9 @@ export interface Medians {
   hant: Map<string, Median[]>;
 }
 
+const sameForm = (group: RegionalGroup, a: number, b: number): boolean =>
+  group.glyphSig[a] === group.glyphSig[b] && group.cpSig[a] === group.cpSig[b];
+
 /**
  * Which set draws China's and Taiwan's form in each group. A region shares a drawing only with a
  * region that writes the same glyph at the same code point AND takes the same strokes in the same
@@ -94,16 +97,14 @@ export const strokeManifest = (
   hasJapanese: (char: string) => boolean
 ): StrokeManifest => {
   const manifest: StrokeManifest = { cn: {}, tw: {} };
-  const sameForm = (group: RegionalGroup, a: number, b: number): boolean =>
-    group.glyphSig[a] === group.glyphSig[b] &&
-    group.cpSig[a] === group.cpSig[b];
   for (const group of groups) {
     const [cn, , tw, jp] = group.chars;
     const japanese = hasJapanese(jp) ? medians.ja.get(jp) : undefined;
     const chinese = medians.hans.get(cn);
-    if (chinese)
+    if (chinese) {
       manifest.cn[cn] =
         sameForm(group, CN, JP) && sameOrder(chinese, japanese) ? "ja" : "hans";
+    }
     const taiwanese = medians.hant.get(tw);
     if (!taiwanese) continue;
     const china = manifest.cn[cn];
@@ -167,34 +168,36 @@ const main = async (): Promise<void> => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     // The licence travels with the drawings, as it does for Japan's.
-    for (const file of ["ARPHICPL.TXT", "ANIMCJK-COPYING.txt"])
+    for (const file of ["ARPHICPL.TXT", "ANIMCJK-COPYING.txt"]) {
       copyFileSync(join(JA_DIR, file), join(dir, file));
+    }
     const own = Object.entries(manifest[region])
       .filter(([, drawing]) => drawing === (region === "cn" ? "hans" : "hant"))
       .map(([char]) => char);
-    let written = 0;
     // In batches, gently enough for raw.githubusercontent.com (build-strokes.ts fetches 16 at once).
-    for (let at = 0; at < own.length; at += 16)
+    for (let at = 0; at < own.length; at += 16) {
+      // oxlint-disable-next-line no-await-in-loop -- one batch at a time, to stay gentle on the host
       await Promise.all(
         own.slice(at, at + 16).map(async (char) => {
           const res = await fetch(
             `${BASE}/svgs${set}/${char.codePointAt(0)}.svg`
           );
-          if (!res.ok)
+          if (!res.ok) {
             throw new Error(
               `AnimCJK lists ${char} in graphics${set}.txt but has no svgs${set} drawing (${res.status})`
             );
+          }
           writeFileSync(
             join(dir, `${char}.svg`),
             transform(await res.text(), char, null, "kanji"),
             "utf8"
           );
-          written++;
         })
       );
+    }
     const shared = Object.keys(manifest[region]).length - own.length;
     console.log(
-      `${region === "cn" ? "China" : "Taiwan"}: ${written} drawings of their own, ${shared} shared with another region's`
+      `${region === "cn" ? "China" : "Taiwan"}: ${own.length} drawings of their own, ${shared} shared with another region's`
     );
   }
   writeFileSync(

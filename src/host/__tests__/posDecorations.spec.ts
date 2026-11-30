@@ -23,6 +23,7 @@ interface FakeEditor {
 
 const decorationTypes: { disposed: boolean }[] = [];
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     createTextEditorDecorationType: () => {
@@ -67,7 +68,7 @@ let segmentFails = false;
  * prose). Zero unless a test needs a pass long enough to be interrupted.
  */
 let segmentBlocksMs = 0;
-vi.mock("../tokenizer", () => ({
+vi.mock(import("../tokenizer"), () => ({
   segment: async (text: string) => {
     segmentCalls.push(text);
     if (segmentFails) throw new Error("tokenizer failed to build");
@@ -80,13 +81,14 @@ vi.mock("../tokenizer", () => ({
 }));
 
 const warnings: string[] = [];
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../log", () => ({
   log: () => ({ warn: (message: string) => warnings.push(message) })
 }));
 
 const { PosDecorator } = await import("../posDecorations");
 
-const editor = (uri: string): FakeEditor => ({
+const fakeEditor = (uri: string): FakeEditor => ({
   document: {
     uri: { toString: () => uri },
     languageId: "markdown"
@@ -108,7 +110,7 @@ describe("posDecorator debounce", () => {
   it("repaints once for a burst of keystrokes, not once per keystroke", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
-    const doc = editor("file:///a.md");
+    const doc = fakeEditor("file:///a.md");
 
     // Eight keystrokes inside the debounce window — a plausible half-second of typing.
     for (let i = 0; i < 8; i++) {
@@ -118,7 +120,7 @@ describe("posDecorator debounce", () => {
     expect(refresh).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(150);
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledOnce();
 
     decorator.dispose();
   });
@@ -129,8 +131,8 @@ describe("posDecorator debounce", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
-    decorator.refreshSoon(editor("file:///a.md") as never);
-    decorator.refreshSoon(editor("file:///b.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///b.md") as never);
     vi.advanceTimersByTime(150);
 
     expect(refresh).toHaveBeenCalledTimes(2);
@@ -143,7 +145,7 @@ describe("posDecorator debounce", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
-    decorator.refreshSoon(editor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
     decorator.dispose();
     vi.advanceTimersByTime(1000);
 
@@ -155,26 +157,26 @@ describe("posDecorator debounce", () => {
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
     decorator.dispose();
-    decorator.refreshSoon(editor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
     vi.advanceTimersByTime(1000);
 
     expect(refresh).not.toHaveBeenCalled();
   });
 });
 
-describe("posDecorator failures", () => {
-  /** An editor showing one line of Japanese, enough for a pass to reach the tokenizer. */
-  const japaneseEditor = (): FakeEditor & Record<string, unknown> => ({
-    document: {
-      uri: { toString: () => "file:///notes.md" },
-      languageId: "markdown",
-      lineCount: 1,
-      lineAt: () => ({ text: "猫が好きです。" })
-    } as never,
-    visibleRanges: [{ start: { line: 0 }, end: { line: 0 } }],
-    setDecorations: () => undefined
-  });
+/** An editor showing one line of Japanese, enough for a pass to reach the tokenizer. */
+const japaneseEditor = (): FakeEditor & Record<string, unknown> => ({
+  document: {
+    uri: { toString: () => "file:///notes.md" },
+    languageId: "markdown",
+    lineCount: 1,
+    lineAt: () => ({ text: "猫が好きです。" })
+  } as never,
+  visibleRanges: [{ start: { line: 0 }, end: { line: 0 } }],
+  setDecorations: () => undefined
+});
 
+describe("posDecorator failures", () => {
   it("logs a failed pass once and does not reject", async () => {
     // WHY: every caller discards this promise (`void this.refresh(...)`), so a throw here was an
     // unhandled rejection on every scroll and keystroke for as long as the tokenizer stayed broken
@@ -192,35 +194,35 @@ describe("posDecorator failures", () => {
   });
 });
 
+/** A document of `lines` distinct lines of Japanese. */
+type ProseDocument = FakeEditor["document"] & {
+  lineCount: number;
+  lineAt: (line: number) => { text: string };
+};
+const proseDocument = (lines: number): ProseDocument => ({
+  uri: { toString: () => "file:///notes.md" },
+  languageId: "markdown",
+  lineCount: lines,
+  lineAt: (line: number) => ({ text: `猫が${line}匹います。` })
+});
+
+/** An editor showing all of `document`, counting what it is asked to paint. */
+const proseEditor = (
+  lines: number,
+  document = proseDocument(lines)
+): FakeEditor & { painted: number } & Record<string, unknown> => {
+  const editor = {
+    painted: 0,
+    document,
+    visibleRanges: [{ start: { line: 0 }, end: { line: lines - 1 } }],
+    setDecorations: () => {
+      editor.painted++;
+    }
+  };
+  return editor;
+};
+
 describe("posDecorator passes", () => {
-  /** A document of `lines` distinct lines of Japanese. */
-  type ProseDocument = FakeEditor["document"] & {
-    lineCount: number;
-    lineAt: (line: number) => { text: string };
-  };
-  const proseDocument = (lines: number): ProseDocument => ({
-    uri: { toString: () => "file:///notes.md" },
-    languageId: "markdown",
-    lineCount: lines,
-    lineAt: (line: number) => ({ text: `猫が${line}匹います。` })
-  });
-
-  /** An editor showing all of `document`, counting what it is asked to paint. */
-  const proseEditor = (
-    lines: number,
-    document = proseDocument(lines)
-  ): FakeEditor & { painted: number } & Record<string, unknown> => {
-    const editor = {
-      painted: 0,
-      document,
-      visibleRanges: [{ start: { line: 0 }, end: { line: lines - 1 } }],
-      setDecorations: () => {
-        editor.painted++;
-      }
-    };
-    return editor;
-  };
-
   beforeEach(() => {
     segmentCalls.length = 0;
     segmentBlocksMs = 0;

@@ -12,8 +12,8 @@ import { RANK_ORDER_BY, byRank, type RankKeys } from "../queries/search";
 const generator = (seed: number): (() => number) => {
   let state = seed;
   return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state / 2147483648;
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return state / 2_147_483_648;
   };
 };
 

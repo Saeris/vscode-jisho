@@ -700,6 +700,7 @@ export interface Protocol {
 }
 
 /** A request or answer with nothing besides `type` and `requestId`. */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- empty on purpose: the requests and answers that carry no fields
 type Empty = Record<never, never>;
 
 /** A request's `type`. */

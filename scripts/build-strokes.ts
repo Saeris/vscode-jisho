@@ -11,8 +11,7 @@
  * Public License (ARPHICPL.TXT ships alongside the output).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   fetchAcjkMap,
   KANA_SOURCE_BASE,
@@ -22,7 +21,7 @@ import {
 } from "./acjk.ts";
 import { KANA_CHART, toKatakana } from "../src/shared/kana-chart.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT_DIR = join(root, "assets", "kanji-svgs");
 /**
  * Kana get their own directory because they carry a DIFFERENT LICENCE: AnimCJK's `svgsJaKana` is
@@ -70,9 +69,9 @@ const distance = (a: Point, b: Point): number =>
  * bar over the edge of the canvas.
  */
 const medianPoints = (d: string): Point[] =>
-  [...d.matchAll(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g)].map((m) => ({
-    x: Number(m[1]),
-    y: Number(m[2])
+  [...d.matchAll(/(?<x>-?\d*\.?\d+)[ ,](?<y>-?\d*\.?\d+)/g)].map((m) => ({
+    x: Number(m.groups?.x),
+    y: Number(m.groups?.y)
   }));
 
 /**
@@ -84,7 +83,7 @@ const reducePointsNum = (input: Point[]): Point[] => {
   const t = REDUCE_THRESHOLD;
   if (points.length < 3) return points;
   const first = { ...points[0] };
-  const last = { ...points[points.length - 1] };
+  const last = { ...points.at(-1)! };
 
   while (
     points.length > 2 &&
@@ -98,8 +97,8 @@ const reducePointsNum = (input: Point[]): Point[] => {
   if (points.length < 3) return points;
   while (
     points.length > 2 &&
-    distance(last, points[points.length - 2]) < t &&
-    distance(first, points[points.length - 1]) > 2 * t
+    distance(last, points.at(-2)!) < t &&
+    distance(first, points.at(-1)!) > 2 * t
   ) {
     const n = points.length;
     points[n - 2].x = Math.round((points[n - 2].x + points[n - 1].x) / 2);
@@ -153,20 +152,22 @@ const reducePointsSize = (
 
   for (let k = 1; k < points.length; k++) {
     if (rxc && dx) {
-      if (rxt === "R" && points[k].x > points[0].x)
+      if (rxt === "R" && points[k].x > points[0].x) {
         points[k].x -= (rxc * (points[k].x - b.xMin)) / dx;
-      else if (rxt === "L" && points[k].x < points[0].x)
+      } else if (rxt === "L" && points[k].x < points[0].x) {
         points[k].x -= (rxc * (points[k].x - b.xMax)) / dx;
-      else if (rxt === "" && points[k].x !== points[0].x)
+      } else if (rxt === "" && points[k].x !== points[0].x) {
         points[k].x -= (rxc * (points[k].x - points[0].x)) / dx;
+      }
     }
     if (ryc && dy) {
-      if (ryt === "B" && points[k].y > points[0].y)
+      if (ryt === "B" && points[k].y > points[0].y) {
         points[k].y -= (ryc * (points[k].y - b.yMin)) / dy;
-      else if (ryt === "T" && points[k].y < points[0].y)
+      } else if (ryt === "T" && points[k].y < points[0].y) {
         points[k].y -= (ryc * (points[k].y - b.yMax)) / dy;
-      else if (ryt === "" && points[k].y !== points[0].y)
+      } else if (ryt === "" && points[k].y !== points[0].y) {
         points[k].y -= (ryc * (points[k].y - points[0].y)) / dy;
+      }
     }
   }
   return points;
@@ -263,15 +264,17 @@ const offsetFor = (
     return o({ b0: DELTA });
   }
   if (s0[0] === "H" && sM[0] === "V") {
-    if (s0[1] === "R" && sM[1] === "L" && b.yMin < y0)
+    if (s0[1] === "R" && sM[1] === "L" && b.yMin < y0) {
       return o({
         b0: DELTA,
         reducX: DELTA * 1.25,
         reducY: DELTA,
         reducYT: "B"
       });
-    if (s0[1] === "R" && sM[1] === "L" && b.xMax - b.xMin < DELTA)
+    }
+    if (s0[1] === "R" && sM[1] === "L" && b.xMax - b.xMin < DELTA) {
       return o({ a0: -DELTA });
+    }
     return o({ b0: DELTA, reducX: DELTA * 1.25, reducY: DELTA * 2 });
   }
   if (s0[0] === "H" && sM[0] === "O") {
@@ -315,10 +318,12 @@ const offsetFor = (
       : o({ a0: DELTA * 1.25 });
   }
   if (s0[0] === "V" && sM[0] === "H") {
-    if (s0[2] === "B" && sM[1] === "R")
+    if (s0[2] === "B" && sM[1] === "R") {
       return o({ a0: DELTA * 1.25, reducX: DELTA * 1.25, reducY: DELTA });
-    if (s0[2] === "B" && sM[1] === "L")
+    }
+    if (s0[2] === "B" && sM[1] === "L") {
       return o({ a0: -DELTA, reducX: DELTA * 1.25, reducY: DELTA });
+    }
     return NO_OFFSET;
   }
   if (s0[0] === "V" && sM[0] === "O") {
@@ -336,16 +341,18 @@ const offsetFor = (
           })
         : o({ a0: DELTA * 1.25 * 0.714, b0: -DELTA * 0.714 });
     }
-    if (s0[1] === "L" && sM[1] === "L")
+    if (s0[1] === "L" && sM[1] === "L") {
       return o({ a0: DELTA * 1.25 * 0.714, b0: DELTA * 0.714 });
+    }
     if (s0[1] === "R" && sM[1] === "L") {
-      if (s0[2] === "T" && sM[2] === "T")
+      if (s0[2] === "T" && sM[2] === "T") {
         return o({
           a0: -DELTA * 1.25 * 0.714,
           b0: DELTA * 0.714,
           reducY: DELTA * (0.714 + 1),
           reducYT: "B"
         });
+      }
       if (s0[2] === "B" && sM[2] === "T" && xm0 > x0) {
         const wide = b.xMax - b.xMin > b.yMax - b.yMin;
         return o({
@@ -360,17 +367,20 @@ const offsetFor = (
     return o({ a0: DELTA * 1.25 });
   }
   if (s0[0] === "O" && sM[0] === "H") {
-    if (s0[1] === "R" && sM[1] === "R")
+    if (s0[1] === "R" && sM[1] === "R") {
       return o({
         a0: DELTA * 1.25 * 0.714,
         b0: -DELTA * 0.714,
         reducX: DELTA * 1.25 * 0.714,
         reducY: DELTA * (1 - 0.714)
       });
-    if (s0[1] === "L" && sM[1] === "L")
+    }
+    if (s0[1] === "L" && sM[1] === "L") {
       return o({ a0: DELTA * 1.25 * 0.714, b0: DELTA * 0.714 });
-    if (s0[1] === "R" && sM[1] === "L")
+    }
+    if (s0[1] === "R" && sM[1] === "L") {
       return o({ a0: -DELTA, reducX: DELTA, reducY: DELTA });
+    }
     return o({ a0: DELTA * 1.25, reducY: DELTA });
   }
   if (s0[0] === "O" && sM[0] === "V") {
@@ -405,8 +415,8 @@ const guideFor = (d: string, index: number): string => {
   // ①..⑳ are U+2460..U+2473; ㉑..㉟ continue at U+3251. Two blocks, one sequence.
   const numeral =
     n <= 20
-      ? String.fromCodePoint(0x245f + n)
-      : String.fromCodePoint(0x3250 + (n - 20));
+      ? String.fromCodePoint(0x24_5f + n)
+      : String.fromCodePoint(0x32_50 + (n - 20));
   // --gs carries the stroke number, so CSS can compare it to the playhead directly. Emitting it
   // beats deriving it from sibling-index(): a guide is 1 element for a dot-only stroke and 3
   // otherwise, so any position-based arithmetic silently breaks on the former.
@@ -420,7 +430,7 @@ const guideFor = (d: string, index: number): string => {
   const aligned = smoothPath(points);
   const b = boundsOf(points);
   const s0 = slopeOf(points[0], points[1]);
-  const sM = slopeOf(points[points.length - 2], points[points.length - 1]);
+  const sM = slopeOf(points.at(-2)!, points.at(-1)!);
   const { a0, b0, reducX, reducY, reducXT, reducYT } = offsetFor(
     s0,
     sM,
@@ -444,8 +454,9 @@ const guideFor = (d: string, index: number): string => {
   // begin, so it has to win.
   return (
     `<path class="g${n} aligned" style="--gs:${n}" d="${aligned}"/>` +
-    `<path class="g${n} offset" style="--gs:${n}" d="${smoothPath(shifted)}"/>` +
-    marker
+    `<path class="g${n} offset" style="--gs:${n}" d="${smoothPath(shifted)}"/>${
+      marker
+    }`
   );
 };
 
@@ -454,12 +465,14 @@ const pathsMatching = (
   svg: string,
   filter: (attrs: string) => boolean
 ): string[] =>
-  [...svg.matchAll(/<path\s([^>]*?)\/?>/g)]
-    .filter((m) => filter(m[1]))
-    .map((m) => `<path ${m[1].trim()}/>`);
+  [...svg.matchAll(/<path\s(?<attributes>[^>]*?)\/?>/g)]
+    .map((m) => m.groups?.attributes ?? "")
+    .filter((attributes) => filter(attributes))
+    .map((attributes) => `<path ${attributes.trim()}/>`);
 
 /** The `d` attribute of a path tag. */
-const dOf = (tag: string): string => /\sd="([^"]*)"/.exec(tag)?.[1] ?? "";
+const dOf = (tag: string): string =>
+  /\sd="(?<d>[^"]*)"/.exec(tag)?.groups?.d ?? "";
 
 /**
  * The arrowhead the guide paths point with. Lives in <defs> and is referenced by `marker-end`;
@@ -497,9 +510,35 @@ const partRects = (parts: AcjkPart[], strokeDs: string[]): string =>
           `aria-label="${label}" x="${x}" y="${y}" width="${w}" height="${h}"/>`
       };
     })
-    .sort((a, b) => b.area - a.area)
+    .toSorted((a, b) => b.area - a.area)
     .map((r) => r.tag)
     .join("");
+
+/**
+ * Group split-stroke FRAGMENTS: several paths that together draw ONE stroke.
+ *
+ * The kana set renders a stroke that crosses itself as two clipped pieces suffixed a/b on a
+ * shared number — あ's third stroke is `c3a` + `c3b`. This is a CLIPPING workaround, not two
+ * strokes: measured, both fragments carry the same `--d:3s` (so upstream animates them together)
+ * and their medians are identical from the crossing onward, differing only in the first three
+ * points, which are displaced ~740 units in x. Each fragment paints one half of a shape a single
+ * swept median would leak outside of. Kanji never do this — 7 of 28 sampled kana do (あ お す な
+ * ぬ の ば).
+ *
+ * So BOTH paths must render — dropping one leaves the stroke visibly unfinished — while counting,
+ * numbering and guiding treat the group as one. The first fragment is the representative: it is
+ * the one whose median starts where the pen actually lands (the trailing fragment's lead-in sits
+ * off-canvas at x = -170, which is exactly why it must not drive the start marker).
+ */
+const strokeNumber = (path: string, index: number): string =>
+  /clip-path="url\(#\w*?c(?<stroke>\d+)[a-z]?\)"/.exec(path)?.groups?.stroke ??
+  String(index);
+
+// Drop the per-stroke --d delay: the stamped --stroke ordinal drives the timeline now, and the
+// app's CSS owns the timing. Keep pathLength (it normalises every stroke to 3333, so no JS
+// measurement is needed).
+const clean = (s: string): string =>
+  s.replace(/\s*style="[^"]*"/, "").replaceAll(/\s+/g, " ");
 
 /**
  * Rewrite one AnimCJK source SVG into our glyph/defs/strokes/guides shape, no <style> — the format
@@ -517,8 +556,10 @@ export const transform = (
    */
   kind: "kanji" | "kana" = "kanji"
 ): string => {
-  const viewBox = /viewBox="([^"]*)"/.exec(source)?.[1] ?? "0 0 1024 1024";
-  const id = /<svg id="([^"]*)"/.exec(source)?.[1] ?? "";
+  const viewBox =
+    /viewBox="(?<viewBox>[^"]*)"/.exec(source)?.groups?.viewBox ??
+    "0 0 1024 1024";
+  const id = /<svg id="(?<id>[^"]*)"/.exec(source)?.groups?.id ?? "";
 
   // The filled glyph shapes carry an id; the animated medians carry a clip-path.
   const glyph = pathsMatching(
@@ -526,30 +567,13 @@ export const transform = (
     (a) => a.includes("id=") && !a.includes("clip-path")
   );
   const allStrokes = pathsMatching(source, (a) => a.includes("clip-path"));
-  const defs = /<defs>([\s\S]*?)<\/defs>/.exec(source)?.[1] ?? "";
+  const defs =
+    /<defs>(?<defs>[\s\S]*?)<\/defs>/.exec(source)?.groups?.defs ?? "";
 
   if (allStrokes.length === 0) {
     throw new Error(`No animated strokes found for ${literal}`);
   }
 
-  /**
-   * Group split-stroke FRAGMENTS: several paths that together draw ONE stroke.
-   *
-   * The kana set renders a stroke that crosses itself as two clipped pieces suffixed a/b on a
-   * shared number — あ's third stroke is `c3a` + `c3b`. This is a CLIPPING workaround, not two
-   * strokes: measured, both fragments carry the same `--d:3s` (so upstream animates them together)
-   * and their medians are identical from the crossing onward, differing only in the first three
-   * points, which are displaced ~740 units in x. Each fragment paints one half of a shape a single
-   * swept median would leak outside of. Kanji never do this — 7 of 28 sampled kana do (あ お す な
-   * ぬ の ば).
-   *
-   * So BOTH paths must render — dropping one leaves the stroke visibly unfinished — while counting,
-   * numbering and guiding treat the group as one. The first fragment is the representative: it is
-   * the one whose median starts where the pen actually lands (the trailing fragment's lead-in sits
-   * off-canvas at x = -170, which is exactly why it must not drive the start marker).
-   */
-  const strokeNumber = (path: string, index: number): string =>
-    /clip-path="url\(#\w*?c(\d+)[a-z]?\)"/.exec(path)?.[1] ?? String(index);
   const groups: string[][] = [];
   const groupIndex = new Map<string, number>();
   allStrokes.forEach((path, i) => {
@@ -563,11 +587,6 @@ export const transform = (
     }
   });
 
-  // Drop the per-stroke --d delay: the stamped --stroke ordinal drives the timeline now, and the
-  // app's CSS owns the timing. Keep pathLength (it normalises every stroke to 3333, so no JS
-  // measurement is needed).
-  const clean = (s: string): string =>
-    s.replace(/\s*style="[^"]*"/, "").replace(/\s+/g, " ");
   const cleanGroups = groups.map((g) => g.map(clean));
   /** One representative path per stroke — what stroke COUNT and part mapping are computed from. */
   const cleanStrokes = cleanGroups.map((g) => g[0]);
@@ -693,8 +712,9 @@ const main = async (): Promise<void> => {
     (l) => l.normalize("NFC") === l || !manifest.includes(l.normalize("NFC"))
   );
   const collapsed = manifest.length - kanji.length;
-  if (collapsed > 0)
+  if (collapsed > 0) {
     console.log(`  skipping ${collapsed} compatibility-ideograph duplicates`);
+  }
 
   // Kana are appended rather than added to MANIFEST.txt: the manifest is the set of characters the
   // DICTIONARY surfaces (it is generated from Kanjidic), while these come from a static chart. Two
@@ -756,6 +776,7 @@ const main = async (): Promise<void> => {
       for (;;) {
         const i = next++;
         if (i >= literals.length) return;
+        // oxlint-disable-next-line no-await-in-loop -- a worker of a bounded pool takes one item at a time
         await process(literals[i]);
         if (done > 0 && done % 500 === 0) {
           console.log(`  …${done}/${literals.length}`);
@@ -774,8 +795,9 @@ const main = async (): Promise<void> => {
   // Fail loudly: a transform error means we misread the source format, and quietly shipping 3,820 of
   // 3,821 files would hide it.
   if (broken.length > 0) {
-    for (const b of broken)
+    for (const b of broken) {
       console.error(`  TRANSFORM FAILED ${b.literal}: ${b.error}`);
+    }
     throw new Error(`${broken.length} characters failed to transform`);
   }
 };

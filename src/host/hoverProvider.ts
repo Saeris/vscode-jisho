@@ -86,6 +86,33 @@ const noteHover = (
     new vscode.Range(line, startCol, line, endCol)
   );
 
+/** The rich word-definition body: ruby headword, breakdown, glosses, POS pills, example, link. */
+const wordDefinitionMarkdown = (
+  word: WordDetailDto,
+  headword: string,
+  group: SegmentGroup | undefined
+): vscode.MarkdownString => {
+  const reading = word.kana.length > 0 ? word.kana[0].text : "";
+  // The HTML breakdown (each auxiliary an <ins title> tag) — only for a genuinely conjugated group.
+  const breakdown = group ? describeGroupHtml(group) : null;
+  const md = new vscode.MarkdownString(undefined, true);
+  md.isTrusted = { enabledCommands: ["vscode-jisho.lookupText"] };
+  md.supportHtml = true;
+  const body = wordHoverMarkdown({
+    headword,
+    reading,
+    breakdown,
+    senses: word.senses
+  });
+  const tail = [
+    body,
+    "---",
+    `[Open in Jisho](command:vscode-jisho.lookupText?${encodeURIComponent(JSON.stringify(headword))})`
+  ];
+  md.appendMarkdown(tail.join("\n\n"));
+  return md;
+};
+
 export const provideHover = async (
   document: vscode.TextDocument,
   position: vscode.Position,
@@ -174,11 +201,11 @@ export const provideHover = async (
   // The tokenizer's reading disambiguates homographs (本 read ほん is 本, not 元/もと).
   const reading = group?.parts[0]?.reading;
   let match: { id: string; headword: string } | null;
-  if (pos !== "other") {
-    match = await deps.resolveByLemma(lookup, pos, reading);
-  } else {
+  if (pos === "other") {
     const results = await deps.search(lookup, 1);
     match = results.length > 0 ? results[0] : null;
+  } else {
+    match = await deps.resolveByLemma(lookup, pos, reading);
   }
   if (token.isCancellationRequested || match === null) return undefined;
   const word = await deps.getWord(match.id);
@@ -194,31 +221,4 @@ export const provideHover = async (
       stripped.ends[wordStart + surface.length - 1]
     )
   );
-};
-
-/** The rich word-definition body: ruby headword, breakdown, glosses, POS pills, example, link. */
-const wordDefinitionMarkdown = (
-  word: WordDetailDto,
-  headword: string,
-  group: SegmentGroup | undefined
-): vscode.MarkdownString => {
-  const reading = word.kana.length > 0 ? word.kana[0].text : "";
-  // The HTML breakdown (each auxiliary an <ins title> tag) — only for a genuinely conjugated group.
-  const breakdown = group ? describeGroupHtml(group) : null;
-  const md = new vscode.MarkdownString(undefined, true);
-  md.isTrusted = { enabledCommands: ["vscode-jisho.lookupText"] };
-  md.supportHtml = true;
-  const body = wordHoverMarkdown({
-    headword,
-    reading,
-    breakdown,
-    senses: word.senses
-  });
-  const tail = [
-    body,
-    "---",
-    `[Open in Jisho](command:vscode-jisho.lookupText?${encodeURIComponent(JSON.stringify(headword))})`
-  ];
-  md.appendMarkdown(tail.join("\n\n"));
-  return md;
 };

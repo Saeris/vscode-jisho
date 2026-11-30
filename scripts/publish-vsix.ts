@@ -10,15 +10,14 @@
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const NEWLINE = new RegExp(
-  String.fromCharCode(13) + "?" + String.fromCharCode(10),
+  `${String.fromCharCode(13)}?${String.fromCharCode(10)}`,
   "u"
 );
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT_DIR = join(root, "dist-vsix");
 
 /**
@@ -142,11 +141,36 @@ const alreadyPublished = async (version: string): Promise<Set<string>> => {
  */
 const targetOf = (file: string, version: string): string | undefined => {
   const match = new RegExp(
-    `^${manifest.name}-(.+)-${version.replace(/\./gu, ".")}.vsix$`,
+    `^${manifest.name}-(.+)-${version.replaceAll(".", ".")}.vsix$`,
     "u"
   ).exec(file);
   return match?.[1];
 };
+
+/** The last non-empty line of vsce output, which is where it puts the reason. */
+const lastLine = (text: string): string => {
+  const parts = text.trim().split(NEWLINE).filter(Boolean);
+  return parts.at(-1) ?? "publish failed";
+};
+
+/**
+ * Carries vsce's output, so the caller can tell WHY a publish failed.
+ *
+ * The field is assigned in the body rather than declared as a parameter property
+ * (`constructor(readonly output: string)`). Node runs this file with type STRIPPING, which erases
+ * annotations without evaluating them, and a parameter property is the one TypeScript form that
+ * needs real emit — it fails at runtime with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX while typechecking
+ * perfectly. That shipped once, in the release that was meant to fix releases.
+ */
+class PublishError extends Error {
+  override name = "PublishError";
+  readonly output: string;
+
+  constructor(output: string) {
+    super(lastLine(output));
+    this.output = output;
+  }
+}
 
 const run = (cmd: string, args: string[]): string => {
   console.log(`$ ${cmd} ${args.join(" ")}`);
@@ -169,30 +193,6 @@ const run = (cmd: string, args: string[]): string => {
     throw new PublishError(text);
   }
 };
-
-/** The last non-empty line of vsce output, which is where it puts the reason. */
-const lastLine = (text: string): string => {
-  const parts = text.trim().split(NEWLINE).filter(Boolean);
-  return parts.at(-1) ?? "publish failed";
-};
-
-/**
- * Carries vsce's output, so the caller can tell WHY a publish failed.
- *
- * The field is assigned in the body rather than declared as a parameter property
- * (`constructor(readonly output: string)`). Node runs this file with type STRIPPING, which erases
- * annotations without evaluating them, and a parameter property is the one TypeScript form that
- * needs real emit — it fails at runtime with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX while typechecking
- * perfectly. That shipped once, in the release that was meant to fix releases.
- */
-class PublishError extends Error {
-  readonly output: string;
-
-  constructor(output: string) {
-    super(lastLine(output));
-    this.output = output;
-  }
-}
 
 /** A version the Marketplace already has. Not a failure to recover from — the work is done. */
 /**
@@ -337,7 +337,7 @@ if (DRY_RUN) {
 const published = await alreadyPublished(manifest.version);
 if (published.size > 0) {
   console.log(
-    `Marketplace already has ${manifest.version} for: ${[...published].sort().join(", ")}`
+    `Marketplace already has ${manifest.version} for: ${[...published].toSorted().join(", ")}`
   );
 }
 
@@ -371,10 +371,9 @@ const publishAll = (
     }
   }
   console.log(
-    `${registry.name}: ${DRY_RUN ? "would publish" : "published"} ${packages.length - failed.length - skipped}/${packages.length}` +
-      (skipped > 0 ? ` (${skipped} already there)` : "") +
-      (failed.length > 0 ? `, ${failed.length} FAILED` : "") +
-      "."
+    `${registry.name}: ${DRY_RUN ? "would publish" : "published"} ${packages.length - failed.length - skipped}/${packages.length}${
+      skipped > 0 ? ` (${skipped} already there)` : ""
+    }${failed.length > 0 ? `, ${failed.length} FAILED` : ""}.`
   );
   return failed;
 };

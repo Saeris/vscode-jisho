@@ -153,11 +153,14 @@ const colourLine = async (text: string): Promise<Colouring[]> => {
   // usually not prose the tokenizer can segment reliably (no script transitions to anchor word
   // boundaries on), and wrong colouring teaches wrong boundaries.
   if (!hasKanji(stripped.text)) return [];
+  const runs = japaneseRuns(stripped.text);
+  const segmented = await Promise.all(
+    runs.map(async (run) => segment(run.text))
+  );
   const colouring: Colouring[] = [];
-  for (const run of japaneseRuns(stripped.text)) {
-    const segments = await segment(run.text);
+  for (const [i, run] of runs.entries()) {
     let offset = run.start;
-    for (const seg of segments) {
+    for (const seg of segmented[i]) {
       // Morphemes, not segments: auxiliaries are folded into their verb for searching
       // (食べ+まし+た → 食べました), but colouring them separately is the point — it shows the
       // internal structure of a conjugation.
@@ -176,6 +179,41 @@ const colourLine = async (text: string): Promise<Colouring[]> => {
   }
   return colouring;
 };
+
+/**
+ * The comment spans of the lines about to be coloured, or undefined when the whole line counts.
+ *
+ * Undefined is the PROSE answer, and it is what keeps Markdown and plain text exactly as they were:
+ * no grammar is loaded, no tokenizing happens, and the caller's filter short-circuits. A code file
+ * whose grammar cannot be resolved gets the same treatment as one with no comments — nothing is
+ * coloured — rather than falling back to colouring code.
+ */
+const commentGate = async (
+  document: vscode.TextDocument,
+  lines: ReadonlySet<number>,
+  scopes: CommentScopes | undefined
+): Promise<Map<number, CommentSpan[]> | undefined> => {
+  if (isProse(document.languageId)) return undefined;
+  if (!scopes || lines.size === 0) return new Map();
+
+  // One contiguous block, because a grammar is stateful: a line's meaning depends on every line
+  // above it, so the spans have to be produced in order rather than per visible range.
+  const from = Math.min(...lines);
+  const to = Math.max(...lines);
+  const spans = await scopes.commentSpans(document, from, to);
+  const byLine = new Map<number, CommentSpan[]>();
+  for (const [index, lineSpans] of spans.entries()) {
+    byLine.set(from + index, lineSpans);
+  }
+  return byLine;
+};
+
+/** Whether `[start, end)` falls entirely inside one of the comment spans. */
+const within = (
+  comments: readonly CommentSpan[],
+  start: number,
+  end: number
+): boolean => comments.some((span) => start >= span.start && end <= span.end);
 
 /**
  * Colour one editor's VISIBLE lines.
@@ -216,6 +254,7 @@ const computeRanges = async (
     // Yield now and then, so a keystroke or a scroll can supersede this pass (see `SLICE_MS`) — and
     // so the check below can ever see one.
     if (performance.now() - slice > SLICE_MS) {
+      // oxlint-disable-next-line no-await-in-loop -- the pass is time-sliced on purpose, see above
       await yieldToHost();
       slice = performance.now();
     }
@@ -223,59 +262,38 @@ const computeRanges = async (
     // In a code file, everything outside a comment is skipped before it is ever tokenized. A line
     // of code with no comment costs nothing beyond the lookup.
     const comments = commentsByLine?.get(lineNo);
-    if (commentsByLine && (comments === undefined || comments.length === 0))
+    if (commentsByLine && (comments === undefined || comments.length === 0)) {
       continue;
+    }
     const { text } = document.lineAt(lineNo);
     let colouring = cache.get(text);
     if (colouring === undefined) {
+      // oxlint-disable-next-line no-await-in-loop -- line by line, so a newer pass can supersede this one between lines
       colouring = await colourLine(text);
       cache.set(text, colouring);
     }
     for (const { category, start, end } of colouring) {
       // Checked on the DOCUMENT columns, after `stripRuby`'s offset map has put them back — the
       // grammar tokenized the real line, so its spans are in the same coordinates.
-      if (!comments || within(comments, start, end))
+      if (!comments || within(comments, start, end)) {
         ranges
           .get(category)
           ?.push(new vscode.Range(lineNo, start, lineNo, end));
+      }
     }
   }
   return ranges;
 };
 
-/**
- * The comment spans of the lines about to be coloured, or undefined when the whole line counts.
- *
- * Undefined is the PROSE answer, and it is what keeps Markdown and plain text exactly as they were:
- * no grammar is loaded, no tokenizing happens, and the caller's filter short-circuits. A code file
- * whose grammar cannot be resolved gets the same treatment as one with no comments — nothing is
- * coloured — rather than falling back to colouring code.
- */
-const commentGate = async (
-  document: vscode.TextDocument,
-  lines: ReadonlySet<number>,
-  scopes: CommentScopes | undefined
-): Promise<Map<number, CommentSpan[]> | undefined> => {
-  if (isProse(document.languageId)) return undefined;
-  if (!scopes || lines.size === 0) return new Map();
+const readPalette = (): PaletteId =>
+  vscode.workspace
+    .getConfiguration("vscode-jisho")
+    .get<PaletteId>("appearance.palette", "standard");
 
-  // One contiguous block, because a grammar is stateful: a line's meaning depends on every line
-  // above it, so the spans have to be produced in order rather than per visible range.
-  const from = Math.min(...lines);
-  const to = Math.max(...lines);
-  const spans = await scopes.commentSpans(document, from, to);
-  const byLine = new Map<number, CommentSpan[]>();
-  for (const [index, lineSpans] of spans.entries())
-    byLine.set(from + index, lineSpans);
-  return byLine;
-};
-
-/** Whether `[start, end)` falls entirely inside one of the comment spans. */
-const within = (
-  comments: readonly CommentSpan[],
-  start: number,
-  end: number
-): boolean => comments.some((span) => start >= span.start && end <= span.end);
+const readEnabled = (): boolean =>
+  vscode.workspace
+    .getConfiguration("vscode-jisho")
+    .get<boolean>("highlighting.enabled", false);
 
 /**
  * Owns the decoration types and keeps every visible editor coloured.
@@ -452,13 +470,3 @@ export class PosDecorator {
     this.#generation.clear();
   }
 }
-
-const readEnabled = (): boolean =>
-  vscode.workspace
-    .getConfiguration("vscode-jisho")
-    .get<boolean>("highlighting.enabled", false);
-
-const readPalette = (): PaletteId =>
-  vscode.workspace
-    .getConfiguration("vscode-jisho")
-    .get<PaletteId>("appearance.palette", "standard");

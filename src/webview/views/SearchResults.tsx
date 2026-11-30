@@ -38,6 +38,50 @@ interface SearchResultsProps {
   selectedSegment: number | null;
 }
 
+// ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
+const noop = (_: Selection): void => {};
+
+const renderStatus = ({
+  query,
+  isFetching,
+  isError,
+  error,
+  onRetry,
+  count
+}: {
+  query: string;
+  isFetching: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  count: number | undefined;
+}): React.ReactElement | null => {
+  // The empty case is NOT handled here: it renders the recent-search history, which needs hooks,
+  // and this is a plain function. `SearchResults` renders <RecentSearches /> instead.
+  if (query.trim() === "") return null;
+  if (isError) {
+    // A failure caused by the dictionary's STATE — still downloading, offline, the wrong schema — is
+    // explained by the notice above the results, with its own recovery. Showing it twice, the second
+    // time as something to report, is what this used to do.
+    if (error instanceof HostError && error.code !== undefined) return null;
+    return (
+      <ErrorState
+        error={error}
+        context="searching"
+        fallback="Search failed."
+        onRetry={onRetry}
+      />
+    );
+  }
+  if (isFetching && count === undefined) {
+    return <p className={styles.status}>Searching…</p>;
+  }
+  if (count === 0) {
+    return <p className={styles.status}>No results for “{query}”.</p>;
+  }
+  return null;
+};
+
 export const SearchResults = ({
   query,
   selectedSegment
@@ -238,9 +282,6 @@ export const SearchResults = ({
 
   const count = data ? words.length + kanji.length : undefined;
 
-  // ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
-  const noop = (_: Selection): void => {};
-
   // Keyboard hand-off between the search input and the results list (BACKLOG #12): ↓ from the
   // input focuses the first result option; ↑ at the top of the list or Esc returns to the input.
   const inputRef = useRef<HTMLDivElement>(null);
@@ -290,8 +331,8 @@ export const SearchResults = ({
           inputRef={inputRef}
           onKeyDown={onInputKeyDown}
           onOpenTag={openWordList}
-          onChange={(text, tags) => {
-            setTags(tags);
+          onChange={(text, nextTags) => {
+            setTags(nextTags);
             onQueryChange(text);
           }}
         />
@@ -361,7 +402,7 @@ export const SearchResults = ({
             first row of the list below, so it can be styled as the answer and the one beneath it
             can be labelled as fragments — and so the keyboard hand-off still finds it first, since
             those handlers look for `[role="option"]` across this whole container. */}
-        {fullMatch !== undefined ? (
+        {fullMatch === undefined ? null : (
           <ListBox
             aria-label="Full match"
             selectionMode="single"
@@ -391,7 +432,7 @@ export const SearchResults = ({
               </ListBoxItem>
             )}
           </ListBox>
-        ) : null}
+        )}
 
         {/* Only labelled for a multi-word query, where the results genuinely ARE fragments of what
             was typed. A plain lookup keeps its unlabelled ranked list. */}
@@ -522,45 +563,4 @@ export const SearchResults = ({
       </div>
     </div>
   );
-};
-
-const renderStatus = ({
-  query,
-  isFetching,
-  isError,
-  error,
-  onRetry,
-  count
-}: {
-  query: string;
-  isFetching: boolean;
-  isError: boolean;
-  error: unknown;
-  onRetry: () => void;
-  count: number | undefined;
-}): React.ReactElement | null => {
-  // The empty case is NOT handled here: it renders the recent-search history, which needs hooks,
-  // and this is a plain function. `SearchResults` renders <RecentSearches /> instead.
-  if (query.trim() === "") return null;
-  if (isError) {
-    // A failure caused by the dictionary's STATE — still downloading, offline, the wrong schema — is
-    // explained by the notice above the results, with its own recovery. Showing it twice, the second
-    // time as something to report, is what this used to do.
-    if (error instanceof HostError && error.code !== undefined) return null;
-    return (
-      <ErrorState
-        error={error}
-        context="searching"
-        fallback="Search failed."
-        onRetry={onRetry}
-      />
-    );
-  }
-  if (isFetching && count === undefined) {
-    return <p className={styles.status}>Searching…</p>;
-  }
-  if (count === 0) {
-    return <p className={styles.status}>No results for “{query}”.</p>;
-  }
-  return null;
 };

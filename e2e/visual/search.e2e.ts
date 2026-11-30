@@ -44,8 +44,9 @@ test("capture: sentence breakdown bar (POS-coloured chips)", async ({
     // A palette hue is chromatic; the theme foreground it falls back to is near-grey.
     return Math.max(r, g, b) - Math.min(r, g, b) > 10;
   });
-  if (!coloured)
+  if (!coloured) {
     throw new Error("breakdown chip did not resolve a palette colour");
+  }
   await screenshotSidebar(
     vscode.window,
     "test-results/shots/11b-breakdown-bar.png"

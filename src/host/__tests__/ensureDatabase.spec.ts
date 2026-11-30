@@ -19,12 +19,14 @@ let writesFail = false;
 // rather than copies now, and an unmocked `link()` would hit the real filesystem with these fake
 // paths, fail, and silently fall through to the copy — so the tests would pass while never
 // exercising the path that actually runs.
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("node:fs/promises", () => ({
   link: async (from: string, to: string) => {
-    if (writesFail)
+    if (writesFail) {
       throw new Error(
         "EBUSY: resource busy or locked, unlink '/storage/jisho.db'"
       );
+    }
     if (linkFails) throw new Error("EXDEV: cross-device link not permitted");
     linkCount += 1;
     files.set(to, files.get(from) ?? "");
@@ -32,8 +34,9 @@ vi.mock("node:fs/promises", () => ({
   unlink: async (path: string) => {
     // Windows refuses to unlink a file another process holds open, which is the whole reported
     // failure: the destination SURVIVES and the refresh cannot proceed.
-    if (writesFail)
+    if (writesFail) {
       throw new Error(`EBUSY: resource busy or locked, unlink '${path}'`);
+    }
     if (!files.has(path)) throw new Error("ENOENT");
     files.delete(path);
   }
@@ -44,6 +47,7 @@ const uri = (fsPath: string) => ({
   toString: () => fsPath
 });
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) =>
@@ -81,10 +85,11 @@ vi.mock("vscode", () => ({
         files.set(u.fsPath, Buffer.from(content).toString("utf8"));
       },
       copy: async (src: { fsPath: string }, dst: { fsPath: string }) => {
-        if (writesFail)
+        if (writesFail) {
           throw new Error(
             "EBUSY: resource busy or locked, unlink '/storage/jisho.db'"
           );
+        }
         copyCount += 1;
         files.set(dst.fsPath, files.get(src.fsPath) ?? "");
       }
@@ -99,7 +104,7 @@ const downloadMock = vi.fn<(destPath: string) => Promise<string>>(
     return "full v1";
   }
 );
-vi.mock("../download", () => ({
+vi.mock(import("../download"), () => ({
   downloadDatabase: async (destPath: string) => downloadMock(destPath)
 }));
 

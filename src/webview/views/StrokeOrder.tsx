@@ -22,7 +22,11 @@ import styles from "./StrokeOrder.module.css";
  * identical to the third.
  */
 const countStrokes = (svg: string): number =>
-  new Set([...svg.matchAll(/--stroke:(\d+)/g)].map((match) => match[1])).size;
+  new Set(
+    [...svg.matchAll(/--stroke:(?<stroke>\d+)/g)].map(
+      (match) => match.groups?.stroke
+    )
+  ).size;
 
 interface StrokeOrderProps {
   literal: string;
@@ -30,55 +34,31 @@ interface StrokeOrderProps {
   onFindByPart: (parts: string[]) => void;
 }
 
-/**
- * Stroke order as its own pushed view: the animated player plus the step-by-step chart. Kept off
- * the kanji detail deliberately — that page leads with meaning/readings for translation work, and
- * stroke practice is a destination you opt into (docs/STROKE-ORDER.md).
- */
-export const StrokeOrder = ({
+const StrokeBody = ({
+  svg,
   literal,
-  onOpenKanji,
-  onFindByPart
-}: StrokeOrderProps): React.ReactElement => {
-  const query = useQuery(strokeSvgQuery(literal));
-  // The kanji's regional drawings (spec 22, phase 4); one or none means there is nothing to choose.
-  const regional = useQuery(regionalStrokesQuery(literal)).data ?? [];
-  const queryClient = useQueryClient();
-
-  // A part is a kanji in its own right (頁) or a radical-only shape (⻌). Route by which detail
-  // page can actually exist — a Kanjidic entry wins; otherwise preselect it in the radical picker.
-  const openPart = async (part: string): Promise<void> => {
-    const kanji = await queryClient.fetchQuery(kanjiQuery(part));
-    if (kanji !== null) onOpenKanji(part);
-    else onFindByPart([part]);
-  };
-
+  onOpenPart
+}: {
+  svg: string;
+  literal: string;
+  onOpenPart: (literal: string) => void;
+}): React.ReactElement => {
+  const strokeCount = countStrokes(svg);
   return (
-    <DetailView
-      query={query}
-      // Not every character in the dictionary has an AnimCJK drawing (rare/variant forms).
-      empty="No stroke-order drawing is available for this character."
-      above={
-        <h1 className={styles.literal} lang="ja">
-          {literal}
-        </h1>
-      }
-    >
-      {(svg) =>
-        regional.length > 1 ? (
-          <RegionalStrokes
-            drawings={regional}
-            onOpenPart={(part) => void openPart(part)}
-          />
-        ) : (
-          <StrokeBody
-            svg={svg}
-            literal={literal}
-            onOpenPart={(part) => void openPart(part)}
-          />
-        )
-      }
-    </DetailView>
+    <>
+      <StrokePlayer
+        svg={svg}
+        strokeCount={strokeCount}
+        onOpenPart={onOpenPart}
+      />
+      <section className={styles.section}>
+        <h2 className={styles.heading}>
+          Chart
+          <span className={styles.count}>{strokeCount} strokes</span>
+        </h2>
+        <StrokeChart svg={svg} strokeCount={strokeCount} literal={literal} />
+      </section>
+    </>
   );
 };
 
@@ -140,30 +120,57 @@ const RegionalStrokes = ({
   );
 };
 
-const StrokeBody = ({
-  svg,
+/**
+ * Stroke order as its own pushed view: the animated player plus the step-by-step chart. Kept off
+ * the kanji detail deliberately — that page leads with meaning/readings for translation work, and
+ * stroke practice is a destination you opt into (docs/STROKE-ORDER.md).
+ */
+export const StrokeOrder = ({
   literal,
-  onOpenPart
-}: {
-  svg: string;
-  literal: string;
-  onOpenPart: (literal: string) => void;
-}): React.ReactElement => {
-  const strokeCount = countStrokes(svg);
+  onOpenKanji,
+  onFindByPart
+}: StrokeOrderProps): React.ReactElement => {
+  const query = useQuery(strokeSvgQuery(literal));
+  // The kanji's regional drawings (spec 22, phase 4); one or none means there is nothing to choose.
+  const regional = useQuery(regionalStrokesQuery(literal)).data ?? [];
+  const queryClient = useQueryClient();
+
+  // A part is a kanji in its own right (頁) or a radical-only shape (⻌). Route by which detail
+  // page can actually exist — a Kanjidic entry wins; otherwise preselect it in the radical picker.
+  const openPart = async (part: string): Promise<void> => {
+    const kanji = await queryClient.fetchQuery(kanjiQuery(part));
+    if (kanji === null) {
+      onFindByPart([part]);
+    } else {
+      onOpenKanji(part);
+    }
+  };
+
   return (
-    <>
-      <StrokePlayer
-        svg={svg}
-        strokeCount={strokeCount}
-        onOpenPart={onOpenPart}
-      />
-      <section className={styles.section}>
-        <h2 className={styles.heading}>
-          Chart
-          <span className={styles.count}>{strokeCount} strokes</span>
-        </h2>
-        <StrokeChart svg={svg} strokeCount={strokeCount} literal={literal} />
-      </section>
-    </>
+    <DetailView
+      query={query}
+      // Not every character in the dictionary has an AnimCJK drawing (rare/variant forms).
+      empty="No stroke-order drawing is available for this character."
+      above={
+        <h1 className={styles.literal} lang="ja">
+          {literal}
+        </h1>
+      }
+    >
+      {(svg) =>
+        regional.length > 1 ? (
+          <RegionalStrokes
+            drawings={regional}
+            onOpenPart={(part) => void openPart(part)}
+          />
+        ) : (
+          <StrokeBody
+            svg={svg}
+            literal={literal}
+            onOpenPart={(part) => void openPart(part)}
+          />
+        )
+      }
+    </DetailView>
   );
 };

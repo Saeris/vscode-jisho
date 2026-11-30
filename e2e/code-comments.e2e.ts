@@ -25,38 +25,6 @@ const app = (): Launched => {
   return vscode;
 };
 
-test.beforeAll(async () => {
-  vscode = await launchVSCode(
-    {
-      "vscode-jisho.highlighting.enabled": true,
-      "vscode-jisho.highlighting.codeComments": true
-    },
-    // The one suite that needs VS Code's built-in extensions. Grammars are contributed BY
-    // extensions, so under the harness's usual `--disable-extensions` there is no `source.ts` to
-    // find and the feature under test correctly does nothing at all.
-    { builtinExtensions: true }
-  );
-  const win = app().window;
-  // The harness opens a fresh temp folder as its workspace, so the fixture has to be COPIED into it
-  // — Quick Open searches the workspace, and a repo-relative path finds nothing there.
-  writeFileSync(
-    join(app().workspaceDir, FIXTURE),
-    readFileSync(
-      join(process.cwd(), "e2e", "docs", "fixtures", FIXTURE),
-      "utf8"
-    ),
-    "utf8"
-  );
-  // File FIRST, panel second, and the order is load-bearing: quick-open keystrokes die when focus
-  // sits inside a webview, and opening our panel puts it there. Opened from disk rather than typed,
-  // since the block comments and string literals are the point and retyping them through the
-  // keyboard would fight the editor's auto-closing.
-  await openFixture(win);
-  // The panel is what ACTIVATES the extension — `activationEvents` is empty, so opening a .ts file
-  // does not start it, and without this the decorator does not exist to paint anything.
-  await openJishoSidebar(win);
-});
-
 /**
  * Open the fixture through Quick Open.
  *
@@ -101,6 +69,38 @@ const openFixture = async (win: Launched["window"]): Promise<void> => {
   }
 };
 
+test.beforeAll(async () => {
+  vscode = await launchVSCode(
+    {
+      "vscode-jisho.highlighting.enabled": true,
+      "vscode-jisho.highlighting.codeComments": true
+    },
+    // The one suite that needs VS Code's built-in extensions. Grammars are contributed BY
+    // extensions, so under the harness's usual `--disable-extensions` there is no `source.ts` to
+    // find and the feature under test correctly does nothing at all.
+    { builtinExtensions: true }
+  );
+  const win = app().window;
+  // The harness opens a fresh temp folder as its workspace, so the fixture has to be COPIED into it
+  // — Quick Open searches the workspace, and a repo-relative path finds nothing there.
+  writeFileSync(
+    join(app().workspaceDir, FIXTURE),
+    readFileSync(
+      join(process.cwd(), "e2e", "docs", "fixtures", FIXTURE),
+      "utf8"
+    ),
+    "utf8"
+  );
+  // File FIRST, panel second, and the order is load-bearing: quick-open keystrokes die when focus
+  // sits inside a webview, and opening our panel puts it there. Opened from disk rather than typed,
+  // since the block comments and string literals are the point and retyping them through the
+  // keyboard would fight the editor's auto-closing.
+  await openFixture(win);
+  // The panel is what ACTIVATES the extension — `activationEvents` is empty, so opening a .ts file
+  // does not start it, and without this the decorator does not exist to paint anything.
+  await openJishoSidebar(win);
+});
+
 test.afterAll(async () => {
   await vscode?.close();
 });
@@ -121,9 +121,11 @@ const decoratedSpans = async (text: string): Promise<number> => {
   await win.locator(".editor-group-container").first().click();
   await win.keyboard.press("ControlOrMeta+Home");
   const line = win.locator(".view-line").filter({ hasText: text }).first();
-  if ((await line.count()) === 0)
-    for (let page = 0; page < 10 && (await line.count()) === 0; page++)
+  if ((await line.count()) === 0) {
+    for (let page = 0; page < 10 && (await line.count()) === 0; page++) {
       await win.keyboard.press("PageDown");
+    }
+  }
   await line.waitFor();
   return line.evaluate(
     (el) => el.querySelectorAll('[class*="TextEditorDecorationType"]').length

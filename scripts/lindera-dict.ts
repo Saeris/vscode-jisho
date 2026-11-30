@@ -59,7 +59,7 @@ export const linderaVersion = (root: string): string => {
       ? manifest.dependencies["lindera-nodejs"]
       : undefined;
   if (typeof range !== "string") {
-    throw new Error("package.json has no `lindera-nodejs` dependency.");
+    throw new TypeError("package.json has no `lindera-nodejs` dependency.");
   }
   return range.replace(/^[\^~]/u, "");
 };

@@ -23,10 +23,10 @@ import { posLabel } from "./posTags";
 
 const escapeAttr = (value: string): string =>
   value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 
 /**
  * Render a part-of-speech tag as a `<kbd>` pill: a compact Japanese label with its English
@@ -62,6 +62,17 @@ export interface HoverSense {
   /** Ruby + F1-link markup, as stored. Stripped to plain text here — the hover can render neither. */
   sentences: Array<{ jaFurigana: string; en: string }>;
 }
+
+/**
+ * The headword as a ruby heading. Whole-word furigana (`<ruby>注意<rt>ちゅうい</rt></ruby>`) rather
+ * than the per-kanji alignment `toRubyHtml` does: a heading is a single visual unit and the
+ * reading sits over the whole word, which is how a dictionary headword is furigana'd. No reading
+ * (kana-only word) → just the headword.
+ */
+const rubyHeading = (headword: string, reading: string): string => {
+  if (reading === "" || reading === headword) return headword;
+  return `<ruby>${headword}<rt>${reading}</rt></ruby>`;
+};
 
 /**
  * Compose the word/kanji hover body, following the layout settled on with the user (variant A):
@@ -108,15 +119,4 @@ export const wordHoverMarkdown = (word: WordHover): string => {
   }
 
   return parts.join("\n\n");
-};
-
-/**
- * The headword as a ruby heading. Whole-word furigana (`<ruby>注意<rt>ちゅうい</rt></ruby>`) rather
- * than the per-kanji alignment `toRubyHtml` does: a heading is a single visual unit and the
- * reading sits over the whole word, which is how a dictionary headword is furigana'd. No reading
- * (kana-only word) → just the headword.
- */
-const rubyHeading = (headword: string, reading: string): string => {
-  if (reading === "" || reading === headword) return headword;
-  return `<ruby>${headword}<rt>${reading}</rt></ruby>`;
 };

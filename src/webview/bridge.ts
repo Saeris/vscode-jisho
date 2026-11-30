@@ -116,6 +116,37 @@ export const onHostSettings = (
   };
 };
 
+const isHostPush = (value: unknown): value is HostPush =>
+  typeof value === "object" &&
+  value !== null &&
+  "type" in value &&
+  value.type === "hostPush" &&
+  "action" in value &&
+  "text" in value &&
+  typeof value.text === "string";
+
+const isDictionaryStatus = (value: unknown): value is DictionaryStatusPush =>
+  typeof value === "object" &&
+  value !== null &&
+  "type" in value &&
+  value.type === "dictionaryStatus" &&
+  "words" in value &&
+  "names" in value;
+
+const isHostSettings = (value: unknown): value is HostSettings =>
+  typeof value === "object" &&
+  value !== null &&
+  "type" in value &&
+  value.type === "hostSettings" &&
+  "settings" in value;
+
+const isResponse = (value: unknown): value is Response =>
+  typeof value === "object" &&
+  value !== null &&
+  "requestId" in value &&
+  typeof value.requestId === "string" &&
+  "type" in value;
+
 // `event.data` is whatever the host posted; validate its shape before trusting it.
 window.addEventListener("message", (event: MessageEvent<unknown>) => {
   const message = event.data;
@@ -143,37 +174,6 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
 
 // Tell the host the bridge is listening — it queues editor-command pushes until this arrives.
 vscode.postMessage({ type: "webviewReady" });
-
-const isHostPush = (value: unknown): value is HostPush =>
-  typeof value === "object" &&
-  value !== null &&
-  "type" in value &&
-  value.type === "hostPush" &&
-  "action" in value &&
-  "text" in value &&
-  typeof value.text === "string";
-
-const isHostSettings = (value: unknown): value is HostSettings =>
-  typeof value === "object" &&
-  value !== null &&
-  "type" in value &&
-  value.type === "hostSettings" &&
-  "settings" in value;
-
-const isDictionaryStatus = (value: unknown): value is DictionaryStatusPush =>
-  typeof value === "object" &&
-  value !== null &&
-  "type" in value &&
-  value.type === "dictionaryStatus" &&
-  "words" in value &&
-  "names" in value;
-
-const isResponse = (value: unknown): value is Response =>
-  typeof value === "object" &&
-  value !== null &&
-  "requestId" in value &&
-  typeof value.requestId === "string" &&
-  "type" in value;
 
 /**
  * How long a request waits for an answer before it gives up.
@@ -203,9 +203,9 @@ const send = async (
         }, ANSWER_TIMEOUT_MS);
     pending.set(request.requestId, (response) => {
       clearTimeout(timer);
-      if (response.type === "error")
+      if (response.type === "error") {
         reject(new HostError(response.message, response.code));
-      else resolve(response);
+      } else resolve(response);
     });
     vscode.postMessage(request);
   });

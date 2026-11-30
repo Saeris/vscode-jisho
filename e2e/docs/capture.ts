@@ -103,39 +103,6 @@ export const useSidebarWidth = (width: number): void => {
 };
 
 /**
- * Capture a target, once per theme, via the callback that puts the panel in the right state.
- *
- * `prepare` runs again for each theme rather than once, because switching the theme rewrites
- * settings.json and the webview reloads — anything the previous pass navigated to is gone.
- */
-export const captureBothThemes = async (
-  vscode: Launched,
-  name: string,
-  prepare: (theme: DocTheme) => Promise<Target>,
-  { keepPointer = false }: CaptureOptions = {}
-): Promise<void> => {
-  mkdirSync(IMAGE_DIR, { recursive: true });
-  for (const theme of THEMES) {
-    await vscode.setTheme(theme);
-    // Re-assert the width per theme: a theme change re-renders the workbench, and the two passes
-    // laying out at different widths is exactly how the light and dark radical-picker captures
-    // ended up scrolled to different positions.
-    if (docSidebarWidth !== undefined)
-      await widenSidebar(vscode.window, docSidebarWidth);
-    const target = await prepare(theme);
-    await settle(vscode.window, !keepPointer);
-    const path = join(IMAGE_DIR, `${name}-${theme}.png`);
-    if (isRegion(target))
-      await target.page.screenshot({ path, clip: target.clip });
-    else await target.screenshot({ path });
-  }
-};
-
-/** The Jisho sidebar, which is the subject of most captures. */
-export const sidebar = (window: Page): Locator =>
-  window.locator(".part.sidebar");
-
-/**
  * Widen the side bar past the panel's own narrow-layout breakpoint.
  *
  * The panel is CONTAINER-queried, so its layout is a function of this width, and at VS Code's
@@ -164,10 +131,44 @@ export const widenSidebar = async (
   await window.mouse.up();
   await expect
     .poll(async () => Math.round((await bar.boundingBox())?.width ?? 0), {
-      timeout: 5_000
+      timeout: 5000
     })
     .toBeGreaterThanOrEqual(width - 4);
 };
+
+/**
+ * Capture a target, once per theme, via the callback that puts the panel in the right state.
+ *
+ * `prepare` runs again for each theme rather than once, because switching the theme rewrites
+ * settings.json and the webview reloads — anything the previous pass navigated to is gone.
+ */
+export const captureBothThemes = async (
+  vscode: Launched,
+  name: string,
+  prepare: (theme: DocTheme) => Promise<Target>,
+  { keepPointer = false }: CaptureOptions = {}
+): Promise<void> => {
+  mkdirSync(IMAGE_DIR, { recursive: true });
+  for (const theme of THEMES) {
+    await vscode.setTheme(theme);
+    // Re-assert the width per theme: a theme change re-renders the workbench, and the two passes
+    // laying out at different widths is exactly how the light and dark radical-picker captures
+    // ended up scrolled to different positions.
+    if (docSidebarWidth !== undefined) {
+      await widenSidebar(vscode.window, docSidebarWidth);
+    }
+    const target = await prepare(theme);
+    await settle(vscode.window, !keepPointer);
+    const path = join(IMAGE_DIR, `${name}-${theme}.png`);
+    if (isRegion(target)) {
+      await target.page.screenshot({ path, clip: target.clip });
+    } else await target.screenshot({ path });
+  }
+};
+
+/** The Jisho sidebar, which is the subject of most captures. */
+export const sidebar = (window: Page): Locator =>
+  window.locator(".part.sidebar");
 
 /**
  * The editor area plus the sidebar — for scenarios where the POINT is the two together, such as
@@ -268,8 +269,9 @@ export const scrollToTop = async (element: Locator): Promise<void> => {
       if (
         (overflowY === "auto" || overflowY === "scroll") &&
         scroller.scrollHeight > scroller.clientHeight
-      )
+      ) {
         break;
+      }
       scroller = scroller.parentElement;
     }
     if (!scroller) {

@@ -25,7 +25,7 @@ const argv = process.argv.slice(2);
 const positional = argv.find((a) => !a.startsWith("--"));
 const isNames = argv.includes("--names");
 const zstIndex = argv.indexOf("--zst");
-const zstPath = zstIndex !== -1 ? argv[zstIndex + 1] : undefined;
+const zstPath = zstIndex === -1 ? undefined : argv[zstIndex + 1];
 
 const dbPath =
   positional ?? fail("usage: verify-db.ts <db-path> [--zst <path>] [--names]");
@@ -68,8 +68,9 @@ if (!isNames) {
 // 2. Known queries answer — a build that produced an empty or truncated table would fail here.
 if (isNames) {
   const nameCount = Number(scalar("SELECT COUNT(*) AS c FROM name_words"));
-  if (!(nameCount > 0))
+  if (!(nameCount > 0)) {
     fail(`names DB has no name_words rows (got ${nameCount})`);
+  }
 } else {
   const wordCount = Number(scalar("SELECT COUNT(*) AS c FROM words"));
   if (!(wordCount > 0)) fail(`words table is empty (got ${wordCount})`);
@@ -100,8 +101,9 @@ if (isNames) {
        FROM regional_forms f JOIN regional_groups g ON g.id = f.group_id
       WHERE g.key = '學'`
   );
-  if (learn !== "cn:学 hk:學 jp:学 old:學 tw:學")
+  if (learn !== "cn:学 hk:學 jp:学 old:學 tw:學") {
     fail(`regional forms of 學 are "${String(learn)}"`);
+  }
 
   // Taiwan's official count, from CNS 11643: 返 is 8 strokes there and 7 in Japan. Unihan's single
   // count would give 7, so this fails if Taiwan's stroke data did not come through.
@@ -111,8 +113,9 @@ if (isNames) {
         WHERE g.key = '返' AND f.region = 'tw'`
     )
   );
-  if (returnTw !== 8)
+  if (returnTw !== 8) {
     fail(`Taiwan's stroke count for 返 is ${returnTw}, not 8 (CNS 11643)`);
+  }
 
   // Readings and frequency (spec 22, phase 5): 學 is common in every region, so a missing rank or
   // reading in its group means a corpus or Unihan field was misread, not that the data lacks it.
@@ -123,18 +126,20 @@ if (isNames) {
           AND (f.freq IS NULL OR (f.region <> 'jp' AND f.reading IS NULL))`
     )
   );
-  if (missing !== 0)
+  if (missing !== 0) {
     fail(
       `${missing} of 學's regional forms lack a frequency rank or a reading`
     );
+  }
 
   // Wiktionary's notes (spec 22, phase 6): 学's page says it was simplified from 學, so a build that
   // lost or misread the extraction fails here.
   const learnNote = scalar(
     "SELECT blocks_json FROM regional_notes WHERE char = '学' AND section = 'Translingual'"
   );
-  if (typeof learnNote !== "string" || !learnNote.includes("學"))
+  if (typeof learnNote !== "string" || !learnNote.includes("學")) {
     fail(`学's Wiktionary note does not name 學: "${String(learnNote)}"`);
+  }
   // Japanese etymologies, by reading: 国's page gives くに (Old Japanese) and こく (Middle Chinese).
   const countryNote = scalar(
     "SELECT blocks_json FROM regional_notes WHERE char = '国' AND section = 'Japanese'"
@@ -143,18 +148,23 @@ if (isNames) {
     typeof countryNote !== "string" ||
     !countryNote.includes("くに") ||
     !countryNote.includes("こく")
-  )
+  ) {
     fail(
       `国's Japanese note does not give くに and こく: "${String(countryNote)}"`
     );
+  }
   // And its meanings in Chinese: 學's page defines it ("to learn; to study"), where 学's points at it.
   const learnMeanings = scalar(
     "SELECT senses_json FROM regional_meanings WHERE char = '學'"
   );
-  if (typeof learnMeanings !== "string" || !learnMeanings.includes("to learn"))
+  if (
+    typeof learnMeanings !== "string" ||
+    !learnMeanings.includes("to learn")
+  ) {
     fail(
       `學's meanings in Chinese do not say "to learn": "${String(learnMeanings)}"`
     );
+  }
 }
 
 db.close();
@@ -162,8 +172,9 @@ db.close();
 // 3. The compressed artifact matches its own sha256 sidecar (what the downloader will verify).
 if (zstPath !== undefined) {
   if (!existsSync(zstPath)) fail(`compressed artifact not found: ${zstPath}`);
-  if (!existsSync(`${zstPath}.sha256`))
+  if (!existsSync(`${zstPath}.sha256`)) {
     fail(`checksum sidecar not found: ${zstPath}.sha256`);
+  }
   const expected = readFileSync(`${zstPath}.sha256`, "utf8").trim();
   const hash = createHash("sha256");
   await pipeline(createReadStream(zstPath), hash);

@@ -38,8 +38,8 @@ export const WORD_LEVEL_SENSE = -1;
  * by one it refuses to open.
  */
 export const schemaOfVersion = (version: string): number | undefined => {
-  const match = /\bschema(\d+)\b/u.exec(version);
-  return match ? Number(match[1]) : undefined;
+  const schema = /\bschema(?<schema>\d+)\b/u.exec(version)?.groups?.schema;
+  return schema === undefined ? undefined : Number(schema);
 };
 
 /**

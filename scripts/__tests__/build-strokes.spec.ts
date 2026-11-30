@@ -101,7 +101,8 @@ describe("stroke SVG transform", () => {
     //   M581,114 Q608,137 596.125,142.1875 Q524.875,173.3125 513,178.5
     // (we round to 2dp, hence 596.13 / 524.88 — a deliberate file-size trade, not a geometry change)
     const guides = groupOf(out(), "guides");
-    const offset = /<path class="g1 offset"[^>]* d="([^"]*)"/.exec(guides)?.[1];
+    const offset = /<path class="g1 offset"[^>]* d="(?<d>[^"]*)"/.exec(guides)
+      ?.groups?.d;
     expect(offset).toBe(
       "M581,114 Q608,137 596.13,142.19 Q524.88,173.31 513,178.5"
     );
@@ -112,9 +113,8 @@ describe("stroke SVG transform", () => {
     // never does but overlaps the stroke. Shipping both lets @property interpolate between them
     // instead of baking the trade-off into the asset. The aligned variant must trace the median.
     const guides = groupOf(out(), "guides");
-    const aligned = /<path class="g1 aligned"[^>]* d="([^"]*)"/.exec(
-      guides
-    )?.[1];
+    const aligned = /<path class="g1 aligned"[^>]* d="(?<d>[^"]*)"/.exec(guides)
+      ?.groups?.d;
     // Starts exactly on the median's first point (677,114), unlike the offset variant (581,114).
     expect(aligned?.startsWith("M677,114")).toBe(true);
     expect([...guides.matchAll(/class="g\d+ aligned"/g)]).toHaveLength(2);
@@ -161,10 +161,11 @@ describe("stroke SVG transform", () => {
     // kana set breaks it. For a kanji, where nothing is split, the stamped value must equal the
     // sibling position it replaced, or all 3,821 characters animate in the wrong order.
     const strokes = groupOf(out(), "strokes");
-    expect([...strokes.matchAll(/--stroke:(\d+)/g)].map((m) => m[1])).toEqual([
-      "1",
-      "2"
-    ]);
+    expect(
+      [...strokes.matchAll(/--stroke:(?<stroke>\d+)/g)].map(
+        (m) => m.groups?.stroke
+      )
+    ).toEqual(["1", "2"]);
   });
 
   it("emits per-part hit rects, largest first, with the radical marked", () => {
@@ -251,9 +252,8 @@ describe("kana stroke SVGs", () => {
     const guides = groupOf(transform(decimal, "お", null, "kana"), "guides");
     expect(guides).toContain(`x="111.6" y="323.2"`);
     // The aligned guide traces the median, so it must start there too — not at a spliced x≈6.
-    const aligned = /<path class="g1 aligned"[^>]* d="([^"]*)"/.exec(
-      guides
-    )?.[1];
+    const aligned = /<path class="g1 aligned"[^>]* d="(?<d>[^"]*)"/.exec(guides)
+      ?.groups?.d;
     expect(aligned?.startsWith("M111.6,323.2")).toBe(true);
   });
 
@@ -313,8 +313,8 @@ describe("shipped stroke SVG filenames", () => {
     // whose codepoint can name it, so this asserts the precondition rather than the output: a
     // drawing that slipped in under a two-character name would silently keep its non-ASCII name in
     // the bundle and reintroduce the collision.
-    for (const dir of ["kanji-svgs", "kana-svgs", "hans-svgs", "hant-svgs"]) {
-      const names = readdirSync(join(process.cwd(), "assets", dir)).filter(
+    for (const set of ["kanji-svgs", "kana-svgs", "hans-svgs", "hant-svgs"]) {
+      const names = readdirSync(join(process.cwd(), "assets", set)).filter(
         (f) => f.endsWith(".svg")
       );
       expect(names.length).toBeGreaterThan(0);
@@ -330,8 +330,8 @@ describe("shipped stroke SVG filenames", () => {
     // WHY: dropping the compat files must not strand the 37 compat literals Kanjidic carries — the
     // host normalizes so they land on the unified drawing. Codepoints are built by escape, never
     // pasted: the two glyphs are identical on sight, so an editor that normalizes would gut this.
-    const compat = String.fromCodePoint(0xfa47); // CJK COMPATIBILITY IDEOGRAPH-FA47
-    const unified = String.fromCodePoint(0x6f22); // 漢
+    const compat = String.fromCodePoint(0xfa_47); // CJK COMPATIBILITY IDEOGRAPH-FA47
+    const unified = String.fromCodePoint(0x6f_22); // 漢
     expect(compat.normalize("NFC")).toBe(unified);
     expect(existsSync(join(dir, `${unified}.svg`))).toBe(true);
     // readdir, not existsSync: a normalizing filesystem RESOLVES the compat name to the

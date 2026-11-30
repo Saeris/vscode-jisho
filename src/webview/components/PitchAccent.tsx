@@ -42,12 +42,13 @@ const hasTail = (contour: MoraPitch[]): boolean => {
   return last?.drop === true && last.high;
 };
 
+const y = (high: boolean): number => (high ? HIGH_Y : LOW_Y);
+
 /**
  * Build the contour polyline's points. Each mora contributes a horizontal run at its own level, and
  * a level change between consecutive moras inserts a vertical connector (two points sharing an x).
  */
 const contourPoints = (contour: MoraPitch[]): string => {
-  const y = (high: boolean): number => (high ? HIGH_Y : LOW_Y);
   const points: Array<[number, number]> = [];
 
   contour.forEach((m, i) => {

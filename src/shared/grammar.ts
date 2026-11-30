@@ -559,11 +559,18 @@ export const FORM_NOTES: Record<string, GrammarNote | undefined> = {
 
 /** An example with its ruby markup resolved to plain text: `{本|ほん} を` → `本 を`. */
 export const exampleSurface = (ja: string): string =>
-  ja.replace(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
+  ja.replaceAll(/\{(?<base>[^|{}]+)\|[^{}]+\}/gu, "$<base>");
 
 /** The same example as its full kana reading: `{本|ほん} を` → `ほん を`. */
 export const exampleReading = (ja: string): string =>
-  ja.replace(/\{[^|{}]+\|([^{}]+)\}/gu, "$1");
+  ja.replaceAll(/\{[^|{}]+\|(?<reading>[^{}]+)\}/gu, "$<reading>");
+
+const example = (ex: { ja: string; en: string }): string =>
+  [
+    `> ${exampleSurface(ex.ja)}`,
+    `> ${exampleReading(ex.ja)}`,
+    `> <small>*${ex.en}*</small>`
+  ].join("  \n");
 
 /**
  * Render a note as hover Markdown, sharing the word hover's visual language so a grammar hover and a
@@ -583,14 +590,8 @@ export const exampleReading = (ja: string): string =>
  * a heading. The word hover's examples make the same trade. Heading text is not ruby-annotated
  * (particles/auxiliaries are kana), so the h1 needs no furigana.
  */
-export const noteToMarkdown = (heading: string, note: GrammarNote): string => {
-  const example = (ex: { ja: string; en: string }): string =>
-    [
-      `> ${exampleSurface(ex.ja)}`,
-      `> ${exampleReading(ex.ja)}`,
-      `> <small>*${ex.en}*</small>`
-    ].join("  \n");
-  return [
+export const noteToMarkdown = (heading: string, note: GrammarNote): string =>
+  [
     `# ${heading}`,
     note.gist,
     "---",
@@ -600,7 +601,6 @@ export const noteToMarkdown = (heading: string, note: GrammarNote): string => {
       ? []
       : [`${example(note.contrast)}  \n${note.contrast.note}`])
   ].join("\n\n");
-};
 
 /**
  * One-word auxiliary labels for the compact breakdown chain (食べる + 〜たい (want to) + …).

@@ -26,30 +26,6 @@ const app = (): Launched => {
   return vscode;
 };
 
-test.beforeAll(async () => {
-  vscode = await launchVSCode(
-    {
-      "vscode-jisho.hover.enabled": true,
-      "vscode-jisho.highlighting.codeComments": true
-    },
-    // Grammars are contributed BY extensions, so the harness's usual `--disable-extensions` would
-    // leave VS Code with none and the comment gate would correctly refuse every position.
-    { builtinExtensions: true }
-  );
-  const win = app().window;
-  writeFileSync(
-    join(app().workspaceDir, FIXTURE),
-    readFileSync(
-      join(process.cwd(), "e2e", "docs", "fixtures", FIXTURE),
-      "utf8"
-    ),
-    "utf8"
-  );
-  // File FIRST, panel second: quick-open keystrokes die when focus sits inside a webview.
-  await openFixture(win);
-  await openJishoSidebar(win);
-});
-
 /** Open the fixture through Quick Open, retried — the index is built asynchronously. */
 const openFixture = async (win: Launched["window"]): Promise<void> => {
   const row = win
@@ -75,6 +51,30 @@ const openFixture = async (win: Launched["window"]): Promise<void> => {
     }
   }
 };
+
+test.beforeAll(async () => {
+  vscode = await launchVSCode(
+    {
+      "vscode-jisho.hover.enabled": true,
+      "vscode-jisho.highlighting.codeComments": true
+    },
+    // Grammars are contributed BY extensions, so the harness's usual `--disable-extensions` would
+    // leave VS Code with none and the comment gate would correctly refuse every position.
+    { builtinExtensions: true }
+  );
+  const win = app().window;
+  writeFileSync(
+    join(app().workspaceDir, FIXTURE),
+    readFileSync(
+      join(process.cwd(), "e2e", "docs", "fixtures", FIXTURE),
+      "utf8"
+    ),
+    "utf8"
+  );
+  // File FIRST, panel second: quick-open keystrokes die when focus sits inside a webview.
+  await openFixture(win);
+  await openJishoSidebar(win);
+});
 
 test.afterAll(async () => {
   await vscode?.close();

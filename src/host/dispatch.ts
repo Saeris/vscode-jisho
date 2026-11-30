@@ -58,6 +58,22 @@ const analyzeQuery = async (query: string): Promise<QueryAnalysis> => {
   return { segments, lemmas };
 };
 
+const answerOne = async <T extends RequestType>(
+  handlers: Handlers,
+  request: RequestOf<T>
+): Promise<ResponseOf<T>> => {
+  // Only a host older than its webview gets here: in development, after `vp build` without
+  // `vp pack`. Say that, rather than "handler is not a function".
+  if (!Object.hasOwn(handlers, request.type)) {
+    throw new Error(
+      `This build of the extension host cannot answer "${request.type}". Rebuild it with \`vp pack\`.`
+    );
+  }
+  const handler: Handlers[T] = handlers[request.type];
+  const fields = await handler(request);
+  return { ...fields, type: request.type, requestId: request.requestId };
+};
+
 /**
  * Answer a request with its handler, labelled with the request's own `type` and `requestId`.
  *
@@ -75,23 +91,8 @@ export const answer = async (
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   (await answerOne(handlers, request)) as Response;
 
-const answerOne = async <T extends RequestType>(
-  handlers: Handlers,
-  request: RequestOf<T>
-): Promise<ResponseOf<T>> => {
-  // Only a host older than its webview gets here: in development, after `vp build` without
-  // `vp pack`. Say that, rather than "handler is not a function".
-  if (!Object.hasOwn(handlers, request.type)) {
-    throw new Error(
-      `This build of the extension host cannot answer "${request.type}". Rebuild it with \`vp pack\`.`
-    );
-  }
-  const handler: Handlers[T] = handlers[request.type];
-  const fields = await handler(request);
-  return { ...fields, type: request.type, requestId: request.requestId };
-};
-
 /** The sidebar's gear: open VS Code's Settings UI filtered to this extension's section. */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- this answer carries nothing besides `type` and `requestId`, by design
 export const openSettings = async (): Promise<Answer<"openSettings">> => {
   await vscode.commands.executeCommand(
     "workbench.action.openSettings",
@@ -103,6 +104,7 @@ export const openSettings = async (): Promise<Answer<"openSettings">> => {
 /** Copy-as: the host owns the clipboard, since the webview's needs user activation. */
 export const copyText = async ({
   text
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- this answer carries nothing besides `type` and `requestId`, by design
 }: RequestOf<"copyText">): Promise<Answer<"copyText">> => {
   await vscode.env.clipboard.writeText(text);
   return {};

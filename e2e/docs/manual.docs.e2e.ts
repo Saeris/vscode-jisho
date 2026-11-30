@@ -344,7 +344,7 @@ test("capture: drawing a kanji to find it", async () => {
     // capture wants BOTH on screen, so it waits for the strip and then for a label — waiting only
     // for the character could shoot before any meaning has landed.
     await expect(
-      frame.getByRole("button", { name: /^[一-鿿](:|$)/u }).first()
+      frame.getByRole("button", { name: /^[一-鿿](?::|$)/u }).first()
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       frame.getByRole("button", { name: /^[一-鿿]: .+/u }).first()

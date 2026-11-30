@@ -11,6 +11,7 @@ const speak = vi.fn<(text: string) => Promise<void>>();
 const play = vi.fn<(readings: string[]) => Promise<void>>();
 const cancel = vi.fn<() => void>();
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../speech", () => ({
   isSpeechAvailable: async () => isSpeechAvailable(),
   speak: async (text: string) => speak(text),

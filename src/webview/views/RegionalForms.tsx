@@ -36,87 +36,286 @@ import styles from "./RegionalForms.module.css";
 
 type Mode = "stack" | "separate";
 
+/** The characters quoted text may link, and how to open one: provided once by `Details`. */
+const KanjiLinks = createContext<{
+  links: ReadonlySet<string>;
+  open: (literal: string) => void;
+}>({ links: new Set(), open: () => undefined });
+
 /**
- * How China, Hong Kong, Taiwan and Japan write a kanji (spec 22): the overprint, a chart with one
- * row per distinct form (a learner's question is "which forms exist, and who uses each", and a
- * column per region would not fit the sidebar), and English-language links for each form.
- *
- * Several groups when Japan writes several characters alike (弁 stands for 辨, 瓣, 辯 and 辦).
+ * Quoted text with each character that has a kanji page as a link to it (asked for): 学's note names
+ * 學, and 學 is a page one tap away. The host sends only characters the dictionary has, so a link
+ * never leads nowhere; the rest (a component like 𦥑) stays plain text.
  */
-export const RegionalForms = ({
-  literal
-}: {
-  literal: string;
-}): React.ReactElement => {
-  const [mode, setMode] = useState<Mode>("stack");
-  const [outline, setOutline] = useState(false);
-
-  // Morph each layer into its place, unless the reader asked for less motion: then a plain switch.
-  const switchMode = (next: Mode): void => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setMode(next);
-      return;
+const Quoted = ({ text }: { text: string }): React.ReactElement => {
+  const { links, open } = useContext(KanjiLinks);
+  const parts: React.ReactNode[] = [];
+  let plain = "";
+  for (const char of text) {
+    if (!links.has(char)) {
+      plain += char;
+      continue;
     }
-    document.startViewTransition(() => {
-      flushSync(() => setMode(next));
-    });
-  };
+    if (plain !== "") parts.push(plain);
+    plain = "";
+    parts.push(
+      <Link
+        key={parts.length}
+        className={styles.kanjiLink}
+        onPress={() => open(char)}
+      >
+        {char}
+      </Link>
+    );
+  }
+  if (plain !== "") parts.push(plain);
+  return <>{parts}</>;
+};
 
+/** A note's items, nested as the page nests them. */
+const NoteItems = ({
+  items,
+  ordered
+}: {
+  items: readonly NoteItem[];
+  ordered: boolean;
+}): React.ReactElement => {
+  const List = ordered ? "ol" : "ul";
   return (
-    <DetailView
-      query={useQuery(regionalFormsQuery(literal))}
-      empty="This kanji is on none of the regions' lists."
-      context="regional forms"
-      isEmpty={(groups) => groups.length === 0}
-      above={
-        <h1 className={styles.title}>
-          <span lang="ja">{literal}</span> regional forms
-        </h1>
-      }
+    <List className={styles.noteList}>
+      {items.map((item, index) => (
+        <li key={index}>
+          <Quoted text={item.text} />
+          {item.items.length > 0 ? (
+            <NoteItems items={item.items} ordered={ordered} />
+          ) : null}
+        </li>
+      ))}
+    </List>
+  );
+};
+
+/** A note's blocks: paragraphs, the labels of the senses it discusses, and lists. */
+const NoteBlocks = ({
+  blocks
+}: {
+  blocks: readonly NoteBlock[];
+}): React.ReactElement => (
+  <>
+    {blocks.map((block, index) =>
+      block.kind === "list" ? (
+        <NoteItems key={index} items={block.items} ordered={block.ordered} />
+      ) : (
+        <p
+          key={index}
+          className={
+            block.kind === "label"
+              ? styles.noteLabel
+              : block.indent
+                ? styles.noteIndent
+                : undefined
+          }
+        >
+          <Quoted text={block.text} />
+        </p>
+      )
+    )}
+  </>
+);
+
+/** The character a quote is from, in its region's font, and a link to that section of its page. */
+const Source = ({
+  char,
+  lang,
+  family,
+  url,
+  section
+}: {
+  char: string;
+  lang: string;
+  family: string;
+  url: string;
+  section: string;
+}): React.ReactElement => (
+  <>
+    <span
+      className={styles.noteChar}
+      lang={lang}
+      style={{ fontFamily: `"${family}"` }}
     >
-      {(groups) => (
-        <>
-          <div className={styles.controls}>
-            <ToggleButtonGroup
-              aria-label="Show the forms"
-              className={styles.toggle}
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={new Set([mode])}
-              onSelectionChange={(keys: Selection) => {
-                if (keys === "all") return;
-                const next = keys.values().next().value;
-                if (next === "stack" || next === "separate") switchMode(next);
-              }}
-            >
-              <ToggleButton id="stack" className={styles.toggleButton}>
-                Overprint
-              </ToggleButton>
-              <ToggleButton id="separate" className={styles.toggleButton}>
-                Separate
-              </ToggleButton>
-            </ToggleButtonGroup>
-            <ToggleButton
-              className={styles.toggleButton}
-              isSelected={outline}
-              onChange={setOutline}
-            >
-              Outline
-            </ToggleButton>
-          </div>
-          {groups.map((group, index) => (
-            <GroupSection
-              key={group.key}
-              group={group}
-              index={index}
-              titled={groups.length > 1}
-              mode={mode}
-              outline={outline}
-            />
-          ))}
-        </>
+      {char}
+    </span>{" "}
+    <a href={url}>{section} section on Wiktionary</a>
+  </>
+);
+
+/** A Wiktionary note quoted whole, with a link to the section it is from. */
+const Note = ({ note }: { note: NoteRow }): React.ReactElement => (
+  <blockquote className={styles.note} cite={note.url}>
+    <NoteBlocks blocks={note.blocks} />
+    <footer className={styles.muted}>
+      <Source {...note} />
+    </footer>
+  </blockquote>
+);
+
+/** One of a language entry's parts, left out when it has nothing to say. */
+const Part = ({
+  title,
+  children
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.ReactElement => (
+  <>
+    <h5 className={styles.part}>{title}</h5>
+    {children}
+  </>
+);
+
+/**
+ * A Jyutping reading with each tone digit raised, as Wiktionary sets it: "gwok3" otherwise reads as
+ * a word with a number in it. The "Cantonese" label beside it says what the number is.
+ */
+const Jyutping = ({ reading }: { reading: string }): React.ReactElement => (
+  <>
+    {reading
+      .split(/(?<tone>[1-6])/u)
+      .map((part, index) =>
+        index % 2 === 1 ? <sup key={index}>{part}</sup> : part
       )}
-    </DetailView>
+  </>
+);
+
+/** Each region's pronunciation of its form, and how common the form is in its region's corpus. */
+const Usage = ({ rows }: { rows: readonly UsageRow[] }): React.ReactElement => (
+  <dl className={styles.usage}>
+    {rows.map((row) => (
+      <div key={row.region} className={styles.usageRow}>
+        <dt className={styles.regions}>
+          {row.region} <span lang={row.lang}>{row.char}</span>
+        </dt>
+        <dd>
+          {row.reading === null ? (
+            <span className={styles.muted}>No {row.readingName} reading</span>
+          ) : (
+            <>
+              <span lang={row.readingLang}>
+                {row.readingLang === "yue-Latn-jyutping" ? (
+                  <Jyutping reading={row.reading} />
+                ) : (
+                  row.reading
+                )}
+              </span>{" "}
+              <span className={styles.muted}>
+                (<Term>{row.readingName}</Term>)
+              </span>
+            </>
+          )}
+        </dd>
+        <dd className={styles.muted}>{row.rank}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** The Chinese meanings, quoted and credited like the notes: from a page, with its link. */
+const ChineseMeanings = ({
+  meanings
+}: {
+  meanings: MeaningsRow;
+}): React.ReactElement => (
+  <blockquote className={styles.note} cite={meanings.url}>
+    <ol className={styles.meanings}>
+      {meanings.senses.map((sense) => (
+        <li key={sense.gloss}>
+          <Quoted text={sense.gloss} />
+          {sense.labels.length > 0 ? (
+            <span className={styles.muted}> · {sense.labels.join(", ")}</span>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+    <footer className={styles.muted}>
+      <Source {...meanings} section="Chinese" />
+    </footer>
+  </blockquote>
+);
+
+/**
+ * Details (asked for): how the forms relate across languages, then one entry per language, Japanese
+ * first. Each gives its pronunciations (a region's reading and frequency), its meaning and its
+ * etymology. By language, not by region: a meaning and an etymology belong to a character in a
+ * language, so Hong Kong and Taiwan, who both write 學, would otherwise repeat them. A part with
+ * nothing to show is left out.
+ */
+const Details = ({
+  group
+}: {
+  group: RegionalGroupDto;
+}): React.ReactElement => {
+  const { openKanji } = useNavigate();
+  const notes = noteRows(group);
+  const usage = usageRows(group);
+  const chineseMeanings = meaningsOf(group);
+  const notesIn = (section: NoteRow["section"]): React.ReactNode =>
+    notes
+      .filter((note) => note.section === section)
+      .map((note) => <Note key={note.char} note={note} />);
+  const across = notes.filter((note) => note.section === "Translingual");
+  const japanese = notes.filter((note) => note.section === "Japanese");
+  const chinese = notes.filter((note) => note.section === "Chinese");
+  return (
+    <KanjiLinks.Provider
+      value={{ links: new Set(group.kanjiLinks), open: openKanji }}
+    >
+      <h3 className={styles.subheading}>Details</h3>
+      {across.length > 0 ? (
+        <section>
+          <h4 className={styles.language}>Across languages</h4>
+          {notesIn("Translingual")}
+        </section>
+      ) : null}
+      <section>
+        <h4 className={styles.language}>Japanese</h4>
+        <Part title="Pronunciation and frequency">
+          <Usage rows={usage.filter((row) => row.language === "Japanese")} />
+        </Part>
+        {group.japaneseMeanings.length > 0 ? (
+          <Part title="Meaning">
+            <p className={styles.meaning}>
+              {group.japaneseMeanings.join(", ")}
+            </p>
+          </Part>
+        ) : null}
+        {japanese.length > 0 ? (
+          <Part title="Etymology">{notesIn("Japanese")}</Part>
+        ) : null}
+      </section>
+      <section>
+        <h4 className={styles.language}>Chinese</h4>
+        <Part title="Pronunciation and frequency">
+          <Usage rows={usage.filter((row) => row.language === "Chinese")} />
+        </Part>
+        {chineseMeanings === null ? null : (
+          <Part title="Meaning">
+            <ChineseMeanings meanings={chineseMeanings} />
+          </Part>
+        )}
+        {chinese.length > 0 ? (
+          <Part title="Etymology">{notesIn("Chinese")}</Part>
+        ) : null}
+      </section>
+      {notes.length > 0 || chineseMeanings !== null ? (
+        <p className={`${styles.credit} ${styles.muted}`}>
+          Text from English Wiktionary, under{" "}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">
+            CC BY-SA 4.0
+          </a>
+          .
+        </p>
+      ) : null}
+    </KanjiLinks.Provider>
   );
 };
 
@@ -225,284 +424,85 @@ const GroupSection = ({
 };
 
 /**
- * A Jyutping reading with each tone digit raised, as Wiktionary sets it: "gwok3" otherwise reads as
- * a word with a number in it. The "Cantonese" label beside it says what the number is.
+ * How China, Hong Kong, Taiwan and Japan write a kanji (spec 22): the overprint, a chart with one
+ * row per distinct form (a learner's question is "which forms exist, and who uses each", and a
+ * column per region would not fit the sidebar), and English-language links for each form.
+ *
+ * Several groups when Japan writes several characters alike (弁 stands for 辨, 瓣, 辯 and 辦).
  */
-const Jyutping = ({ reading }: { reading: string }): React.ReactElement => (
-  <>
-    {reading
-      .split(/([1-6])/u)
-      .map((part, index) =>
-        index % 2 === 1 ? <sup key={index}>{part}</sup> : part
-      )}
-  </>
-);
-
-/** The character a quote is from, in its region's font, and a link to that section of its page. */
-const Source = ({
-  char,
-  lang,
-  family,
-  url,
-  section
+export const RegionalForms = ({
+  literal
 }: {
-  char: string;
-  lang: string;
-  family: string;
-  url: string;
-  section: string;
-}): React.ReactElement => (
-  <>
-    <span
-      className={styles.noteChar}
-      lang={lang}
-      style={{ fontFamily: `"${family}"` }}
-    >
-      {char}
-    </span>{" "}
-    <a href={url}>{section} section on Wiktionary</a>
-  </>
-);
+  literal: string;
+}): React.ReactElement => {
+  const [mode, setMode] = useState<Mode>("stack");
+  const [outline, setOutline] = useState(false);
 
-/** The characters quoted text may link, and how to open one: provided once by `Details`. */
-const KanjiLinks = createContext<{
-  links: ReadonlySet<string>;
-  open: (literal: string) => void;
-}>({ links: new Set(), open: () => undefined });
-
-/**
- * Quoted text with each character that has a kanji page as a link to it (asked for): 学's note names
- * 學, and 學 is a page one tap away. The host sends only characters the dictionary has, so a link
- * never leads nowhere; the rest (a component like 𦥑) stays plain text.
- */
-const Quoted = ({ text }: { text: string }): React.ReactElement => {
-  const { links, open } = useContext(KanjiLinks);
-  const parts: React.ReactNode[] = [];
-  let plain = "";
-  for (const char of text) {
-    if (!links.has(char)) {
-      plain += char;
-      continue;
+  // Morph each layer into its place, unless the reader asked for less motion: then a plain switch.
+  const switchMode = (next: Mode): void => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMode(next);
+      return;
     }
-    if (plain !== "") parts.push(plain);
-    plain = "";
-    parts.push(
-      <Link
-        key={parts.length}
-        className={styles.kanjiLink}
-        onPress={() => open(char)}
-      >
-        {char}
-      </Link>
-    );
-  }
-  if (plain !== "") parts.push(plain);
-  return <>{parts}</>;
-};
+    document.startViewTransition(() => {
+      flushSync(() => setMode(next));
+    });
+  };
 
-/** The Chinese meanings, quoted and credited like the notes: from a page, with its link. */
-const ChineseMeanings = ({
-  meanings
-}: {
-  meanings: MeaningsRow;
-}): React.ReactElement => (
-  <blockquote className={styles.note} cite={meanings.url}>
-    <ol className={styles.meanings}>
-      {meanings.senses.map((sense) => (
-        <li key={sense.gloss}>
-          <Quoted text={sense.gloss} />
-          {sense.labels.length > 0 ? (
-            <span className={styles.muted}> · {sense.labels.join(", ")}</span>
-          ) : null}
-        </li>
-      ))}
-    </ol>
-    <footer className={styles.muted}>
-      <Source {...meanings} section="Chinese" />
-    </footer>
-  </blockquote>
-);
-
-/** A note's items, nested as the page nests them. */
-const NoteItems = ({
-  items,
-  ordered
-}: {
-  items: readonly NoteItem[];
-  ordered: boolean;
-}): React.ReactElement => {
-  const List = ordered ? "ol" : "ul";
   return (
-    <List className={styles.noteList}>
-      {items.map((item, index) => (
-        <li key={index}>
-          <Quoted text={item.text} />
-          {item.items.length > 0 ? (
-            <NoteItems items={item.items} ordered={ordered} />
-          ) : null}
-        </li>
-      ))}
-    </List>
-  );
-};
-
-/** A note's blocks: paragraphs, the labels of the senses it discusses, and lists. */
-const NoteBlocks = ({
-  blocks
-}: {
-  blocks: readonly NoteBlock[];
-}): React.ReactElement => (
-  <>
-    {blocks.map((block, index) =>
-      block.kind === "list" ? (
-        <NoteItems key={index} items={block.items} ordered={block.ordered} />
-      ) : (
-        <p
-          key={index}
-          className={
-            block.kind === "label"
-              ? styles.noteLabel
-              : block.indent
-                ? styles.noteIndent
-                : undefined
-          }
-        >
-          <Quoted text={block.text} />
-        </p>
-      )
-    )}
-  </>
-);
-
-/** A Wiktionary note quoted whole, with a link to the section it is from. */
-const Note = ({ note }: { note: NoteRow }): React.ReactElement => (
-  <blockquote className={styles.note} cite={note.url}>
-    <NoteBlocks blocks={note.blocks} />
-    <footer className={styles.muted}>
-      <Source {...note} />
-    </footer>
-  </blockquote>
-);
-
-/** Each region's pronunciation of its form, and how common the form is in its region's corpus. */
-const Usage = ({ rows }: { rows: readonly UsageRow[] }): React.ReactElement => (
-  <dl className={styles.usage}>
-    {rows.map((row) => (
-      <div key={row.region} className={styles.usageRow}>
-        <dt className={styles.regions}>
-          {row.region} <span lang={row.lang}>{row.char}</span>
-        </dt>
-        <dd>
-          {row.reading === null ? (
-            <span className={styles.muted}>No {row.readingName} reading</span>
-          ) : (
-            <>
-              <span lang={row.readingLang}>
-                {row.readingLang === "yue-Latn-jyutping" ? (
-                  <Jyutping reading={row.reading} />
-                ) : (
-                  row.reading
-                )}
-              </span>{" "}
-              <span className={styles.muted}>
-                (<Term>{row.readingName}</Term>)
-              </span>
-            </>
-          )}
-        </dd>
-        <dd className={styles.muted}>{row.rank}</dd>
-      </div>
-    ))}
-  </dl>
-);
-
-/** One of a language entry's parts, left out when it has nothing to say. */
-const Part = ({
-  title,
-  children
-}: {
-  title: string;
-  children: React.ReactNode;
-}): React.ReactElement => (
-  <>
-    <h5 className={styles.part}>{title}</h5>
-    {children}
-  </>
-);
-
-/**
- * Details (asked for): how the forms relate across languages, then one entry per language, Japanese
- * first. Each gives its pronunciations (a region's reading and frequency), its meaning and its
- * etymology. By language, not by region: a meaning and an etymology belong to a character in a
- * language, so Hong Kong and Taiwan, who both write 學, would otherwise repeat them. A part with
- * nothing to show is left out.
- */
-const Details = ({
-  group
-}: {
-  group: RegionalGroupDto;
-}): React.ReactElement => {
-  const { openKanji } = useNavigate();
-  const notes = noteRows(group);
-  const usage = usageRows(group);
-  const chineseMeanings = meaningsOf(group);
-  const notesIn = (section: NoteRow["section"]): React.ReactNode =>
-    notes
-      .filter((note) => note.section === section)
-      .map((note) => <Note key={note.char} note={note} />);
-  const across = notes.filter((note) => note.section === "Translingual");
-  const japanese = notes.filter((note) => note.section === "Japanese");
-  const chinese = notes.filter((note) => note.section === "Chinese");
-  return (
-    <KanjiLinks.Provider
-      value={{ links: new Set(group.kanjiLinks), open: openKanji }}
+    <DetailView
+      query={useQuery(regionalFormsQuery(literal))}
+      empty="This kanji is on none of the regions' lists."
+      context="regional forms"
+      isEmpty={(groups) => groups.length === 0}
+      above={
+        <h1 className={styles.title}>
+          <span lang="ja">{literal}</span> regional forms
+        </h1>
+      }
     >
-      <h3 className={styles.subheading}>Details</h3>
-      {across.length > 0 ? (
-        <section>
-          <h4 className={styles.language}>Across languages</h4>
-          {notesIn("Translingual")}
-        </section>
-      ) : null}
-      <section>
-        <h4 className={styles.language}>Japanese</h4>
-        <Part title="Pronunciation and frequency">
-          <Usage rows={usage.filter((row) => row.language === "Japanese")} />
-        </Part>
-        {group.japaneseMeanings.length > 0 ? (
-          <Part title="Meaning">
-            <p className={styles.meaning}>
-              {group.japaneseMeanings.join(", ")}
-            </p>
-          </Part>
-        ) : null}
-        {japanese.length > 0 ? (
-          <Part title="Etymology">{notesIn("Japanese")}</Part>
-        ) : null}
-      </section>
-      <section>
-        <h4 className={styles.language}>Chinese</h4>
-        <Part title="Pronunciation and frequency">
-          <Usage rows={usage.filter((row) => row.language === "Chinese")} />
-        </Part>
-        {chineseMeanings === null ? null : (
-          <Part title="Meaning">
-            <ChineseMeanings meanings={chineseMeanings} />
-          </Part>
-        )}
-        {chinese.length > 0 ? (
-          <Part title="Etymology">{notesIn("Chinese")}</Part>
-        ) : null}
-      </section>
-      {notes.length > 0 || chineseMeanings !== null ? (
-        <p className={`${styles.credit} ${styles.muted}`}>
-          Text from English Wiktionary, under{" "}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/">
-            CC BY-SA 4.0
-          </a>
-          .
-        </p>
-      ) : null}
-    </KanjiLinks.Provider>
+      {(groups) => (
+        <>
+          <div className={styles.controls}>
+            <ToggleButtonGroup
+              aria-label="Show the forms"
+              className={styles.toggle}
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={new Set([mode])}
+              onSelectionChange={(keys: Selection) => {
+                if (keys === "all") return;
+                const next = keys.values().next().value;
+                if (next === "stack" || next === "separate") switchMode(next);
+              }}
+            >
+              <ToggleButton id="stack" className={styles.toggleButton}>
+                Overprint
+              </ToggleButton>
+              <ToggleButton id="separate" className={styles.toggleButton}>
+                Separate
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <ToggleButton
+              className={styles.toggleButton}
+              isSelected={outline}
+              onChange={setOutline}
+            >
+              Outline
+            </ToggleButton>
+          </div>
+          {groups.map((group, index) => (
+            <GroupSection
+              key={group.key}
+              group={group}
+              index={index}
+              titled={groups.length > 1}
+              mode={mode}
+              outline={outline}
+            />
+          ))}
+        </>
+      )}
+    </DetailView>
   );
 };

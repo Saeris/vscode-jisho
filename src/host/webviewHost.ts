@@ -214,11 +214,13 @@ export class JishoViewProvider
   #flush(): void {
     const view = this.#view;
     if (!view || !this.#ready || !view.visible) return;
-    for (const message of this.#latest.values())
+    for (const message of this.#latest.values()) {
       void view.webview.postMessage(message);
+    }
     this.#latest.clear();
-    for (const message of this.#outbox.splice(0))
+    for (const message of this.#outbox.splice(0)) {
       void view.webview.postMessage(message);
+    }
   }
 
   #pushStatus(): void {
@@ -561,6 +563,7 @@ export class JishoViewProvider
         }
         return {};
       },
+      // oxlint-disable-next-line unicorn/no-useless-promise-resolve-reject -- `Handlers` must return a Promise and this answer is synchronous; without `Promise.resolve`, `require-await` reports the function instead
       getRecentSearches: async () => Promise.resolve(recent()),
       recordRecentSearch: async ({ query, headword }) => {
         await recordRecent(context, { query, headword });
@@ -611,7 +614,7 @@ export class JishoViewProvider
     // Codepoint first: that is what ships, so the packaged extension finds its file on the first
     // try and the literal is only reached during development.
     const names = [`${literal.codePointAt(0)}.svg`, `${literal}.svg`];
-    for (const dir of dirs)
+    for (const dir of dirs) {
       for (const name of names) {
         try {
           const uri = vscode.Uri.joinPath(
@@ -621,12 +624,14 @@ export class JishoViewProvider
             name
           );
           return new TextDecoder().decode(
+            // oxlint-disable-next-line no-await-in-loop -- the first file found wins, in order
             await vscode.workspace.fs.readFile(uri)
           );
         } catch {
           // not in this set; try the next
         }
       }
+    }
     return null;
   }
 
@@ -673,12 +678,14 @@ export class JishoViewProvider
   }
 
   async dispose(): Promise<void> {
-    for (const lifecycle of [this.#words, this.#names]) {
-      try {
-        await lifecycle.close();
-      } catch {
-        // best-effort close on shutdown
-      }
-    }
+    await Promise.all(
+      [this.#words, this.#names].map(async (lifecycle) => {
+        try {
+          await lifecycle.close();
+        } catch {
+          // best-effort close on shutdown
+        }
+      })
+    );
   }
 }

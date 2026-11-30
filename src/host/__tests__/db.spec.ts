@@ -108,6 +108,7 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
       ["食べる", "タベル"],
       ["本", "ホン"]
     ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one call at a time: this times each call
       await dict.resolveByLemma(lemma, "verb", reading);
     }
     const perCall = (performance.now() - start) / 3;
@@ -476,8 +477,11 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     ] as const;
     const seen = new Set<string>();
     let total = 0;
-    for (const [id, count] of expected) {
-      const list = await dict.browseKanjiList(id);
+    const lists = await Promise.all(
+      expected.map(async ([id]) => dict.browseKanjiList(id))
+    );
+    for (const [i, [, count]] of expected.entries()) {
+      const list = lists[i];
       expect(list).toHaveLength(count);
       total += list.length;
       for (const k of list) {
@@ -509,8 +513,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const nihongo = word!.kana.find((k) => k.text === "にほんご");
     expect(nihongo?.pitchAccents.length).toBeGreaterThan(0);
     // Every reading exposes a number[] (possibly empty), never undefined.
-    for (const k of word!.kana)
+    for (const k of word!.kana) {
       expect(Array.isArray(k.pitchAccents)).toBe(true);
+    }
   });
 
   // ── Example sentences (M6) ────────────────────────────────────────────────
@@ -553,8 +558,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     // source='tanaka' — a regression pulling pool rows into the inline list would blow past 3.
     const [top] = await dict.search("見る");
     const word = await dict.getWord(top.id);
-    for (const s of word!.senses)
+    for (const s of word!.senses) {
       expect(s.sentences.length).toBeLessThanOrEqual(3);
+    }
   });
 
   test("stores the Tatoeba example pool separately from the inline set (F1)", async () => {
@@ -622,15 +628,17 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     // which is the bug that shipped (the link rendered unconditionally, and 47.8% of words in the
     // shipped dictionary have no pool at all). Tying the two together here is what keeps the
     // decision honest, since they are separate queries against the same table.
-    for (const term of ["食べる", "見る"]) {
-      const [top] = await dict.search(term);
-      const word = await dict.getWord(top.id);
-      const more = await dict.getMoreExamples(top.id);
-      const shown =
-        (more?.senses.flatMap((g) => g.sentences).length ?? 0) +
-        (more?.wordLevel.length ?? 0);
-      expect(word!.poolExamples).toBe(shown);
-    }
+    await Promise.all(
+      ["食べる", "見る"].map(async (term) => {
+        const [top] = await dict.search(term);
+        const word = await dict.getWord(top.id);
+        const more = await dict.getMoreExamples(top.id);
+        const shown =
+          (more?.senses.flatMap((g) => g.sentences).length ?? 0) +
+          (more?.wordLevel.length ?? 0);
+        expect(word!.poolExamples).toBe(shown);
+      })
+    );
   });
 
   test("poolExamples is 0 for a word with no pool, so the link can hide", async () => {
@@ -720,8 +728,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
       // non-decreasing (more frequent first).
       if (cur.common === prev.common) {
         if (prev.rank === null) expect(cur.rank).toBeNull();
-        else if (cur.rank !== null)
+        else if (cur.rank !== null) {
           expect(cur.rank).toBeGreaterThanOrEqual(prev.rank);
+        }
       }
     }
   });
@@ -829,8 +838,11 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const [learn] = await dict.getRegionalForms("学");
     expect(learn?.japaneseMeanings).toContain("study");
     expect(learn?.kanjiLinks).toContain("學");
-    for (const literal of learn?.kanjiLinks ?? [])
-      await expect(dict.getKanji(literal)).resolves.not.toBeNull();
+    await Promise.all(
+      (learn?.kanjiLinks ?? []).map(async (literal) =>
+        expect(dict.getKanji(literal)).resolves.not.toBeNull()
+      )
+    );
   });
 
   test("carries the group's meanings in Chinese from the page that defines them", async () => {
@@ -1042,6 +1054,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
 
 const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
 
+const stripRuby = (s: string): string =>
+  s.replaceAll(/\{(?<base>[^|{}]+)\|[^{}]+\}/gu, "$<base>");
+
 /**
  * Accuracy guard for the example-sentence annotation (#38).
  *
@@ -1055,9 +1070,7 @@ const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
  * pinning specific sentences would break on a data refresh for no good reason.
  */
 describeIfDbForLinks("example annotation accuracy", () => {
-  const TOKEN = /\[([^\]]+)\]\(([a-z]+):(\d*)\)/gu;
-  const stripRuby = (s: string): string =>
-    s.replace(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
+  const TOKEN = /\[(?<text>[^\]]+)\]\((?<code>[a-z]+):(?<id>\d*)\)/gu;
 
   /** Every annotated token in the corpus: surface, POS code, and entry id (empty when unlinked). */
   const tokens = async (): Promise<
@@ -1070,7 +1083,8 @@ describeIfDbForLinks("example annotation accuracy", () => {
     const out: { surface: string; code: string; id: string }[] = [];
     for (const r of rows) {
       for (const m of r.ja_furigana.matchAll(TOKEN)) {
-        out.push({ surface: stripRuby(m[1]), code: m[2], id: m[3] });
+        const { text = "", code = "", id = "" } = m.groups ?? {};
+        out.push({ surface: stripRuby(text), code, id });
       }
     }
     return out;
@@ -1176,9 +1190,9 @@ describeIfDbForLinks("example annotation accuracy", () => {
     let annotated = 0;
     let total = 0;
     for (const r of rows) {
-      total += stripRuby(r.ja_furigana.replace(TOKEN, "$1")).length;
+      total += stripRuby(r.ja_furigana.replaceAll(TOKEN, "$<text>")).length;
       for (const m of r.ja_furigana.matchAll(TOKEN)) {
-        annotated += stripRuby(m[1]).length;
+        annotated += stripRuby(m.groups?.text ?? "").length;
       }
     }
     // Measured at 93.4%; the remainder is punctuation and `other`, which carry no claim.
@@ -1188,32 +1202,32 @@ describeIfDbForLinks("example annotation accuracy", () => {
 
 const describeIfDbForVersion = existsSync(DB_PATH) ? describe : describe.skip;
 
+/**
+ * Run `mutate` against a throwaway copy of the fixture (so its version can be corrupted without
+ * touching the fixture), then return the copy's path. Cleaned up before returning is not possible
+ * — the caller opens it — so each caller removes it; a `finally` keeps that reliable.
+ */
+const withCorruptedCopy = (mutate: (db: DatabaseSync) => void): string => {
+  const tmp = join(
+    tmpdir(),
+    `jisho-schema-${process.pid}-${Math.random().toString(36).slice(2)}.db`
+  );
+  copyFileSync(DB_PATH, tmp);
+  // `using` so a throwing `mutate` still releases the handle: on Windows an open connection makes
+  // the temp file undeletable, and `cleanup` would then fail with EPERM, masking the real
+  // assertion failure.
+  using db = new DatabaseSync(tmp);
+  mutate(db);
+  return tmp;
+};
+
+const cleanup = (tmp: string): void => {
+  for (const suffix of ["", "-wal", "-shm"]) {
+    rmSync(`${tmp}${suffix}`, { force: true });
+  }
+};
+
 describeIfDbForVersion("schema version guard", () => {
-  /**
-   * Run `mutate` against a throwaway copy of the fixture (so its version can be corrupted without
-   * touching the fixture), then return the copy's path. Cleaned up before returning is not possible
-   * — the caller opens it — so each caller removes it; a `finally` keeps that reliable.
-   */
-  const withCorruptedCopy = (mutate: (db: DatabaseSync) => void): string => {
-    const tmp = join(
-      tmpdir(),
-      `jisho-schema-${process.pid}-${Math.random().toString(36).slice(2)}.db`
-    );
-    copyFileSync(DB_PATH, tmp);
-    // `using` so a throwing `mutate` still releases the handle: on Windows an open connection makes
-    // the temp file undeletable, and `cleanup` would then fail with EPERM, masking the real
-    // assertion failure.
-    using db = new DatabaseSync(tmp);
-    mutate(db);
-    return tmp;
-  };
-
-  const cleanup = (tmp: string): void => {
-    for (const suffix of ["", "-wal", "-shm"]) {
-      rmSync(`${tmp}${suffix}`, { force: true });
-    }
-  };
-
   test("opens a matching-version database", async () => {
     // The real fixture carries the current version, so it opens cleanly and is usable — the happy
     // path the whole delivery pipeline depends on.

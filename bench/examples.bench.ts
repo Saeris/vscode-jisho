@@ -46,7 +46,7 @@ interface Fixture {
 
 const { mix, worst }: Fixture = JSON.parse(
   readFileSync(
-    new URL("fixtures/examples-markup.json", import.meta.url),
+    new URL("./fixtures/examples-markup.json", import.meta.url),
     "utf8"
   )
 );
@@ -110,8 +110,9 @@ describe("example markup", () => {
         bench,
         "word page: 6 inline examples parsed for render",
         () => {
-          for (let i = 0; i < 6; i++)
+          for (let i = 0; i < 6; i++) {
             sink += parseExampleMarkup(pageNext()).length;
+          }
         },
         baselineFor("examples-word-page-6-inline-examples-parsed-for-render")
       )
@@ -131,8 +132,9 @@ describe("example markup", () => {
         bench,
         "more-examples page: 20 pooled examples parsed",
         () => {
-          for (let i = 0; i < 20; i++)
+          for (let i = 0; i < 20; i++) {
             sink += parseExampleMarkup(poolNext()).length;
+          }
         },
         baselineFor("examples-more-examples-page-20-pooled-examples-parsed")
       )

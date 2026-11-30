@@ -20,11 +20,13 @@ export const addFuriganaToLine = async (line: string): Promise<string> => {
   const stripped = stripRuby(line, "keep");
   // Collect replacements first, apply right-to-left so earlier indexes stay valid.
   const edits: Array<{ start: number; end: number; text: string }> = [];
-  for (const run of japaneseRuns(stripped.text)) {
-    if (!hasKanji(run.text)) continue;
-    const groups = groupSegments(await segment(run.text));
+  const runs = japaneseRuns(stripped.text).filter((run) => hasKanji(run.text));
+  const grouped = await Promise.all(
+    runs.map(async (run) => groupSegments(await segment(run.text)))
+  );
+  for (const [i, run] of runs.entries()) {
     let offset = run.start;
-    for (const group of groups) {
+    for (const group of grouped[i]) {
       const start = offset;
       const end = offset + group.surface.length;
       offset = end;
@@ -71,11 +73,10 @@ const perLine = async (
   text: string,
   transform: (line: string) => Promise<string> | string
 ): Promise<string> => {
-  const parts = text.split(/(\r?\n)/);
-  const out: string[] = [];
-  for (const part of parts) {
-    out.push(/^\r?\n$/.test(part) ? part : await transform(part));
-  }
+  const parts = text.split(/(?<eol>\r?\n)/);
+  const out = await Promise.all(
+    parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
+  );
   return out.join("");
 };
 

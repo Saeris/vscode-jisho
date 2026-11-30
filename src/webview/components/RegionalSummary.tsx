@@ -26,12 +26,13 @@ export const RegionalSummary = ({
     (group) =>
       new Set(group.glyphSig.slice(0, 4)).size > 1 || group.old !== undefined
   );
-  if (!differs)
+  if (!differs) {
     return (
       <p className={styles.same}>
         Written the same way in China, Hong Kong, Taiwan and Japan
       </p>
     );
+  }
   return (
     <Button className={styles.summary} onPress={() => onOpen(literal)}>
       <span aria-hidden="true">🌏</span>

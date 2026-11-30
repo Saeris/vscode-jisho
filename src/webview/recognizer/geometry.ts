@@ -9,6 +9,7 @@ import type { Pattern, Point, Stroke } from "./types";
 export const euclid = (a: Point, b: Point): number => {
   const dx = a[0] - b[0];
   const dy = a[1] - b[1];
+  // oxlint-disable-next-line unicorn/prefer-modern-math-apis -- the recognizer's inner loop; `Math.hypot` measured 3-10x slower here (Node 26)
   return Math.sqrt(dx * dx + dy * dy);
 };
 
@@ -123,10 +124,12 @@ export const extractFeatures = (pattern: Pattern, interval: number): Pattern =>
         extracted.push(stroke[j]);
       }
     }
+    // Both branches need at least one point in the stroke: `extracted` holds its first, or `dist`
+    // grew from a pair of them.
     if (extracted.length === 1) {
-      extracted.push(stroke[stroke.length - 1]);
+      extracted.push(stroke.at(-1)!);
     } else if (dist > 0.75 * interval) {
-      extracted.push(stroke[stroke.length - 1]);
+      extracted.push(stroke.at(-1)!);
     }
     return extracted;
   });

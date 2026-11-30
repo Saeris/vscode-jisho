@@ -54,11 +54,12 @@ const SMALL = [
 
 /** As many groups as the real table holds, one code point each from 一 on. */
 const MANY = Array.from({ length: 8000 }, (_, index) => {
-  const char = String.fromCodePoint(0x4e00 + index);
+  const char = String.fromCodePoint(0x4e_00 + index);
   return group({ key: char, chars: [char, char, char, char] });
 });
 
 let groups: RegionalGroupDto[] = SMALL;
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   regionalBrowseQuery: () => ({
     queryKey: ["regionalBrowse"],

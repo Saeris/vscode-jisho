@@ -45,7 +45,7 @@ export type Position =
 /** Ideographic Description Characters — layout markers carrying no stroke data. */
 const isIdc = (ch: string): boolean => {
   const cp = ch.codePointAt(0) ?? 0;
-  return cp >= 0x2ff0 && cp <= 0x2fff;
+  return cp >= 0x2f_f0 && cp <= 0x2f_ff;
 };
 
 /**
@@ -179,6 +179,11 @@ export const radicalPosition = (
   return radicalSegment === 0 ? bySegment.first : bySegment.later;
 };
 
+const plurality = <T>(counts: Map<T, number>): T | undefined =>
+  counts.size === 0
+    ? undefined
+    : [...counts].reduce((best, v) => (v[1] > best[1] ? v : best))[0];
+
 /**
  * Which position each Radkfile radical sits in, voted across every kanji that marks it.
  *
@@ -214,10 +219,6 @@ export const voteRadicalPositions = (
     forLiteral.set(position, (forLiteral.get(position) ?? 0) + 1);
     votes.set(radicalPart.literal, forLiteral);
   }
-  const plurality = <T>(counts: Map<T, number>): T | undefined =>
-    counts.size === 0
-      ? undefined
-      : [...counts].reduce((best, v) => (v[1] > best[1] ? v : best))[0];
 
   /** The component an exemplar key stands for, from the components its members share. */
   const componentFor = (radical: string, members: string[]): string => {

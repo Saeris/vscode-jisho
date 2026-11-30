@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 // tests assert that a failure is still reported rather than silently swallowed.
 const lines: string[] = [];
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     createOutputChannel: () => ({
@@ -18,7 +19,9 @@ const { HEARTBEAT_WINDOW_MS, beginTrace, endTrace, formatTrace, mark, timed } =
 
 /** Resolve after `ms` of real time, so recorded durations are genuine wall clock. */
 const sleep = async (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 describe("startup trace", () => {
   beforeEach(() => {
@@ -43,7 +46,7 @@ describe("startup trace", () => {
     const gaps = formatTrace()
       .split("\n")
       .filter((l) => l.startsWith("first") || l.startsWith("second"))
-      .map((l) => Number(/(\d+)ms\s*$/.exec(l)?.[1] ?? -1));
+      .map((l) => Number(/(?<ms>\d+)ms\s*$/.exec(l)?.groups?.ms ?? -1));
 
     // first runs immediately (no meaningful gap); second is separated by the ~60ms stall.
     expect(gaps[0]).toBeLessThan(40);

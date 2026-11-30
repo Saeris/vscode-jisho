@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type * as vsc from "vscode";
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) => ({
@@ -29,7 +30,7 @@ const build = (): string =>
   );
 
 const cspOf = (html: string): string =>
-  /content="([^"]*)"/u.exec(html)?.[1] ?? "";
+  /content="(?<csp>[^"]*)"/u.exec(html)?.groups?.csp ?? "";
 
 describe("webview document", () => {
   it("grants script execution to the nonce the script tag actually carries", () => {
@@ -38,10 +39,11 @@ describe("webview document", () => {
     // refuses to run the bundle and the sidebar renders as a BLANK panel. There is no error in the
     // extension host, only in a devtools console for a webview nobody thinks to inspect.
     const html = build();
-    const cspNonce = /script-src 'nonce-([A-Za-z0-9]+)'/u.exec(
+    const cspNonce = /script-src 'nonce-(?<nonce>[A-Za-z0-9]+)'/u.exec(
       cspOf(html)
-    )?.[1];
-    const tagNonce = /<script[^>]*nonce="([A-Za-z0-9]+)"/u.exec(html)?.[1];
+    )?.groups?.nonce;
+    const tagNonce = /<script[^>]*nonce="(?<nonce>[A-Za-z0-9]+)"/u.exec(html)
+      ?.groups?.nonce;
 
     expect(cspNonce).toBeDefined();
     expect(tagNonce).toBe(cspNonce);
@@ -52,9 +54,12 @@ describe("webview document", () => {
     // loads would be guessable from a previous document, which is the attack the mechanism exists
     // to stop — and a constant would still pass the matching test above.
     const nonces = new Set(
-      Array.from({ length: 20 }, () => {
-        return /script-src 'nonce-([A-Za-z0-9]+)'/u.exec(cspOf(build()))?.[1];
-      })
+      Array.from(
+        { length: 20 },
+        () =>
+          /script-src 'nonce-(?<nonce>[A-Za-z0-9]+)'/u.exec(cspOf(build()))
+            ?.groups?.nonce
+      )
     );
     expect(nonces.size).toBe(20);
   });
@@ -65,7 +70,8 @@ describe("webview document", () => {
     // the strictest surface in the extension into the most permissive one.
     const csp = cspOf(build());
     expect(csp).toContain("default-src 'none'");
-    const scriptSrc = /script-src ([^;]*)/u.exec(csp)?.[1] ?? "";
+    const scriptSrc =
+      /script-src (?<sources>[^;]*)/u.exec(csp)?.groups?.sources ?? "";
     expect(scriptSrc).not.toContain("unsafe-inline");
     expect(scriptSrc).not.toContain("http");
   });

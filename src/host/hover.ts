@@ -9,7 +9,7 @@ import { glossTag } from "../shared/hoverHtml";
 /** Kana, CJK ideographs (+ compat), the prolonged-sound mark and iteration marks. */
 const JA_CHAR = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]/;
 /** Same class, as whole runs (fresh regex per call — a shared /g regex carries lastIndex state). */
-const JA_RUNS = (): RegExp => /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
+const jaRuns = (): RegExp => /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
 
 export interface JaRun {
   text: string;
@@ -41,7 +41,7 @@ export const japaneseRunAt = (
 
 /** Every Japanese run in a line, in order — the semantic-highlighting walk. */
 export const japaneseRuns = (line: string): JaRun[] =>
-  [...line.matchAll(JA_RUNS())].map((m) => ({ text: m[0], start: m.index }));
+  [...line.matchAll(jaRuns())].map((m) => ({ text: m[0], start: m.index }));
 
 /**
  * A line with mirrordown ruby markup ({食|た}べます) reduced to its base text AND inline markdown
@@ -67,17 +67,18 @@ export interface RubyStripped {
  * way of putting a literal pipe inside either side), so a `\|` no longer prematurely ends the base.
  * `(?:\\.|[^…])` = an escaped anything, or a normal char.
  */
-const RUBY = /\{((?:\\.|[^|{}\n])+)\|((?:\\.|[^{}\n])*)\}/g;
+const RUBY = /\{(?<base>(?:\\.|[^|{}\n])+)\|(?:\\.|[^{}\n])*\}/g;
 
 /** Undo mirrordown's `\x` escapes (`\|` → `|`, `\\` → `\`) in an extracted base/reading. */
-const unescape = (s: string): string => s.replace(/\\(.)/g, "$1");
+const unescape = (s: string): string =>
+  s.replaceAll(/\\(?<char>.)/g, "$<char>");
 
 /**
  * Inline markdown emphasis/marker runs that wrap Japanese but are not part of it. Order matters: the
  * longer `**`/`__` before the single `*`/`_`. Backtick (code) and `==` (highlight) too. NOT a markdown
  * parser — just the inline markers that fragment a Japanese run.
  */
-const EMPHASIS = /(\*\*|__|~~|==|\*|_|`)/g;
+const EMPHASIS = /\*\*|__|~~|==|\*|_|`/g;
 
 /**
  * What to do with those markers — a REQUIRED choice, because the two answers serve opposite purposes
@@ -128,7 +129,7 @@ export const stripRuby = (
     for (let i = cursor; i < match.index; i++) {
       if (!dropped.has(i)) emitPlain(i);
     }
-    const base = unescape(match[1]);
+    const base = unescape(match.groups?.base ?? "");
     const groupEnd = match.index + match[0].length;
     // The whole group maps to the base characters; the first/last widen to cover the braces and
     // reading so a highlight or cursor anywhere in `{…|…}` resolves to the base.

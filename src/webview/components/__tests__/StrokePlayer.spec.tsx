@@ -20,7 +20,7 @@ const strokes = (): SVGPathElement[] => [
 /** A stroke's dash offset as a number, whatever form the engine reports it in. */
 const dashOffset = (path: SVGPathElement): number =>
   Number.parseFloat(
-    getComputedStyle(path).strokeDashoffset.replace(/^calc\(|px\)?$/g, "")
+    getComputedStyle(path).strokeDashoffset.replaceAll(/^calc\(|px\)?$/g, "")
   );
 
 /** How many strokes are FULLY drawn (offset pulled all the way to 0). */
@@ -52,7 +52,7 @@ const play = async (): Promise<void> => {
 };
 
 /**
- * Put the playhead exactly `strokes` in, instead of sleeping for `strokes × 600ms` and sampling
+ * Put the playhead exactly `count` strokes in, instead of sleeping for `count × 600ms` and sampling
  * whatever the clock happened to reach.
  *
  * The sleeping version was a bet on scheduler latency, and it lost: "advances the slider on its own"
@@ -65,14 +65,14 @@ const play = async (): Promise<void> => {
  * read straight after. The SLIDER is downstream of a rAF follower plus a React commit, hence
  * `advanceTo` for assertions about it.
  */
-const seekTo = (strokes: number): void => {
-  clock().currentTime = ms(strokes);
+const seekTo = (count: number): void => {
+  clock().currentTime = ms(count);
 };
 
-const advanceTo = async (strokes: number): Promise<void> => {
-  seekTo(strokes);
+const advanceTo = async (count: number): Promise<void> => {
+  seekTo(count);
   await waitFor(() => {
-    expect(sliderValue()).toBe(Math.min(Math.floor(strokes), 7));
+    expect(sliderValue()).toBe(Math.min(Math.floor(count), 7));
   });
 };
 
@@ -163,12 +163,14 @@ describe("stroke player: seeking", () => {
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
     for (const target of [1, 2, 3, 4, 5, 6, 7]) {
+      // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
       await userEvent.keyboard("{ArrowRight}");
       expect(sliderValue()).toBe(target);
       expect(drawn()).toBe(target);
     }
     // …and back down: seeking must be reversible, not just forward.
     for (const target of [6, 5, 4, 3, 2, 1, 0]) {
+      // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
       await userEvent.keyboard("{ArrowLeft}");
       expect(sliderValue()).toBe(target);
       expect(drawn()).toBe(target);
@@ -193,6 +195,7 @@ describe("stroke player: seeking", () => {
     // restart-on-every-input is exactly what made the player unusable.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     expect(sliderValue()).toBe(5);
     // Immediately — no waiting for an animation to catch up.
@@ -205,6 +208,7 @@ describe("stroke player: seeking", () => {
     // position the user just chose.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     await play();
     expect(Number(clock().currentTime)).toBeGreaterThanOrEqual(ms(5) - 50);
@@ -214,6 +218,7 @@ describe("stroke player: seeking", () => {
     // WHY: replay is the one control that SHOULD rewind — the counterpart to play resuming.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     expect(drawn()).toBe(5);
     await userEvent.click(
@@ -223,14 +228,14 @@ describe("stroke player: seeking", () => {
   });
 });
 
-describe("stroke player: guides", () => {
-  const guideOpacity = (strokeNumber: number): number => {
-    const marker = document.querySelector<SVGElement>(
-      `svg.acjk .guides text.g${strokeNumber}`
-    );
-    return marker ? Number(getComputedStyle(marker).opacity) : -1;
-  };
+const guideOpacity = (strokeNumber: number): number => {
+  const marker = document.querySelector<SVGElement>(
+    `svg.acjk .guides text.g${strokeNumber}`
+  );
+  return marker ? Number(getComputedStyle(marker).opacity) : -1;
+};
 
+describe("stroke player: guides", () => {
   it("shows only the upcoming stroke's guide", () => {
     // WHY: the guide says "start here, go this way" for the stroke about to be drawn. All of them at
     // once is unreadable noise — which is what shipped.
@@ -245,6 +250,7 @@ describe("stroke player: guides", () => {
     // stroke 4 — the next one — and stroke 1's is long done.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 3; i++) await userEvent.keyboard("{ArrowRight}");
     expect(guideOpacity(1)).toBe(0); // already drawn
     expect(guideOpacity(3)).toBe(0); // already drawn
@@ -256,25 +262,26 @@ describe("stroke player: guides", () => {
     // WHY: at the end there is no next stroke, so nothing should linger over the completed glyph.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 7; i++) await userEvent.keyboard("{ArrowRight}");
     expect(drawn()).toBe(7);
     for (let n = 1; n <= 7; n++) expect(guideOpacity(n)).toBe(0);
   });
 });
 
+// 近's acjk decomposition: 斤 = strokes 1–4 (drawn first), ⻌ = strokes 5–7 and the radical.
+const rectOf = (literal: string): SVGRectElement => {
+  const rect = document.querySelector<SVGRectElement>(
+    `svg.acjk .parts rect[data-literal="${literal}"]`
+  );
+  if (!rect) throw new Error(`no hit rect for ${literal}`);
+  return rect;
+};
+
+const partHl = (el: Element): string =>
+  getComputedStyle(el).getPropertyValue("--part-hl").trim();
+
 describe("stroke player: parts", () => {
-  // 近's acjk decomposition: 斤 = strokes 1–4 (drawn first), ⻌ = strokes 5–7 and the radical.
-  const rectOf = (literal: string): SVGRectElement => {
-    const rect = document.querySelector<SVGRectElement>(
-      `svg.acjk .parts rect[data-literal="${literal}"]`
-    );
-    if (!rect) throw new Error(`no hit rect for ${literal}`);
-    return rect;
-  };
-
-  const partHl = (el: Element): string =>
-    getComputedStyle(el).getPropertyValue("--part-hl").trim();
-
   it("ships a hit box per part, inner part on top, radical marked", () => {
     // WHY: the boxes are the whole click/keyboard surface. ⻌ sweeps under the entire character, so
     // its box covers 斤's — only largest-first emission lets the inner part win pointer hits.

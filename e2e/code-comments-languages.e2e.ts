@@ -48,7 +48,7 @@ test.beforeAll(async () => {
     // leave VS Code with none and the feature under test correctly doing nothing.
     { builtinExtensions: true }
   );
-  for (const { file } of LANGUAGES)
+  for (const { file } of LANGUAGES) {
     writeFileSync(
       join(app().workspaceDir, file),
       readFileSync(
@@ -57,6 +57,7 @@ test.beforeAll(async () => {
       ),
       "utf8"
     );
+  }
   // The panel is what ACTIVATES the extension (`activationEvents` is empty). Done here, before any
   // file is opened, because quick-open keystrokes die while focus sits inside a webview.
   await openJishoSidebar(app().window);

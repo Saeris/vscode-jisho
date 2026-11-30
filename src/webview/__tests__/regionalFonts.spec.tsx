@@ -50,16 +50,21 @@ describe("the bundled region fonts", () => {
   it("cover every form of the phase 1 test characters in the font chosen for it", async () => {
     // WHY: a form its font does not carry falls back to some other font on the reader's machine,
     // and the comparison then shows that font's glyph as the region's.
-    const missing: string[] = [];
-    for (const group of Object.values(GROUPS))
-      for (const column of columnsOf(group)) {
-        const family = familyOf(group, column);
-        const char = charOf(group, column);
+    const wanted = Object.values(GROUPS).flatMap((group) =>
+      columnsOf(group).map((column) => ({
+        family: familyOf(group, column),
+        char: charOf(group, column)
+      }))
+    );
+    const missing = await Promise.all(
+      wanted.map(async ({ family, char }) => {
         const loaded = await document.fonts.load(`64px "${family}"`, char);
-        if (!loaded.some((face) => face.family === family))
-          missing.push(`${char} in ${family}`);
-      }
-    expect(missing).toEqual([]);
+        return loaded.some((face) => face.family === family)
+          ? []
+          : [`${char} in ${family}`];
+      })
+    );
+    expect(missing.flat()).toEqual([]);
   });
 
   it("draw 返 four ways, one per region", async () => {

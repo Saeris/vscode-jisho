@@ -45,10 +45,9 @@ export const getComponentTree = async (
           node
         );
     const nextSeen = new Set(seen).add(node);
-    const children: ComponentTreeDto[] = [];
-    for (const { child } of edges) {
-      children.push(await build(child, nextSeen));
-    }
+    const children = await Promise.all(
+      edges.map(async ({ child }) => build(child, nextSeen))
+    );
     return {
       literal: node,
       meaningPreview: meta

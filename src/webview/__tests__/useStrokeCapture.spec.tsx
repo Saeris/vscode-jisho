@@ -16,14 +16,14 @@ const pointer = (x: number, y: number): React.PointerEvent =>
     currentTarget: { setPointerCapture: vi.fn<(id: number) => void>() }
   }) as unknown as React.PointerEvent;
 
-describe("useStrokeCapture", () => {
-  const recognizer = (
-    result: string[] = ["日"]
-  ): { load: () => Promise<Recognize>; recognize: RecognizeMock } => {
-    const recognize: RecognizeMock = vi.fn<Recognize>(() => result);
-    return { load: async () => recognize, recognize };
-  };
+const recognizer = (
+  result: string[] = ["日"]
+): { load: () => Promise<Recognize>; recognize: RecognizeMock } => {
+  const recognize: RecognizeMock = vi.fn<Recognize>(() => result);
+  return { load: async () => recognize, recognize };
+};
 
+describe("useStrokeCapture", () => {
   it("accumulates points into the stroke being drawn", () => {
     // WHY: a move must extend the CURRENT stroke, not start a new one — otherwise a single drawn line
     // arrives at the recognizer as dozens of one-point strokes and nothing matches.
@@ -94,6 +94,7 @@ describe("useStrokeCapture", () => {
       act(() => {
         result.current.onPointerDown(pointer(x, 0));
       });
+      // oxlint-disable-next-line no-await-in-loop -- strokes are drawn one after another
       await act(async () => {
         await result.current.onPointerUp();
       });

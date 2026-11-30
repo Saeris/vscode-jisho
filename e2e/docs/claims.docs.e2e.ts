@@ -228,14 +228,16 @@ test("claim: each region's reading and rank, with the texts it was counted in", 
   const chinese = languageEntry("Chinese");
   await expect(japanese).toContainText("(Japanese)");
   await expect(japanese).toContainText(/on Japanese Wikipedia/u);
-  for (const reading of ["(Mandarin)", "(Cantonese)"])
+  for (const reading of ["(Mandarin)", "(Cantonese)"]) {
     await expect(chinese).toContainText(reading);
+  }
   for (const corpus of [
     /in modern Chinese texts/u,
     /in Cantonese texts \(words\.hk\)/u,
     /in news and social media \(2023\)/u
-  ])
+  ]) {
     await expect(chinese).toContainText(corpus);
+  }
   await chinese.getByRole("button", { name: "Cantonese" }).hover();
   await expect(jisho.getByRole("tooltip")).toContainText(
     "small number after each syllable is its tone"
@@ -318,8 +320,9 @@ test("claim: Regional differences lists the characters, searched, filtered and s
   await jisho.getByRole("button", { name: /^Filters/u }).click();
   await jisho.getByRole("radio", { name: "Two forms" }).click();
   await jisho.getByRole("radio", { name: "Japan alone differs" }).click();
-  for (const order of ["Frequency", "Strokes", "Code point"])
+  for (const order of ["Frequency", "Strokes", "Code point"]) {
     await expect(jisho.getByRole("radio", { name: order })).toBeVisible();
+  }
   await expect(jisho.getByRole("button", { name: "Jōyō kanji" })).toBeVisible();
   await expect(
     jisho.getByRole("slider", { name: /Fewest strokes/u })
@@ -442,7 +445,7 @@ test("claim: an unfinished drawing still returns candidates", async () => {
   await stroke(0.2, 0.62, 0.8, 0.62);
   // A candidate's accessible name is "<character>: <meaning>" now that the tiles carry meanings.
   await expect(
-    jisho.getByRole("button", { name: /^[一-鿿](:|$)/u }).first()
+    jisho.getByRole("button", { name: /^[一-鿿](?::|$)/u }).first()
   ).toBeVisible({ timeout: 30_000 });
   await jisho.getByRole("button", { name: /back/i }).first().click();
 });
@@ -489,7 +492,7 @@ test("claim: hovers do NOT work in code files", async () => {
   if (!box) throw new Error("could not measure the comment");
   // Point at 日本語, past the `// ` prefix.
   await win.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2);
-  await win.waitForTimeout(1_500);
+  await win.waitForTimeout(1500);
   // Jisho's card is identified by the link it always renders. Any OTHER hover (TypeScript's own)
   // is fine and expected — the claim is only that OURS does not appear.
   //

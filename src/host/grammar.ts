@@ -92,8 +92,9 @@ const asGrammarEntry = (
     scopeName?: unknown;
     path?: unknown;
   };
-  if (typeof scopeName !== "string" || typeof path !== "string")
+  if (typeof scopeName !== "string" || typeof path !== "string") {
     return undefined;
+  }
   return typeof language === "string"
     ? { language, scopeName, path }
     : { scopeName, path };
@@ -143,11 +144,146 @@ const discoverGrammars = (): GrammarIndex => {
       if (!grammar) continue;
       const uri = vscode.Uri.joinPath(extension.extensionUri, grammar.path);
       if (!byScope.has(grammar.scopeName)) byScope.set(grammar.scopeName, uri);
-      if (grammar.language !== undefined && !byLanguage.has(grammar.language))
+      if (grammar.language !== undefined && !byLanguage.has(grammar.language)) {
         byLanguage.set(grammar.language, grammar.scopeName);
+      }
     }
   }
   return { byLanguage, byScope };
+};
+
+/**
+ * A fenced code block's delimiter, inside a doc comment.
+ *
+ * ```` * ```ts ```` and ```` * ``` ```` both match, as does the bare form in a `#`-comment language.
+ * The leading comment furniture (`*`, `//`, `#`) is skipped before looking, since a fence inside a
+ * JSDoc block is indented behind it.
+ */
+const FENCE = /^\s*(?:[*]|\/\/|#|--)?\s*(?:```|~~~)/u;
+
+const isFence = (line: string): boolean => FENCE.test(line);
+
+/** Lines between checkpoints. A lookup tokenizes at most this many lines past the nearest one. */
+const CHECKPOINT_EVERY = 100;
+
+/** Documents whose checkpoints are kept. Least recently used dropped first. */
+const DOCUMENTS_KEPT = 16;
+
+/**
+ * The tokenizing state at every 100th line of a document, for one version of it.
+ *
+ * The state at a line is defined by every line above it, so recovering it meant tokenizing from
+ * line 0 — on every hover, which has no debounce: ~140 ms at line 2,000 (audit P-4: 2,000 lines
+ * at the 0.069 ms a line measured above; grammar.spec.ts counts lines instead of timing them). With
+ * checkpoints, a lookup tokenizes from the nearest one at or above it: at most 99 lines. An edit
+ * changes the document's version, which drops its checkpoints.
+ */
+export class LineStates {
+  readonly #documents = new Map<
+    string,
+    { version: number; grammar: IGrammar; at: Map<number, LineState> }
+  >();
+
+  /** The state before `line`, tokenizing from the nearest checkpoint and keeping the ones it passes. */
+  at(
+    document: vscode.TextDocument,
+    grammar: IGrammar,
+    line: number
+  ): LineState {
+    const checkpoints = this.#checkpoints(document, grammar);
+    let from = line - (line % CHECKPOINT_EVERY);
+    while (from > 0 && !checkpoints.has(from)) from -= CHECKPOINT_EVERY;
+    let { stack, fenced } = checkpoints.get(from) ?? {
+      stack: INITIAL,
+      fenced: false
+    };
+    for (let above = from; above < line; above++) {
+      if (above % CHECKPOINT_EVERY === 0) {
+        checkpoints.set(above, { stack, fenced });
+      }
+      const text = document.lineAt(above).text;
+      stack = grammar.tokenizeLine(text, stack).ruleStack;
+      if (isFence(text)) fenced = !fenced;
+    }
+    this.record(document, grammar, line, { stack, fenced });
+    return { stack, fenced };
+  }
+
+  /** Keep `state` as the state before `line`, if that line is a checkpoint. */
+  record(
+    document: vscode.TextDocument,
+    grammar: IGrammar,
+    line: number,
+    state: LineState
+  ): void {
+    if (line % CHECKPOINT_EVERY === 0) {
+      this.#checkpoints(document, grammar).set(line, state);
+    }
+  }
+
+  /** This version's checkpoints, started afresh when the document or its grammar has changed. */
+  #checkpoints(
+    document: vscode.TextDocument,
+    grammar: IGrammar
+  ): Map<number, LineState> {
+    const key = document.uri.toString();
+    let entry = this.#documents.get(key);
+    if (entry?.version !== document.version || entry.grammar !== grammar) {
+      entry = { version: document.version, grammar, at: new Map() };
+    }
+    // Re-inserted on every use, so the Map's order stays least-recently-used first.
+    this.#documents.delete(key);
+    this.#documents.set(key, entry);
+    if (this.#documents.size > DOCUMENTS_KEPT) {
+      const oldest = this.#documents.keys().next();
+      if (oldest.done !== true) this.#documents.delete(oldest.value);
+    }
+    return entry.at;
+  }
+}
+
+/**
+ * Whether a TextMate scope names prose written for a human reader.
+ *
+ * `comment` is a prefix match, which is how scope selectors work: it covers
+ * `comment.line.double-slash.ts`, `comment.block.documentation.ts`, `comment.line.number-sign.python`
+ * and every other language's variants without a table of our own. Verified against the grammars VS
+ * Code ships for HTML, CSS, Python, PHP and Rust — line comments, block comments and multi-line
+ * blocks all resolve, and string literals in every one of them do not.
+ *
+ * A Python DOCSTRING is the one case the prefix misses. TextMate scopes it as
+ * `string.quoted.docstring.multi.python` rather than as a comment, because it is syntactically a
+ * string — but it is a docstring precisely BECAUSE of where it sits, and the grammar has already
+ * made that judgement for us. Excluding it would leave Python's most common form of prose
+ * uncovered, so `docstring` is matched too. An ordinary Python string is `string.quoted.single`,
+ * which this does not match, so the comments-only boundary still holds.
+ */
+const isProseScope = (scope: string): boolean =>
+  scope.startsWith("comment") || scope.includes("docstring");
+
+/**
+ * The comment tokens of one line, merged into as few spans as possible.
+ *
+ * A grammar emits `//` and its text as separate tokens, and a JSDoc line arrives in several more.
+ * Merging adjacent ones keeps the caller's work proportional to comments rather than to tokens, and
+ * avoids splitting a Japanese word across two spans — which would tokenize each half on its own and
+ * colour them as different parts of speech.
+ */
+const mergeSpans = (
+  tokens: ReadonlyArray<{
+    startIndex: number;
+    endIndex: number;
+    scopes: string[];
+  }>
+): CommentSpan[] => {
+  const spans: CommentSpan[] = [];
+  for (const token of tokens) {
+    if (!token.scopes.some(isProseScope)) continue;
+    const last = spans.at(-1);
+    if (last && last.end === token.startIndex) last.end = token.endIndex;
+    else spans.push({ start: token.startIndex, end: token.endIndex });
+  }
+  return spans;
 };
 
 /**
@@ -225,7 +361,7 @@ export class CommentScopes implements vscode.Disposable {
    *
    * The whole block is tokenized in one call because a TextMate grammar is STATEFUL: whether a line
    * sits inside a block comment is carried in the rule stack from the line before it. Handing this
-   * one line at a time would report the interior of every `/* … *​/` as ordinary code.
+   * one line at a time would report the interior of every multi-line block comment as ordinary code.
    *
    * `from` is the document line the block starts at. The state there is recovered from the nearest
    * checkpoint above it — see `LineStates` — since a rule stack cannot be computed mid-document
@@ -358,17 +494,6 @@ export class CommentScopes implements vscode.Disposable {
   }
 }
 
-/**
- * A fenced code block's delimiter, inside a doc comment.
- *
- * ```` * ```ts ```` and ```` * ``` ```` both match, as does the bare form in a `#`-comment language.
- * The leading comment furniture (`*`, `//`, `#`) is skipped before looking, since a fence inside a
- * JSDoc block is indented behind it.
- */
-const FENCE = /^\s*(?:[*]|\/\/|#|--)?\s*(?:```|~~~)/u;
-
-const isFence = (line: string): boolean => FENCE.test(line);
-
 /** The tokenizing state BEFORE a line: the grammar's rule stack, and whether a fence is open. */
 export interface LineState {
   stack: StateStack;
@@ -380,124 +505,3 @@ export interface LineState {
    */
   fenced: boolean;
 }
-
-/** Lines between checkpoints. A lookup tokenizes at most this many lines past the nearest one. */
-const CHECKPOINT_EVERY = 100;
-
-/** Documents whose checkpoints are kept. Least recently used dropped first. */
-const DOCUMENTS_KEPT = 16;
-
-/**
- * The tokenizing state at every 100th line of a document, for one version of it.
- *
- * The state at a line is defined by every line above it, so recovering it meant tokenizing from
- * line 0 — on every hover, which has no debounce: ~140 ms at line 2,000 (audit P-4: 2,000 lines
- * at the 0.069 ms a line measured above; grammar.spec.ts counts lines instead of timing them). With
- * checkpoints, a lookup tokenizes from the nearest one at or above it: at most 99 lines. An edit
- * changes the document's version, which drops its checkpoints.
- */
-export class LineStates {
-  readonly #documents = new Map<
-    string,
-    { version: number; grammar: IGrammar; at: Map<number, LineState> }
-  >();
-
-  /** The state before `line`, tokenizing from the nearest checkpoint and keeping the ones it passes. */
-  at(
-    document: vscode.TextDocument,
-    grammar: IGrammar,
-    line: number
-  ): LineState {
-    const checkpoints = this.#checkpoints(document, grammar);
-    let from = line - (line % CHECKPOINT_EVERY);
-    while (from > 0 && !checkpoints.has(from)) from -= CHECKPOINT_EVERY;
-    let { stack, fenced } = checkpoints.get(from) ?? {
-      stack: INITIAL,
-      fenced: false
-    };
-    for (let above = from; above < line; above++) {
-      if (above % CHECKPOINT_EVERY === 0)
-        checkpoints.set(above, { stack, fenced });
-      const text = document.lineAt(above).text;
-      stack = grammar.tokenizeLine(text, stack).ruleStack;
-      if (isFence(text)) fenced = !fenced;
-    }
-    this.record(document, grammar, line, { stack, fenced });
-    return { stack, fenced };
-  }
-
-  /** Keep `state` as the state before `line`, if that line is a checkpoint. */
-  record(
-    document: vscode.TextDocument,
-    grammar: IGrammar,
-    line: number,
-    state: LineState
-  ): void {
-    if (line % CHECKPOINT_EVERY === 0)
-      this.#checkpoints(document, grammar).set(line, state);
-  }
-
-  /** This version's checkpoints, started afresh when the document or its grammar has changed. */
-  #checkpoints(
-    document: vscode.TextDocument,
-    grammar: IGrammar
-  ): Map<number, LineState> {
-    const key = document.uri.toString();
-    let entry = this.#documents.get(key);
-    if (entry?.version !== document.version || entry.grammar !== grammar) {
-      entry = { version: document.version, grammar, at: new Map() };
-    }
-    // Re-inserted on every use, so the Map's order stays least-recently-used first.
-    this.#documents.delete(key);
-    this.#documents.set(key, entry);
-    if (this.#documents.size > DOCUMENTS_KEPT) {
-      const oldest = this.#documents.keys().next();
-      if (oldest.done !== true) this.#documents.delete(oldest.value);
-    }
-    return entry.at;
-  }
-}
-
-/**
- * Whether a TextMate scope names prose written for a human reader.
- *
- * `comment` is a prefix match, which is how scope selectors work: it covers
- * `comment.line.double-slash.ts`, `comment.block.documentation.ts`, `comment.line.number-sign.python`
- * and every other language's variants without a table of our own. Verified against the grammars VS
- * Code ships for HTML, CSS, Python, PHP and Rust — line comments, block comments and multi-line
- * blocks all resolve, and string literals in every one of them do not.
- *
- * A Python DOCSTRING is the one case the prefix misses. TextMate scopes it as
- * `string.quoted.docstring.multi.python` rather than as a comment, because it is syntactically a
- * string — but it is a docstring precisely BECAUSE of where it sits, and the grammar has already
- * made that judgement for us. Excluding it would leave Python's most common form of prose
- * uncovered, so `docstring` is matched too. An ordinary Python string is `string.quoted.single`,
- * which this does not match, so the comments-only boundary still holds.
- */
-const isProseScope = (scope: string): boolean =>
-  scope.startsWith("comment") || scope.includes("docstring");
-
-/**
- * The comment tokens of one line, merged into as few spans as possible.
- *
- * A grammar emits `//` and its text as separate tokens, and a JSDoc line arrives in several more.
- * Merging adjacent ones keeps the caller's work proportional to comments rather than to tokens, and
- * avoids splitting a Japanese word across two spans — which would tokenize each half on its own and
- * colour them as different parts of speech.
- */
-const mergeSpans = (
-  tokens: ReadonlyArray<{
-    startIndex: number;
-    endIndex: number;
-    scopes: string[];
-  }>
-): CommentSpan[] => {
-  const spans: CommentSpan[] = [];
-  for (const token of tokens) {
-    if (!token.scopes.some(isProseScope)) continue;
-    const last = spans.at(-1);
-    if (last && last.end === token.startIndex) last.end = token.endIndex;
-    else spans.push({ start: token.startIndex, end: token.endIndex });
-  }
-  return spans;
-};

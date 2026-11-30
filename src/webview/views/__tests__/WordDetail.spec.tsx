@@ -52,6 +52,7 @@ const word = (
 let current: WordDetailDto;
 /** Per-literal kanji details for the Kanji section; anything absent resolves to null (no row). */
 let kanjiDetails: Record<string, unknown> = {};
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   wordQuery: (id: string) => ({
     queryKey: ["word", id],

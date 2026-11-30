@@ -45,7 +45,7 @@ import { addFurigana, removeFurigana } from "../src/host/furigana";
 import { addSpacing, removeSpacing } from "../src/host/spacing";
 
 const rashomon = readFileSync(
-  new URL("fixtures/rashomon.txt", import.meta.url),
+  new URL("./fixtures/rashomon.txt", import.meta.url),
   "utf8"
 );
 

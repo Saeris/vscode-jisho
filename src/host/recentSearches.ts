@@ -31,6 +31,21 @@ export interface RecentSearch {
   at: number;
 }
 
+/**
+ * Structural check on a stored entry. Written out rather than trusting the generic on
+ * `globalState.get` — that generic is an assertion, not a validation, and this data outlives the
+ * shape that wrote it.
+ */
+const isRecentSearch = (value: unknown): value is RecentSearch =>
+  typeof value === "object" &&
+  value !== null &&
+  "query" in value &&
+  typeof value.query === "string" &&
+  "headword" in value &&
+  typeof value.headword === "string" &&
+  "at" in value &&
+  typeof value.at === "number";
+
 /** Most-recent-first. Never throws: a corrupt/legacy value reads as an empty history. */
 export const readRecent = (
   context: vscode.ExtensionContext
@@ -71,18 +86,3 @@ export const clearRecent = async (
 ): Promise<void> => {
   await context.globalState.update(KEY, undefined);
 };
-
-/**
- * Structural check on a stored entry. Written out rather than trusting the generic on
- * `globalState.get` — that generic is an assertion, not a validation, and this data outlives the
- * shape that wrote it.
- */
-const isRecentSearch = (value: unknown): value is RecentSearch =>
-  typeof value === "object" &&
-  value !== null &&
-  "query" in value &&
-  typeof value.query === "string" &&
-  "headword" in value &&
-  typeof value.headword === "string" &&
-  "at" in value &&
-  typeof value.at === "number";

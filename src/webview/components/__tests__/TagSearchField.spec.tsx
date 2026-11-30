@@ -22,6 +22,59 @@ const setup = (): {
   return { changes, opened };
 };
 
+const selected = (): string | null =>
+  screen
+    .getAllByRole("menuitem")
+    .find((o) => Object.hasOwn(o.dataset, "focused"))?.textContent ?? null;
+
+/**
+ * Drive an IME the way Chromium does, which is the only way these paths can be exercised:
+ * `userEvent` has no composition support of its own.
+ *
+ * The text is typed through `userEvent` rather than written to `textContent`, because React Aria
+ * reads edits via `beforeinput` and ignores the DOM being mutated behind its back — a helper that
+ * assigns `textContent` produces a field the library never sees, and tests that pass against it
+ * prove nothing about the product. (Measured: `onChange` never fired at all.)
+ *
+ * The ORDER is the part that matters, and it was measured against real Chromium via CDP
+ * `Input.imeSetComposition`: every draft arrives as an `input` with `isComposing` true, the
+ * COMMITTED text arrives the same way — still `isComposing` true — and `compositionend` comes
+ * last. A helper that fired `compositionend` before the final input would pass against an
+ * implementation that is wrong in the product.
+ */
+const composeInto = async (
+  box: HTMLElement,
+  drafts: string[],
+  committed: string
+): Promise<void> => {
+  await userEvent.click(box);
+  box.dispatchEvent(
+    new CompositionEvent("compositionstart", { bubbles: true })
+  );
+  // Each draft REPLACES the one before it, as an IME's composition region does.
+  let shown = "";
+  for (const draft of [...drafts, committed]) {
+    if (shown !== "") {
+      // oxlint-disable-next-line no-await-in-loop -- an IME's drafts arrive one after another
+      await userEvent.keyboard(`{Backspace>${shown.length}/}`);
+    }
+    // oxlint-disable-next-line no-await-in-loop -- an IME's drafts arrive one after another
+    await userEvent.keyboard(draft);
+    shown = draft;
+    // Mark what was just typed as composing, which is what the gate reads.
+    box.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        isComposing: true,
+        data: draft
+      })
+    );
+  }
+  box.dispatchEvent(
+    new CompositionEvent("compositionend", { bubbles: true, data: committed })
+  );
+};
+
 describe("tag search field", () => {
   it("keeps the spellchecker off the query box", () => {
     // WHY: a query is Japanese, a romaji reading, or a `#tag` — never English prose, so left on the
@@ -58,11 +111,6 @@ describe("tag search field", () => {
     const box = screen.getByRole("searchbox");
     await userEvent.click(box);
     await userEvent.keyboard("#jlpt");
-
-    const selected = (): string | null =>
-      screen
-        .getAllByRole("menuitem")
-        .find((o) => o.hasAttribute("data-focused"))?.textContent ?? null;
 
     expect(selected()).toBe("N5#jlpt-n5");
     await userEvent.keyboard("{ArrowDown}");
@@ -132,52 +180,6 @@ describe("tag search field", () => {
     expect(opened).toEqual([]);
     expect(changes.at(-1)?.tags).toEqual(["jlpt-n5"]);
   });
-
-  /**
-   * Drive an IME the way Chromium does, which is the only way these paths can be exercised:
-   * `userEvent` has no composition support of its own.
-   *
-   * The text is typed through `userEvent` rather than written to `textContent`, because React Aria
-   * reads edits via `beforeinput` and ignores the DOM being mutated behind its back — a helper that
-   * assigns `textContent` produces a field the library never sees, and tests that pass against it
-   * prove nothing about the product. (Measured: `onChange` never fired at all.)
-   *
-   * The ORDER is the part that matters, and it was measured against real Chromium via CDP
-   * `Input.imeSetComposition`: every draft arrives as an `input` with `isComposing` true, the
-   * COMMITTED text arrives the same way — still `isComposing` true — and `compositionend` comes
-   * last. A helper that fired `compositionend` before the final input would pass against an
-   * implementation that is wrong in the product.
-   */
-  const composeInto = async (
-    box: HTMLElement,
-    drafts: string[],
-    committed: string
-  ): Promise<void> => {
-    await userEvent.click(box);
-    box.dispatchEvent(
-      new CompositionEvent("compositionstart", { bubbles: true })
-    );
-    // Each draft REPLACES the one before it, as an IME's composition region does.
-    let shown = "";
-    for (const draft of [...drafts, committed]) {
-      if (shown !== "") {
-        await userEvent.keyboard("{Backspace>" + shown.length + "/}");
-      }
-      await userEvent.keyboard(draft);
-      shown = draft;
-      // Mark what was just typed as composing, which is what the gate reads.
-      box.dispatchEvent(
-        new InputEvent("input", {
-          bubbles: true,
-          isComposing: true,
-          data: draft
-        })
-      );
-    }
-    box.dispatchEvent(
-      new CompositionEvent("compositionend", { bubbles: true, data: committed })
-    );
-  };
 
   it("does not search the drafts an IME passes through on the way to a word", async () => {
     // WHY: typing 日本 goes through に, にほ, にほん first. Those are not what the reader asked to

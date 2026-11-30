@@ -72,9 +72,11 @@ export const rankCounts = (
   entries: Iterable<readonly [string, number]>
 ): Map<string, number> => {
   const counts = new Map<string, number>();
-  for (const [char, count] of entries)
-    if (HAN.test(char) && Number.isSafeInteger(count) && count > 0)
+  for (const [char, count] of entries) {
+    if (HAN.test(char) && Number.isSafeInteger(count) && count > 0) {
       counts.set(char, (counts.get(char) ?? 0) + count);
+    }
+  }
   const ranked = [...counts].toSorted(
     ([a, x], [b, y]) =>
       y - x || (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0)
@@ -95,8 +97,9 @@ export const parseHanziDb = (text: string): Map<string, number> => {
   const out = new Map<string, number>();
   for (const [rank = "", char = ""] of parseCsv(text).slice(1)) {
     const value = Number(rank);
-    if (HAN.test(char) && Number.isInteger(value) && !out.has(char))
+    if (HAN.test(char) && Number.isInteger(value) && !out.has(char)) {
       out.set(char, value);
+    }
   }
   return out;
 };
@@ -124,7 +127,9 @@ const decodeXml = (text: string): string =>
     };
     if (Object.hasOwn(named, entity)) return named[entity];
     const hex = entity[2]?.toLowerCase() === "x";
-    const value = Number.parseInt(entity.slice(hex ? 3 : 2, -1), hex ? 16 : 10);
+    const value = hex
+      ? Number.parseInt(entity.slice(3, -1), 16)
+      : Number.parseInt(entity.slice(2, -1), 10);
     return Number.isFinite(value) ? String.fromCodePoint(value) : entity;
   });
 
@@ -144,8 +149,9 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
   const files = unzipSync(bytes);
   const decoder = new TextDecoder();
   const read = (path: string): string => {
-    if (!Object.hasOwn(files, path))
+    if (!Object.hasOwn(files, path)) {
       throw new Error(`NAER's workbook has no ${path}`);
+    }
     return decoder.decode(files[path]);
   };
   const sheet = [...read("xl/workbook.xml").matchAll(/<sheet\b[^>]*>/gu)]
@@ -158,13 +164,20 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
     .map((match) => match[0])
     .find((tag) => attribute(tag, "Id") === relation);
   const path = target === undefined ? undefined : attribute(target, "Target");
-  if (path === undefined)
+  if (path === undefined) {
     throw new Error(`NAER's workbook has no sheet named ${NAER_SHEET}`);
+  }
   const shared = [
-    ...read("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/gu)
+    ...read("xl/sharedStrings.xml").matchAll(
+      /<si\b[^>]*>(?<item>[\s\S]*?)<\/si>/gu
+    )
   ].map((match) =>
-    [...match[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gu)]
-      .map((part) => decodeXml(part[1]))
+    [
+      ...(match.groups?.item ?? "").matchAll(
+        /<t\b[^>]*>(?<text>[\s\S]*?)<\/t>/gu
+      )
+    ]
+      .map((part) => decodeXml(part.groups?.text ?? ""))
       .join("")
   );
   const counts: Array<[string, number]> = [];
@@ -172,15 +185,18 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
     ? path.slice(1)
     : `xl/${path.replace(/^\.\//u, "")}`;
   for (const row of read(sheetPath).matchAll(
-    /<row\b[^>]*>([\s\S]*?)<\/row>/gu
+    /<row\b[^>]*>(?<cells>[\s\S]*?)<\/row>/gu
   )) {
     const values: Record<string, string> = {};
-    for (const cell of row[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/gu)) {
-      const column = /^[A-Z]+/u.exec(attribute(cell[1], "r") ?? "")?.[0];
-      const raw = /<v>([\s\S]*?)<\/v>/u.exec(cell[2])?.[1];
+    for (const cell of (row.groups?.cells ?? "").matchAll(
+      /<c\b(?<attributes>[^>]*)>(?<content>[\s\S]*?)<\/c>/gu
+    )) {
+      const { attributes = "", content = "" } = cell.groups ?? {};
+      const column = /^[A-Z]+/u.exec(attribute(attributes, "r") ?? "")?.[0];
+      const raw = /<v>(?<value>[\s\S]*?)<\/v>/u.exec(content)?.groups?.value;
       if (column === undefined || raw === undefined) continue;
       values[column] =
-        attribute(cell[1], "t") === "s"
+        attribute(attributes, "t") === "s"
           ? (shared[Number(raw)] ?? "")
           : decodeXml(raw);
     }
@@ -220,10 +236,11 @@ const atLeast = (
   ranks: Map<string, number>,
   floor: number
 ): Map<string, number> => {
-  if (ranks.size < floor)
+  if (ranks.size < floor) {
     throw new Error(
       `${name} frequency has ${ranks.size} characters, fewer than ${floor}: its source changed shape`
     );
+  }
   return ranks;
 };
 

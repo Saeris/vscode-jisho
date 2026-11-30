@@ -1,5 +1,13 @@
 import styles from "./StrokeChart.module.css";
 
+// React's CSSProperties has no index signature for --* names; the intersection states the extra
+// key honestly, no cast needed.
+const cellVars = (
+  step: number
+): React.CSSProperties & Record<"--stroke-index", number> => ({
+  "--stroke-index": step
+});
+
 /**
  * Stroke-order chart: cell N shows the character drawn to its Nth stroke, newest stroke
  * highlighted — the classic textbook layout. Each cell injects the same SVG with `--stroke-index`
@@ -32,11 +40,3 @@ export const StrokeChart = ({
     ))}
   </ol>
 );
-
-// React's CSSProperties has no index signature for --* names; the intersection states the extra
-// key honestly, no cast needed.
-const cellVars = (
-  step: number
-): React.CSSProperties & Record<"--stroke-index", number> => ({
-  "--stroke-index": step
-});

@@ -53,7 +53,8 @@ describe("tokenize", () => {
 
   // Whole document, tokenized line by line.
   it("tokenize 吾輩は猫である (~2,255 lines, line by line)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,
@@ -63,6 +64,7 @@ describe("tokenize", () => {
         bench,
         "tokenize 吾輩は猫である (~2,255 lines, line by line)",
         async () => {
+          // oxlint-disable-next-line no-await-in-loop -- line by line is what this measures, and what the baseline recorded
           for (const line of corpus) await segment(line);
         },
         { ...warmFirst, ...baselineFor("tokenize-document") }
@@ -74,7 +76,8 @@ describe("tokenize", () => {
   // The full highlighting walk: what provideSemanticTokens does per line — strip ruby/markdown, find
   // Japanese runs, tokenize each. Measures the detection overhead ON TOP of tokenization.
   it("highlight walk 吾輩は猫である (strip + runs + tokenize)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,
@@ -87,6 +90,7 @@ describe("tokenize", () => {
           for (const line of corpus) {
             const stripped = stripRuby(line, "drop");
             for (const run of japaneseRuns(stripped.text)) {
+              // oxlint-disable-next-line no-await-in-loop -- run by run is what this measures, and what the baseline recorded
               if (HAS_KANJI.test(run.text)) await segment(run.text);
             }
           }

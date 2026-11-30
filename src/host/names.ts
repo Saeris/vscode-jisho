@@ -12,6 +12,12 @@ import type {
   TagDto
 } from "../shared/messages";
 
+/** Parse a JSON-encoded string array from a DB column, tolerating malformed data. */
+const parseStrings = (json: string): string[] => {
+  const value: unknown = JSON.parse(json);
+  return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
+};
+
 export class NamesDictionary {
   #store: SqliteStore;
 
@@ -125,7 +131,7 @@ export class NamesDictionary {
       out.push({
         id,
         headword,
-        reading: r.kanji !== null ? reading : "", // no separate reading line for kana-only names
+        reading: r.kanji === null ? "" : reading, // no separate reading line for kana-only names
         types:
           r.types_json === null
             ? []
@@ -222,9 +228,3 @@ export class NamesDictionary {
     };
   }
 }
-
-/** Parse a JSON-encoded string array from a DB column, tolerating malformed data. */
-const parseStrings = (json: string): string[] => {
-  const value: unknown = JSON.parse(json);
-  return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
-};

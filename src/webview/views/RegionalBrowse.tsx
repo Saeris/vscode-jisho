@@ -66,47 +66,15 @@ const only = (keys: Selection): string | undefined =>
 const isRegion = (value: number): value is RegionIndex =>
   value >= 0 && value <= 3;
 
-/**
- * The Kanji tab's "Regional differences" list (spec 22, phase 7): every character group, filtered
- * by how the regions write it, the lists it is on, a stroke range and a search, and sorted by one
- * region's frequency, stroke count or code point. The whole table is held once and filtered here,
- * so a filter answers as fast as the reader changes it; the list renders only the rows in view.
- */
-export const RegionalBrowse = ({
-  onRoot
-}: {
-  onRoot: () => void;
-}): React.ReactElement => {
-  const { data, isPending } = useQuery(regionalBrowseQuery());
-  const [filters, setFilters] = useState<RegionalFilters>(DEFAULT_FILTERS);
-  // Typing stays responsive while the list catches up.
-  const shown = useDeferredValue(filters);
-  const groups = useMemo(() => data ?? [], [data]);
-  const rows = useMemo(() => filterRegional(groups, shown), [groups, shown]);
-  const update = (change: Partial<RegionalFilters>): void =>
-    setFilters((previous) => ({ ...previous, ...change }));
-
-  return (
-    <>
-      <BrowseHeader
-        crumbs={[
-          { label: "Kanji", onPress: onRoot },
-          { label: "Regional differences" }
-        ]}
-        count={
-          isPending
-            ? undefined
-            : `${rows.length.toLocaleString()} ${rows.length === 1 ? "character" : "characters"}`
-        }
-      />
-      <Filters filters={filters} groups={groups} onChange={update} />
-      {isPending ? (
-        <p className={styles.note}>Loading…</p>
-      ) : (
-        <Results rows={rows} filters={shown} />
-      )}
-    </>
-  );
+/** The full range is no filter at all, so forms no source counts stay in the list. */
+const strokesChanged = (
+  value: number | number[],
+  max: number,
+  onChange: (change: Partial<RegionalFilters>) => void
+): void => {
+  if (!Array.isArray(value)) return;
+  const [low = 1, high = max] = value;
+  onChange({ strokes: low === 1 && high === max ? null : [low, high] });
 };
 
 /** How many of the filters behind the disclosure differ from their defaults. */
@@ -313,25 +281,15 @@ const Filters = ({
   );
 };
 
-/** The full range is no filter at all, so forms no source counts stay in the list. */
-const strokesChanged = (
-  value: number | number[],
-  max: number,
-  onChange: (change: Partial<RegionalFilters>) => void
-): void => {
-  if (!Array.isArray(value)) return;
-  const [low = 1, high = max] = value;
-  onChange({ strokes: low === 1 && high === max ? null : [low, high] });
-};
-
 /** The sorted value, at the row's end, so the order explains itself. */
 const sortedBy = (
   group: RegionalGroupDto,
   filters: RegionalFilters
 ): string => {
   const { region } = filters;
-  if (filters.sort === "codePoint")
+  if (filters.sort === "codePoint") {
     return codePointOf(group.chars[region] ?? "");
+  }
   const value =
     (filters.sort === "frequency"
       ? group.ranks[region]
@@ -340,39 +298,6 @@ const sortedBy = (
   return filters.sort === "frequency"
     ? `#${value.toLocaleString("en")}`
     : `${value} strokes`;
-};
-
-const Results = ({
-  rows,
-  filters
-}: {
-  rows: RegionalGroupDto[];
-  filters: RegionalFilters;
-}): React.ReactElement => {
-  const { openRegionalForms } = useNavigate();
-  // ListBox opens on Enter via onAction; selection stays uncontrolled like the other lists.
-  const noop = (_: Selection): void => {};
-  return (
-    <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: ROW_HEIGHT }}>
-      <ListBox
-        aria-label="Regional differences"
-        className={browse.results}
-        selectionMode="single"
-        onSelectionChange={noop}
-        onAction={(key: Key) => {
-          const group = rows.find((row) => row.key === key);
-          if (group) openRegionalForms(group.chars[3] ?? group.key);
-        }}
-        items={rows}
-        dependencies={[filters.sort, filters.region]}
-        renderEmptyState={() => (
-          <p className={styles.note}>No characters match these filters.</p>
-        )}
-      >
-        {(group) => <ResultRow group={group} filters={filters} />}
-      </ListBox>
-    </Virtualizer>
-  );
 };
 
 /** A small overprint, then each distinct form with the regions that write it. */
@@ -420,5 +345,82 @@ const ResultRow = ({
       </span>
       <span className={browse.value}>{sortedBy(group, filters)}</span>
     </ListBoxItem>
+  );
+};
+
+// ListBox opens on Enter via onAction; selection stays uncontrolled like the other lists.
+const noop = (_: Selection): void => {};
+
+const Results = ({
+  rows,
+  filters
+}: {
+  rows: RegionalGroupDto[];
+  filters: RegionalFilters;
+}): React.ReactElement => {
+  const { openRegionalForms } = useNavigate();
+  return (
+    <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: ROW_HEIGHT }}>
+      <ListBox
+        aria-label="Regional differences"
+        className={browse.results}
+        selectionMode="single"
+        onSelectionChange={noop}
+        onAction={(key: Key) => {
+          const group = rows.find((row) => row.key === key);
+          if (group) openRegionalForms(group.chars[3] ?? group.key);
+        }}
+        items={rows}
+        dependencies={[filters.sort, filters.region]}
+        renderEmptyState={() => (
+          <p className={styles.note}>No characters match these filters.</p>
+        )}
+      >
+        {(group) => <ResultRow group={group} filters={filters} />}
+      </ListBox>
+    </Virtualizer>
+  );
+};
+
+/**
+ * The Kanji tab's "Regional differences" list (spec 22, phase 7): every character group, filtered
+ * by how the regions write it, the lists it is on, a stroke range and a search, and sorted by one
+ * region's frequency, stroke count or code point. The whole table is held once and filtered here,
+ * so a filter answers as fast as the reader changes it; the list renders only the rows in view.
+ */
+export const RegionalBrowse = ({
+  onRoot
+}: {
+  onRoot: () => void;
+}): React.ReactElement => {
+  const { data, isPending } = useQuery(regionalBrowseQuery());
+  const [filters, setFilters] = useState<RegionalFilters>(DEFAULT_FILTERS);
+  // Typing stays responsive while the list catches up.
+  const shown = useDeferredValue(filters);
+  const groups = useMemo(() => data ?? [], [data]);
+  const rows = useMemo(() => filterRegional(groups, shown), [groups, shown]);
+  const update = (change: Partial<RegionalFilters>): void =>
+    setFilters((previous) => ({ ...previous, ...change }));
+
+  return (
+    <>
+      <BrowseHeader
+        crumbs={[
+          { label: "Kanji", onPress: onRoot },
+          { label: "Regional differences" }
+        ]}
+        count={
+          isPending
+            ? undefined
+            : `${rows.length.toLocaleString()} ${rows.length === 1 ? "character" : "characters"}`
+        }
+      />
+      <Filters filters={filters} groups={groups} onChange={update} />
+      {isPending ? (
+        <p className={styles.note}>Loading…</p>
+      ) : (
+        <Results rows={rows} filters={shown} />
+      )}
+    </>
   );
 };

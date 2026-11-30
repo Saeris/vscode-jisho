@@ -150,9 +150,9 @@ export const DEFAULT_FILTERS: RegionalFilters = {
 };
 
 /** Katakana (ァ to ヶ) sit 0x60 above their hiragana; combining marks 0x300 to 0x36f are Latin's tone marks. */
-const KATAKANA = [0x30a1, 0x30f6] as const;
+const KATAKANA = [0x30_a1, 0x30_f6] as const;
 const KANA_OFFSET = 0x60;
-const LATIN_MARKS = [0x300, 0x36f] as const;
+const LATIN_MARKS = [0x3_00, 0x3_6f] as const;
 const within = (cp: number, [low, high]: readonly [number, number]): boolean =>
   cp >= low && cp <= high;
 
@@ -161,7 +161,7 @@ const within = (cp: number, [low, high]: readonly [number, number]): boolean =>
  * reading's okurigana dot and affix hyphen (まな.ぶ). Voicing marks stay, so がく does not find か.く.
  */
 const fold = (text: string): string =>
-  Array.from(text.toLowerCase().replace(/[.-]/gu, "").normalize("NFD"))
+  Array.from(text.toLowerCase().replaceAll(/[.-]/gu, "").normalize("NFD"))
     .flatMap((char) => {
       const cp = char.codePointAt(0) ?? 0;
       if (within(cp, LATIN_MARKS)) return [];
@@ -197,8 +197,9 @@ const foldedReadings = (group: RegionalGroupDto): string[][] => {
 /** A test for the search, worked out once: by a form the group writes, a code point, or a reading. */
 const searchFor = (query: string): ((group: RegionalGroupDto) => boolean) => {
   const han = query.match(HAN);
-  if (han !== null)
+  if (han !== null) {
     return (group) => formsOf(group).some((form) => han.includes(form));
+  }
   if (CODE_POINT.test(query)) {
     const wanted = Number.parseInt(query.replace(/^u\+/iu, ""), 16);
     return (group) => formsOf(group).some((form) => codePoint(form) === wanted);
@@ -207,7 +208,7 @@ const searchFor = (query: string): ((group: RegionalGroupDto) => boolean) => {
   // Chinese readings are already romanized. The dot and hyphen go before wanakana, which would read
   // them as "。" and a long-vowel mark.
   const latin = fold(query);
-  const kana = fold(toHiragana(query.toLowerCase().replace(/[.-]/gu, "")));
+  const kana = fold(toHiragana(query.toLowerCase().replaceAll(/[.-]/gu, "")));
   return (group) =>
     foldedReadings(group).some((readings, region) =>
       readings.some((reading) =>
@@ -243,15 +244,18 @@ export const filterRegional = (
       const signature = group.glyphSig.slice(0, 4);
       if (pattern !== "any") {
         const forms = String(new Set(signature).size);
-        if (pattern.length === 1 ? forms !== pattern : signature !== pattern)
+        if (pattern.length === 1 ? forms !== pattern : signature !== pattern) {
           return false;
+        }
       }
-      if (lists.length > 0 && !lists.some((list) => list.has(group)))
+      if (lists.length > 0 && !lists.some((list) => list.has(group))) {
         return false;
+      }
       if (strokes !== null) {
         const count = group.strokes[region] ?? null;
-        if (count === null || count < strokes[0] || count > strokes[1])
+        if (count === null || count < strokes[0] || count > strokes[1]) {
           return false;
+        }
       }
       return matches === undefined || matches(group);
     })

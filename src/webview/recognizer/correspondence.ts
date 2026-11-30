@@ -158,7 +158,14 @@ const refineMap = (
       let dii = dist[i * m + map[i]];
       for (let j = 0; j < n; j++) {
         if (map[i] === -1) break; // map[i] may have been cleared within this inner loop
-        if (map[j] !== -1) {
+        if (map[j] === -1) {
+          const dij = dist[j * m + map[i]];
+          if (dij < dii) {
+            map[j] = map[i];
+            map[i] = -1;
+            dii = dij;
+          }
+        } else {
           const djj = dist[j * m + map[j]];
           const dij = dist[j * m + map[i]];
           const dji = dist[i * m + map[j]];
@@ -166,13 +173,6 @@ const refineMap = (
             const mapj = map[j];
             map[j] = map[i];
             map[i] = mapj;
-            dii = dij;
-          }
-        } else {
-          const dij = dist[j * m + map[i]];
-          if (dij < dii) {
-            map[j] = map[i];
-            map[i] = -1;
             dii = dij;
           }
         }
@@ -232,17 +232,15 @@ export const getMapEndPoints = (
   const m = swap ? aLength : bLength;
   const dist = pairBuffer(n, m);
   for (let j = 0; j < n; j++) {
-    for (let i = 0; i < m; i++)
+    for (let i = 0; i < m; i++) {
       dist[j * m + i] = endPointDistanceAt(k1, j, k2, i);
+    }
   }
   return refineMap(dist, n, m, seedMap(dist, n, m));
 };
 
-const concatStrokes = (pattern: Pattern, from: number, to: number): Stroke => {
-  let out: ReadonlyArray<readonly [number, number]> = pattern[from];
-  for (let t = from + 1; t <= to; t++) out = [...out, ...pattern[t]];
-  return out;
-};
+const concatStrokes = (pattern: Pattern, from: number, to: number): Stroke =>
+  pattern.slice(from, to + 1).flat();
 
 /**
  * Complete a partial N-stroke map into an M–N map: assign every still-`-1` slot by extending

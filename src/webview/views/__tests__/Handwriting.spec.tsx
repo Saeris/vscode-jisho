@@ -23,6 +23,7 @@ const previews: KanjiResultDto[] = [
   }
 ];
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   kanjiPreviewsQuery: (literals: string[]) => ({
     queryKey: ["kanjiPreviews", literals.join("")],
@@ -37,11 +38,11 @@ vi.mock("../../queries", () => ({
 const recognizeMock = vi.fn<(strokes: Pattern, limit?: number) => string[]>(
   () => ["日", "曰", "白"]
 );
-vi.mock("../../recognizer/index", () => ({
+vi.mock(import("../../recognizer/index"), () => ({
   recognize: (strokes: Pattern, _p: readonly RefPattern[], limit?: number) =>
     recognizeMock(strokes, limit)
 }));
-vi.mock("../../recognizer/patterns", () => ({ refPatterns: [] }));
+vi.mock(import("../../recognizer/patterns"), () => ({ refPatterns: [] }));
 
 /**
  * Render inside a query client as well as the navigation provider.

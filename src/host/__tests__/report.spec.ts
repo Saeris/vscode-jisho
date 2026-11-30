@@ -28,12 +28,13 @@ const parse = (value: string): { toString: () => string } => {
       query === ""
         ? head
         : // Everything outside RFC 3986's unreserved set is escaped, `=` and `&` included.
-          `${head}?${query.replace(/[^\w.~-]/gu, (c) => encodeURIComponent(c))}`
+          `${head}?${query.replaceAll(/[^\w.~-]/gu, (c) => encodeURIComponent(c))}`
   };
 };
 
 // Plain functions rather than `vi.fn`: nothing here is asserted on as a spy — what the report is
 // judged by is the URL string it hands to `openExternal`, which `opened` records.
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: { parse },
   env: {
@@ -56,7 +57,7 @@ vi.mock("vscode", () => ({
   version: "1.132.0"
 }));
 
-vi.mock("../diagnostics", () => ({
+vi.mock(import("../diagnostics"), () => ({
   collectDiagnostics: async () => ({
     environment: [{ label: "Extension", value: "0.1.3" }],
     dictionary: [],
@@ -99,7 +100,7 @@ describe("issue report url", () => {
     // the assertion above alone would not say why.
     await openIssueReport(context, { title: "Crash" });
 
-    expect(typeof opened[0]).toBe("string");
+    expect(opened[0]).toBeTypeOf("string");
   });
 
   it("still names the repository the report belongs to", async () => {

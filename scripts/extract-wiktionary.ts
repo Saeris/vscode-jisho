@@ -61,7 +61,7 @@ const HAN = /^\p{Script=Han}$/u;
  * `word` and `lang` keys too, so a match only says the line may qualify; the parsed entry's own
  * top-level fields decide (phase 0 lost 2,700 Japanese entries to a filter that trusted the first).
  */
-const WORD = /"word": "([^"\\]{1,2})"/g;
+const WORD = /"word": "(?<word>[^"\\]{1,2})"/g;
 const mayQualify = (line: string): boolean => {
   for (const [, word] of line.matchAll(WORD)) if (HAN.test(word)) return true;
   return false;
@@ -83,10 +83,11 @@ export const pruneEntry = (raw: unknown): WiktionaryEntry | null => {
   const etymology = field("etymology_text");
   if (typeof etymology === "string") kept.etymology_text = etymology;
   const redirects = field("redirects");
-  if (Array.isArray(redirects))
+  if (Array.isArray(redirects)) {
     kept.redirects = redirects.filter(
       (target): target is string => typeof target === "string"
     );
+  }
   const allForms = field("forms");
   if (Array.isArray(allForms)) {
     const forms = allForms.flatMap((form: unknown) => {
@@ -148,10 +149,11 @@ const openDump = async (source: string): Promise<Readable> => {
 const main = async (): Promise<void> => {
   const outDir = process.argv.at(2);
   const source = process.argv.at(3) ?? DUMP_URL;
-  if (outDir === undefined)
+  if (outDir === undefined) {
     throw new Error(
       "usage: extract-wiktionary.ts <out-dir> [dump-path-or-url]"
     );
+  }
   mkdirSync(outDir, { recursive: true });
   const outPath = join(outDir, ASSET_NAME);
   const started = Date.now();
@@ -169,8 +171,11 @@ const main = async (): Promise<void> => {
     if (!mayQualify(line)) continue;
     const entry = pruneEntry(JSON.parse(line));
     if (entry === null) continue;
-    if (!gzip.write(`${JSON.stringify(entry)}\n`))
-      await new Promise((resolve) => gzip.once("drain", resolve));
+    if (!gzip.write(`${JSON.stringify(entry)}\n`)) {
+      await new Promise((resolve) => {
+        gzip.once("drain", resolve);
+      });
+    }
     kept++;
     byLang[entry.lang] = (byLang[entry.lang] ?? 0) + 1;
   }

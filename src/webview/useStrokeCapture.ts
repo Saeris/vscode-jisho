@@ -90,7 +90,7 @@ export const useStrokeCapture = (
 
     onPointerMove: (event) => {
       if (!drawing.current) return;
-      strokesRef.current[strokesRef.current.length - 1].push(toLocal(event));
+      strokesRef.current.at(-1)?.push(toLocal(event));
       sync();
     },
 

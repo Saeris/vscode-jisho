@@ -60,6 +60,7 @@ const learnGroup: RegionalGroupDto = {
   kanjiLinks: []
 };
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   kanjiQuery: (literal: string) => ({
     queryKey: ["kanji", literal],
@@ -90,6 +91,9 @@ const renderView = (literal = "久"): NavEvent[] => {
   return render(wrapper(<KanjiDetail literal={literal} />)).sent;
 };
 
+const follows = (a: Element, b: Element): boolean =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 describe("kanji detail links", () => {
   it("lists Regional forms third, after Stroke order and Component tree", async () => {
     // WHY: the links go from the kanji itself outward: how to write it, what it is built from, and
@@ -100,8 +104,6 @@ describe("kanji detail links", () => {
     });
     const stroke = screen.getByRole("button", { name: "Stroke order" });
     const tree = screen.getByRole("button", { name: "Component tree" });
-    const follows = (a: Element, b: Element): boolean =>
-      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(follows(stroke, tree)).toBe(true);
     expect(follows(tree, regional)).toBe(true);
   });
@@ -136,11 +138,13 @@ describe("kanji detail parts", () => {
     // character (ノ genuinely is part of 久). Jisho links all parts too — the destination differs,
     // the affordance doesn't.
     renderView();
-    for (const label of ["Find kanji containing ノ", "Open 久", "Open 入"]) {
-      await expect(
-        screen.findByRole("button", { name: label })
-      ).resolves.toBeDefined();
-    }
+    await Promise.all(
+      ["Find kanji containing ノ", "Open 久", "Open 入"].map(async (label) =>
+        expect(
+          screen.findByRole("button", { name: label })
+        ).resolves.toBeDefined()
+      )
+    );
   });
 
   it("renders similar kanji with meanings, each opening its detail (F3)", async () => {

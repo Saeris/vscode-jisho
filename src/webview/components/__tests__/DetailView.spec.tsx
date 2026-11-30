@@ -101,21 +101,21 @@ describe("detailView", () => {
   });
 });
 
-describe("detail view recovery", () => {
-  /** A view backed by a real query that fails the first time and succeeds after. */
-  const Flaky = ({
-    load
-  }: {
-    load: () => Promise<string>;
-  }): React.ReactElement => {
-    const query = useQuery({ queryKey: ["flaky"], queryFn: load });
-    return (
-      <DetailView query={query} context="loading">
-        {(word) => <p>{word}</p>}
-      </DetailView>
-    );
-  };
+/** A view backed by a real query that fails the first time and succeeds after. */
+const Flaky = ({
+  load
+}: {
+  load: () => Promise<string>;
+}): React.ReactElement => {
+  const query = useQuery({ queryKey: ["flaky"], queryFn: load });
+  return (
+    <DetailView query={query} context="loading">
+      {(word) => <p>{word}</p>}
+    </DetailView>
+  );
+};
 
+describe("detail view recovery", () => {
   it("recovers from a failed load with Try again", async () => {
     // WHY: the app runs every query with `retry: false` and `staleTime: Infinity` and never
     // invalidates, so a failed load was final while the view stayed open. This uses those same

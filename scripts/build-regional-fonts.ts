@@ -16,8 +16,7 @@
  * licence records kept in each font and the licence text in THIRD_PARTY_NOTICES.md.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import subsetFont from "subset-font";
 import {
   OLD_COLUMN,
@@ -31,7 +30,7 @@ import {
   regionalLists
 } from "./regional.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const FONT_DIR = join(root, "src", "webview", "fonts", "regional");
 const CSS_PATH = join(root, "src", "webview", "styles", "regionalFonts.css");
 
@@ -53,6 +52,9 @@ const CHUNK = 300;
  */
 const KEPT_NAMES = [13, 14];
 
+const byCodePoint = (a: string, b: string): number =>
+  (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0);
+
 // ── Choosing the characters ───────────────────────────────────────────────────────────────────────
 
 /** Each font's characters, sorted by code point, and the forms no font can draw. */
@@ -67,18 +69,20 @@ export const charsPerFont = (
     else uncovered.add(char);
   };
   for (const group of groups) {
-    for (const [region, char] of group.chars.entries())
+    for (const [region, char] of group.chars.entries()) {
       add(fontRegionOf(group, region), char);
-    if (group.old !== undefined)
+    }
+    if (group.old !== undefined) {
       add(fontRegionOf(group, OLD_COLUMN), group.old);
+    }
   }
-  const byCodePoint = (a: string, b: string): number =>
-    (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0);
   return {
     fonts: sets.map((set) => [...set].toSorted(byCodePoint)),
     uncovered: [...uncovered].toSorted(byCodePoint)
   };
 };
+
+const hex = (point: number): string => point.toString(16).toUpperCase();
 
 /**
  * A chunk's CSS `unicode-range`: one span, from its first code point to its last.
@@ -90,7 +94,6 @@ export const charsPerFont = (
  */
 export const unicodeRange = (chars: readonly string[]): string => {
   const points = chars.map((char) => char.codePointAt(0) ?? 0);
-  const hex = (point: number): string => point.toString(16).toUpperCase();
   const [first, last] = [Math.min(...points), Math.max(...points)];
   return first === last ? `U+${hex(first)}` : `U+${hex(first)}-${hex(last)}`;
 };
@@ -145,8 +148,9 @@ const checksum = (font: Buffer, offset: number, length: number): number => {
   const end = offset + Math.ceil(length / 4) * 4;
   for (let cursor = offset; cursor < end; cursor += 4) {
     let word = 0;
-    for (let byte = 0; byte < 4; byte++)
+    for (let byte = 0; byte < 4; byte++) {
       word = (word << 8) | (font[cursor + byte] ?? 0);
+    }
     sum = uint32(sum + uint32(word));
   }
   return sum;
@@ -156,8 +160,9 @@ const checksum = (font: Buffer, offset: number, length: number): number => {
 const encodeName = (platform: number, value: string): Buffer => {
   if (platform !== 0 && platform !== 3) return Buffer.from(value, "ascii");
   const encoded = Buffer.alloc(value.length * 2);
-  for (let index = 0; index < value.length; index++)
+  for (let index = 0; index < value.length; index++) {
     encoded.writeUInt16BE(value.charCodeAt(index), index * 2);
+  }
   return encoded;
 };
 
@@ -176,13 +181,14 @@ export const readSfntNames = (font: Buffer): Map<number, string> => {
       strings + font.readUInt16BE(record + 10),
       strings + font.readUInt16BE(record + 10) + font.readUInt16BE(record + 8)
     );
-    if (platform === 3 || !out.has(id))
+    if (platform === 3 || !out.has(id)) {
       out.set(
         id,
         platform === 0 || platform === 3
           ? Buffer.from(bytes).swap16().toString("utf16le")
           : bytes.toString("latin1")
       );
+    }
   }
   return out;
 };
@@ -219,8 +225,9 @@ export const renameSfnt = (
     if (value === undefined) continue;
     const encoded = encodeName(output.readUInt16BE(record), value);
     const capacity = output.readUInt16BE(record + 8);
-    if (encoded.length > capacity)
+    if (encoded.length > capacity) {
       throw new Error(`replacement font name is too long: ${value}`);
+    }
     const offset = strings + output.readUInt16BE(record + 10);
     output.fill(0, offset, offset + capacity);
     encoded.copy(output, offset);
@@ -238,7 +245,7 @@ export const renameSfnt = (
     head.directoryOffset + 4
   );
   output.writeUInt32BE(
-    uint32(0xb1b0afba - checksum(output, 0, output.length)),
+    uint32(0xb1_b0_af_ba - checksum(output, 0, output.length)),
     head.offset + 8
   );
   return output;
@@ -276,6 +283,7 @@ const main = async (): Promise<void> => {
     const chars = fonts[font] ?? [];
     console.log(`${family}: ${chars.length} characters`);
     const source = renameSfnt(
+      // oxlint-disable-next-line no-await-in-loop -- one source font at a time: each is a large OTF held in memory while it is subset
       await download(
         `https://raw.githubusercontent.com/notofonts/noto-cjk/${NOTO_CJK_SHA}/Sans/OTF/${directory}/NotoSansCJK${suffix}-Regular.otf`
       ),
@@ -288,6 +296,7 @@ const main = async (): Promise<void> => {
       const chunk = chars.slice(at, at + CHUNK);
       const file = `jisho-sans-${suffix}-${String(part).padStart(2, "0")}.woff2`;
       // A single character needs no layout closure, and dropping it halves the output (phase 0).
+      // oxlint-disable-next-line no-await-in-loop -- one subset at a time, for the same reason
       const woff2 = await subsetFont(source, chunk.join(""), {
         targetFormat: "woff2",
         noLayoutClosure: true,
@@ -303,14 +312,15 @@ const main = async (): Promise<void> => {
     `/* Generated by scripts/build-regional-fonts.ts: do not edit. Noto Sans CJK ${NOTO_CJK_SHA.slice(0, 7)},\n   subset and renamed, under the SIL Open Font License 1.1 (see THIRD_PARTY_NOTICES.md). */\n\n${fontFaceCss(faces)}`
   );
   console.log(
-    `Wrote ${readdirSync(FONT_DIR).length} files, ${(bytes / 1048576).toFixed(2)} MB, for ${groups.length} groups.`
+    `Wrote ${readdirSync(FONT_DIR).length} files, ${(bytes / 1_048_576).toFixed(2)} MB, for ${groups.length} groups.`
   );
   // Not a failure: Source Han, and so Noto, has no glyph for these, and the webview falls back to
   // a system font.
-  if (uncovered.length > 0)
+  if (uncovered.length > 0) {
     console.log(
       `  ${uncovered.length} forms no region font covers: ${uncovered.slice(0, 30).join("")}${uncovered.length > 30 ? "…" : ""}`
     );
+  }
 };
 
 // Only run when invoked directly: the helpers are imported by tests.

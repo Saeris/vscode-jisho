@@ -223,20 +223,21 @@ export const getMoreExamples = async (
 
   // Header each sense group with its first gloss. Read them for just the senses that have pooled
   // sentences, keyed by sense position.
-  const senses: ExampleGroupDto[] = [];
-  for (const [position, sentences] of [...bySense.entries()].sort(
-    (a, b) => a[0] - b[0]
-  )) {
-    const gloss = await store.get<{ text: string }>(
-      `SELECT g.text AS text
-         FROM senses s JOIN glosses g ON g.sense_id = s.id
-        WHERE s.word_id = ? AND s.position = ?
-        ORDER BY g.position LIMIT 1`,
-      id,
-      position
-    );
-    senses.push({ gloss: gloss?.text ?? "", sentences });
-  }
+  const senses: ExampleGroupDto[] = await Promise.all(
+    [...bySense.entries()]
+      .toSorted((a, b) => a[0] - b[0])
+      .map(async ([position, sentences]) => {
+        const gloss = await store.get<{ text: string }>(
+          `SELECT g.text AS text
+             FROM senses s JOIN glosses g ON g.sense_id = s.id
+            WHERE s.word_id = ? AND s.position = ?
+            ORDER BY g.position LIMIT 1`,
+          id,
+          position
+        );
+        return { gloss: gloss?.text ?? "", sentences };
+      })
+  );
 
   return {
     headword: headwordRow?.text ?? "",

@@ -56,7 +56,7 @@ const ALL = CLUSTER_ORDER.flatMap((c) => MEMBERS[c]);
  * Built by walking the hue order and alternating between the bottom and top of the ladder
  * (0, 8, 1, 7, 2, 6, …), so consecutive hues are always at opposite ends of the lightness range.
  */
-const RUNG = (() => ({
+const RUNG = {
   noun: 0,
   pronoun: 8,
   particle: 3,
@@ -66,7 +66,7 @@ const RUNG = (() => ({
   adverb: 7,
   verb: 2,
   auxiliary: 4
-}))();
+};
 
 /** Lightness bands per ground. CVD palettes need a WIDER band than the standard palette: with the
  *  hue circle collapsed, lightness is carrying half the separation rather than none of it. */
@@ -146,8 +146,8 @@ const searchRungs = (view, ground) => {
     return min; // maximise the WORST pair
   };
   let best = { rungs: { ...RUNG }, s: score(RUNG) };
-  let cur = { ...best.rungs },
-    curS = best.s;
+  let cur = { ...best.rungs };
+  let curS = best.s;
   for (let step = 0; step < 4000; step++) {
     const T = 3.2 * (1 - step / 4000) + 0.05;
     const a = ALL[(Math.random() * ALL.length) | 0];

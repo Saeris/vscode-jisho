@@ -11,45 +11,6 @@ interface ComponentTreeProps {
   onOpenKanji: (literal: string) => void;
 }
 
-/**
- * The recursive component breakdown (cjk-decomp): 願 → 原 + 頁 → 貝 → 目 + 八, each node annotated
- * with meaning/readings, indented to show the hierarchy — the Jisho-style tree from the reference.
- *
- * Its own pushed sub-page rather than inline on the kanji detail: this extension leads with meaning
- * and readings for translation/authoring, and the tree (10+ nodes for a character like 願) is a
- * study destination you opt into. Falls back to nothing here — the caller only opens this view when
- * a tree exists; the flat Parts list on the kanji detail covers characters without one.
- */
-export const ComponentTree = ({
-  literal,
-  onOpenKanji
-}: ComponentTreeProps): React.ReactElement => {
-  return (
-    <DetailView
-      query={useQuery(componentTreeQuery(literal))}
-      empty="No component breakdown for this kanji."
-      above={
-        <h1 className={styles.title}>
-          <span lang="ja">{literal}</span> component tree
-        </h1>
-      }
-    >
-      {(data) => (
-        // The root itself is the kanji we're on, so render its children as the top level.
-        <ul className={styles.tree}>
-          {data.children.map((child, i) => (
-            <TreeNode
-              key={`${child.literal}-${i}`}
-              node={child}
-              onOpenKanji={onOpenKanji}
-            />
-          ))}
-        </ul>
-      )}
-    </DetailView>
-  );
-};
-
 const TreeNode = ({
   node,
   onOpenKanji
@@ -89,4 +50,41 @@ const TreeNode = ({
       </ul>
     ) : null}
   </li>
+);
+
+/**
+ * The recursive component breakdown (cjk-decomp): 願 → 原 + 頁 → 貝 → 目 + 八, each node annotated
+ * with meaning/readings, indented to show the hierarchy — the Jisho-style tree from the reference.
+ *
+ * Its own pushed sub-page rather than inline on the kanji detail: this extension leads with meaning
+ * and readings for translation/authoring, and the tree (10+ nodes for a character like 願) is a
+ * study destination you opt into. Falls back to nothing here — the caller only opens this view when
+ * a tree exists; the flat Parts list on the kanji detail covers characters without one.
+ */
+export const ComponentTree = ({
+  literal,
+  onOpenKanji
+}: ComponentTreeProps): React.ReactElement => (
+  <DetailView
+    query={useQuery(componentTreeQuery(literal))}
+    empty="No component breakdown for this kanji."
+    above={
+      <h1 className={styles.title}>
+        <span lang="ja">{literal}</span> component tree
+      </h1>
+    }
+  >
+    {(data) => (
+      // The root itself is the kanji we're on, so render its children as the top level.
+      <ul className={styles.tree}>
+        {data.children.map((child, i) => (
+          <TreeNode
+            key={`${child.literal}-${i}`}
+            node={child}
+            onOpenKanji={onOpenKanji}
+          />
+        ))}
+      </ul>
+    )}
+  </DetailView>
 );

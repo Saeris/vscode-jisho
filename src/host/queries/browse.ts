@@ -185,92 +185,6 @@ export const browseKanjiList = async (
 };
 
 /**
- * For each classifier, how many words would REMAIN if it were added to the tags already applied.
- *
- * One grouped query rather than a count per candidate: the autocomplete offers ~90 tags and needs
- * every number at once to hide the ones that would narrow to zero. Counting them individually
- * would be 90 round trips per keystroke.
- *
- * With no tags applied this is just each classifier's own size, which is what the browse tree
- * shows — so `browseCounts` and this share a single code path rather than drifting.
- */
-export const refineCounts = async (
-  store: SqliteStore,
-  applied: Classifier[]
-): Promise<Record<string, number>> => {
-  // Nothing applied — the overwhelmingly common case (the browse tree, and the first tag typed).
-  // Read the counts the BUILD precomputed rather than deriving them: the live derivation scans all
-  // 406,028 `sense_tags` rows, measured at ~2s on the full dictionary, for an answer that cannot
-  // change until the next dictionary build. (`bench/dictionary.bench.ts`, "refineCounts: nothing
-  // applied (precomputed)", measures this path.)
-  //
-  // A classifier the build did not know (added in code since) is simply absent, and falls through
-  // to the live path below — which is what keeps adding a category a code-only change.
-  if (applied.length === 0) {
-    const rows = await store.all<{ classifier_id: string; n: number }>(
-      "SELECT classifier_id, n FROM classifier_counts"
-    );
-    if (rows.length > 0) {
-      const cached: Record<string, number> = {};
-      for (const r of rows) cached[r.classifier_id] = r.n;
-      const missing = [...CLASSIFIER_BY_ID.values()].filter(
-        (c) =>
-          !(c.id in cached) &&
-          // Name types are never in this table — the word build cannot count them, and the host
-          // supplies them separately.
-          !(
-            c.kind === "result" &&
-            (c.result === "name" || c.result === "place")
-          )
-      );
-      if (missing.length === 0) return cached;
-    }
-  }
-
-  // Word classifiers first: precomputed for none or one applied word filter (the usual cases),
-  // counted live for more. Result types are rules, not data, and are resolved below either way.
-  const wordFilters = applied.filter((c) => c.kind !== "result");
-  const counts =
-    (await precomputedWordCounts(store, wordFilters)) ??
-    (await liveWordCounts(store, wordFilters));
-
-  /*
-   * Result types, resolved against what is already applied.
-   *
-   * This is what makes nonsense combinations disappear on their own rather than needing a rule
-   * per pair. Two kinds of conflict:
-   *   - two result types at once (`#kanji #name`) — a result is one thing or the other.
-   *   - a non-word type plus a WORD filter (`#kanji #verb-godan`) — godan is a property of words,
-   *     and no kanji has it.
-   * Both report 0, and the autocomplete already drops anything that would narrow to zero.
-   */
-  const appliedTypes = applied.filter((c) => c.kind === "result");
-  const appliedWordFilters = applied.some((c) => c.kind !== "result");
-  for (const c of CLASSIFIER_BY_ID.values()) {
-    if (c.kind !== "result") continue;
-    const clashesWithType = appliedTypes.some((t) => t.id !== c.id);
-    const clashesWithFilter = c.result !== "word" && appliedWordFilters;
-    counts[c.id] =
-      clashesWithType || clashesWithFilter ? 0 : await browseCount(store, c);
-  }
-
-  // The same conflict in the OTHER direction: with a non-word type applied, every WORD filter is
-  // meaningless — `#kanji #verb-godan` asks for a kanji that is a godan verb, and none is. Zeroing
-  // here is what actually removes them from the suggestions; the loop above only handled the case
-  // where the word filter came first.
-  if (appliedTypes.some((t) => t.result !== "word")) {
-    for (const c of CLASSIFIER_BY_ID.values()) {
-      if (c.kind !== "result") counts[c.id] = 0;
-    }
-  }
-
-  return counts;
-};
-
-/** SQLite reads a negative LIMIT as "no limit". */
-const ALL = -1;
-
-/**
  * How many words each WORD classifier holds, as the build precomputed them — or `undefined` to
  * count live.
  *
@@ -302,6 +216,66 @@ const precomputedWordCounts = async (
   }
   return counts;
 };
+
+/**
+ * How many words a classifier holds, for the browse tree's counts.
+ *
+ * Counted rather than derived from `browse().length`, which is capped — a category showing "2000"
+ * because that is the cap would be a lie, and the tree's whole job is telling you what is worth
+ * opening.
+ */
+export const browseCount = async (
+  store: SqliteStore,
+  classifier: Classifier
+): Promise<number> => {
+  if (classifier.kind === "result") {
+    if (classifier.result === "kanji") {
+      const row = await store.get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM kanji_characters"
+      );
+      return row?.n ?? 0;
+    }
+    if (classifier.result === "word") {
+      const row = await store.get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM words"
+      );
+      return row?.n ?? 0;
+    }
+    // Names and places live in the separate names dictionary, which this store is not. The counts
+    // response reports availability instead, and the field hides them when it is absent.
+    return 0;
+  }
+  if (classifier.kind === "jlpt") {
+    const row = await store.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM words WHERE jlpt = ?",
+      classifier.level
+    );
+    return row?.n ?? 0;
+  }
+  if (classifier.kind === "freq") {
+    const row = await store.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM words WHERE freq_rank BETWEEN ? AND ?",
+      classifier.from,
+      classifier.to
+    );
+    return row?.n ?? 0;
+  }
+  const { code, tagKind } = classifier;
+  const match = classifier.prefix ? "t.code >= ? AND t.code < ?" : "t.code = ?";
+  const args: Array<string | number> = classifier.prefix
+    ? [tagKind, code, `${code}￿`]
+    : [tagKind, code];
+  const row = await store.get<{ n: number }>(
+    `SELECT COUNT(DISTINCT s.word_id) AS n
+       FROM sense_tags t JOIN senses s ON s.id = t.sense_id
+      WHERE t.kind = ? AND ${match}`,
+    ...args
+  );
+  return row?.n ?? 0;
+};
+
+/** SQLite reads a negative LIMIT as "no limit". */
+const ALL = -1;
 
 /**
  * How many words each WORD classifier holds within the words `wordFilters` leave, counted from the
@@ -388,11 +362,16 @@ export const liveWordCounts = async (
   }
 
   // JLPT and frequency live on `words`, so they are counted from their own lists.
+  //
+  // One classifier at a time, on purpose: each list can hold a large share of the words, and the
+  // store answers synchronously, so `Promise.all` would build every list before filtering any.
   for (const c of CLASSIFIER_BY_ID.values()) {
     if (c.kind === "tag" || c.kind === "result") continue;
     if (pool === null) {
+      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       counts[c.id] = await browseCount(store, c);
     } else {
+      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       const ids = await idsFor(store, c, "frequency", ALL);
       counts[c.id] = ids.filter((r) => pool.has(r.id)).length;
     }
@@ -402,58 +381,88 @@ export const liveWordCounts = async (
 };
 
 /**
- * How many words a classifier holds, for the browse tree's counts.
+ * For each classifier, how many words would REMAIN if it were added to the tags already applied.
  *
- * Counted rather than derived from `browse().length`, which is capped — a category showing "2000"
- * because that is the cap would be a lie, and the tree's whole job is telling you what is worth
- * opening.
+ * One grouped query rather than a count per candidate: the autocomplete offers ~90 tags and needs
+ * every number at once to hide the ones that would narrow to zero. Counting them individually
+ * would be 90 round trips per keystroke.
+ *
+ * With no tags applied this is just each classifier's own size, which is what the browse tree
+ * shows — so `browseCounts` and this share a single code path rather than drifting.
  */
-export const browseCount = async (
+export const refineCounts = async (
   store: SqliteStore,
-  classifier: Classifier
-): Promise<number> => {
-  if (classifier.kind === "result") {
-    if (classifier.result === "kanji") {
-      const row = await store.get<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM kanji_characters"
-      );
-      return row?.n ?? 0;
-    }
-    if (classifier.result === "word") {
-      const row = await store.get<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM words"
-      );
-      return row?.n ?? 0;
-    }
-    // Names and places live in the separate names dictionary, which this store is not. The counts
-    // response reports availability instead, and the field hides them when it is absent.
-    return 0;
-  }
-  if (classifier.kind === "jlpt") {
-    const row = await store.get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM words WHERE jlpt = ?",
-      classifier.level
+  applied: Classifier[]
+): Promise<Record<string, number>> => {
+  // Nothing applied — the overwhelmingly common case (the browse tree, and the first tag typed).
+  // Read the counts the BUILD precomputed rather than deriving them: the live derivation scans all
+  // 406,028 `sense_tags` rows, measured at ~2s on the full dictionary, for an answer that cannot
+  // change until the next dictionary build. (`bench/dictionary.bench.ts`, "refineCounts: nothing
+  // applied (precomputed)", measures this path.)
+  //
+  // A classifier the build did not know (added in code since) is simply absent, and falls through
+  // to the live path below — which is what keeps adding a category a code-only change.
+  if (applied.length === 0) {
+    const rows = await store.all<{ classifier_id: string; n: number }>(
+      "SELECT classifier_id, n FROM classifier_counts"
     );
-    return row?.n ?? 0;
+    if (rows.length > 0) {
+      const cached: Record<string, number> = {};
+      for (const r of rows) cached[r.classifier_id] = r.n;
+      const missing = [...CLASSIFIER_BY_ID.values()].filter(
+        (c) =>
+          !(c.id in cached) &&
+          // Name types are never in this table — the word build cannot count them, and the host
+          // supplies them separately.
+          !(
+            c.kind === "result" &&
+            (c.result === "name" || c.result === "place")
+          )
+      );
+      if (missing.length === 0) return cached;
+    }
   }
-  if (classifier.kind === "freq") {
-    const row = await store.get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM words WHERE freq_rank BETWEEN ? AND ?",
-      classifier.from,
-      classifier.to
-    );
-    return row?.n ?? 0;
-  }
-  const { code, tagKind } = classifier;
-  const match = classifier.prefix ? "t.code >= ? AND t.code < ?" : "t.code = ?";
-  const args: Array<string | number> = classifier.prefix
-    ? [tagKind, code, `${code}￿`]
-    : [tagKind, code];
-  const row = await store.get<{ n: number }>(
-    `SELECT COUNT(DISTINCT s.word_id) AS n
-       FROM sense_tags t JOIN senses s ON s.id = t.sense_id
-      WHERE t.kind = ? AND ${match}`,
-    ...args
+
+  // Word classifiers first: precomputed for none or one applied word filter (the usual cases),
+  // counted live for more. Result types are rules, not data, and are resolved below either way.
+  const wordFilters = applied.filter((c) => c.kind !== "result");
+  const counts =
+    (await precomputedWordCounts(store, wordFilters)) ??
+    (await liveWordCounts(store, wordFilters));
+
+  /*
+   * Result types, resolved against what is already applied.
+   *
+   * This is what makes nonsense combinations disappear on their own rather than needing a rule
+   * per pair. Two kinds of conflict:
+   *   - two result types at once (`#kanji #name`) — a result is one thing or the other.
+   *   - a non-word type plus a WORD filter (`#kanji #verb-godan`) — godan is a property of words,
+   *     and no kanji has it.
+   * Both report 0, and the autocomplete already drops anything that would narrow to zero.
+   */
+  const appliedTypes = applied.filter((c) => c.kind === "result");
+  const appliedWordFilters = applied.some((c) => c.kind !== "result");
+  const resultTypes = [...CLASSIFIER_BY_ID.values()].filter(
+    (c) => c.kind === "result"
   );
-  return row?.n ?? 0;
+  const resultCounts = await Promise.all(
+    resultTypes.map(async (c) => {
+      const clashesWithType = appliedTypes.some((t) => t.id !== c.id);
+      const clashesWithFilter = c.result !== "word" && appliedWordFilters;
+      return clashesWithType || clashesWithFilter ? 0 : browseCount(store, c);
+    })
+  );
+  for (const [i, c] of resultTypes.entries()) counts[c.id] = resultCounts[i];
+
+  // The same conflict in the OTHER direction: with a non-word type applied, every WORD filter is
+  // meaningless — `#kanji #verb-godan` asks for a kanji that is a godan verb, and none is. Zeroing
+  // here is what actually removes them from the suggestions; the loop above only handled the case
+  // where the word filter came first.
+  if (appliedTypes.some((t) => t.result !== "word")) {
+    for (const c of CLASSIFIER_BY_ID.values()) {
+      if (c.kind !== "result") counts[c.id] = 0;
+    }
+  }
+
+  return counts;
 };

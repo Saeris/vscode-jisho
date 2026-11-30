@@ -114,16 +114,12 @@ export const noteBlocks = (etymology: string): NoteBlock[] | null => {
     } else if (marks.startsWith(";")) {
       blocks.push({ kind: "label", text });
       i++;
-    } else if (!/^:*[*#]/u.test(marks)) {
-      // `:`, or any other run of marks that starts no list: a paragraph set in. Every line must be
-      // consumed here or below, or the loop would never end.
-      blocks.push({ kind: "paragraph", text, indent: true });
-      i++;
-    } else {
+    } else if (/^:*[*#]/u.test(marks)) {
       // A list: every line from here whose marks hold a `*` or `#` (`:*` is a list set in).
       const run: MarkedLine[] = [];
-      for (; i < lines.length && /^:*[*#]/u.test(lines[i].marks); i++)
+      for (; i < lines.length && /^:*[*#]/u.test(lines[i].marks); i++) {
         run.push({ ...lines[i], marks: lines[i].marks.replace(/^:+/u, "") });
+      }
       const items = listItems(run);
       if (!items.some((item) => VARIETY.test(item.text))) {
         blocks.push({
@@ -135,8 +131,14 @@ export const noteBlocks = (etymology: string): NoteBlock[] | null => {
       }
       // A table can end in a "Note:" on its readings ("¹ke - vernacular; ¹ji - literary"), and a
       // list under it: part of the table, so it goes too.
-      if (lines[i]?.marks === "" && /^Note:?$/u.test(lines[i].text))
+      if (lines[i]?.marks === "" && /^Note:?$/u.test(lines[i].text)) {
         for (i++; i < lines.length && /^[*#]/u.test(lines[i].marks); i++);
+      }
+    } else {
+      // `:`, or any other run of marks that starts no list: a paragraph set in. Every line must be
+      // consumed here or below, or the loop would never end.
+      blocks.push({ kind: "paragraph", text, indent: true });
+      i++;
     }
   }
   const kept = blocks.filter((block, index) => {
@@ -234,6 +236,19 @@ const addLink = (
   links.set(from, held);
 };
 
+/** Kana in brackets, as a Japanese headword line gives its reading: "国(くに) • (kuni)". */
+const KANA_READING =
+  /\((?<kana>[\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
+
+/** The readings a Japanese entry is of, from its headword lines: 国's two nouns give くに and こく. */
+export const japaneseReadings = (entry: WiktionaryEntry): string[] => [
+  ...new Set(
+    (entry.head_templates ?? []).flatMap(({ expansion }) =>
+      Array.from(expansion.matchAll(KANA_READING), ([, kana]) => kana)
+    )
+  )
+];
+
 /**
  * Read the extraction's entries into notes, meanings, Japan's reform pairs and the links between
  * pages.
@@ -253,8 +268,9 @@ export const parseWiktionary = (
     const { word, lang } = entry;
     for (const { form } of entry.forms ?? []) addLink(links, word, form);
     for (const target of entry.redirects ?? []) addLink(links, word, target);
-    for (const [char] of (entry.etymology_text ?? "").matchAll(HAN))
+    for (const [char] of (entry.etymology_text ?? "").matchAll(HAN)) {
       addLink(links, word, char);
+    }
     // A page can hold several entries of one language (one per etymology or part of speech); the
     // note is the first that has one.
     if (
@@ -269,8 +285,9 @@ export const parseWiktionary = (
       }
     }
     // Every Chinese entry's senses, in the page's order (one entry per etymology); filtered below.
-    if (lang === "Chinese" && entry.senses !== undefined)
+    if (lang === "Chinese" && entry.senses !== undefined) {
       senses.set(word, [...(senses.get(word) ?? []), ...entry.senses]);
+    }
     // Every Japanese word's etymology on the page, with the readings it is the history of: one entry
     // per reading and part of speech, so 後's あと repeats its text as noun, adverb and conjunction.
     // Left out: an entry that only points at another spelling, and a given name, whose readings
@@ -284,18 +301,19 @@ export const parseWiktionary = (
       const held = japanese.get(word) ?? [];
       const readings = japaneseReadings(entry);
       const same = held.find(({ text }) => text === entry.etymology_text);
-      if (same === undefined)
+      if (same === undefined) {
         held.push({ text: entry.etymology_text, readings: new Set(readings) });
-      else for (const reading of readings) same.readings.add(reading);
+      } else for (const reading of readings) same.readings.add(reading);
       japanese.set(word, held);
     }
     // Japan's labels are on the character entry: 学 lists 學 as its kyūjitai, 學 lists 学 as its
     // shinjitai. Both directions name the same pair; the cross-check dedupes.
-    if (lang === "Japanese" && entry.pos === "character")
+    if (lang === "Japanese" && entry.pos === "character") {
       for (const { form, tags } of entry.forms ?? []) {
         if (tags.includes("kyūjitai")) reformPairs.push([word, form]);
         if (tags.includes("shinjitai")) reformPairs.push([form, word]);
       }
+    }
   }
   for (const [word, etymologies] of japanese) {
     // Each etymology under the label of its readings, in the page's order.
@@ -306,8 +324,9 @@ export const parseWiktionary = (
         ? body
         : [{ kind: "label", text: [...readings].join("、") }, ...body];
     });
-    if (blocks.length > 0)
+    if (blocks.length > 0) {
       notes.set(word, { ...notes.get(word), Japanese: blocks });
+    }
   }
   const meanings = new Map<string, ChineseSense[]>();
   for (const [word, all] of senses) {
@@ -316,18 +335,6 @@ export const parseWiktionary = (
   }
   return { notes, meanings, reformPairs, links };
 };
-
-/** Kana in brackets, as a Japanese headword line gives its reading: "国(くに) • (kuni)". */
-const KANA_READING = /\(([\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
-
-/** The readings a Japanese entry is of, from its headword lines: 国's two nouns give くに and こく. */
-export const japaneseReadings = (entry: WiktionaryEntry): string[] => [
-  ...new Set(
-    (entry.head_templates ?? []).flatMap(({ expansion }) =>
-      Array.from(expansion.matchAll(KANA_READING), ([, kana]) => kana)
-    )
-  )
-];
 
 /** What the cross-check found, in a stable order. */
 export interface CrossCheck {
@@ -357,12 +364,13 @@ export const crossCheck = (
   wiktionary: Wiktionary
 ): CrossCheck => {
   const groupsOf = new Map<string, Set<string>>();
-  for (const group of groups)
+  for (const group of groups) {
     for (const form of formsOf(group)) {
       const held = groupsOf.get(form) ?? new Set<string>();
       held.add(group.key);
       groupsOf.set(form, held);
     }
+  }
   const split = new Set<string>();
   for (const [shinjitai, kyujitai] of wiktionary.reformPairs) {
     if (shinjitai === kyujitai) continue;
@@ -380,12 +388,14 @@ export const crossCheck = (
     const forms = formsOf(group);
     const reached = new Set(forms.slice(0, 1));
     const queue = forms.slice(0, 1);
-    for (let form = queue.pop(); form !== undefined; form = queue.pop())
-      for (const other of forms)
+    for (let form = queue.pop(); form !== undefined; form = queue.pop()) {
+      for (const other of forms) {
         if (!reached.has(other) && linked(form, other)) {
           reached.add(other);
           queue.push(other);
         }
+      }
+    }
     if (reached.size < forms.length) unconnected.push(group.key);
   }
   return { split: [...split].toSorted(), unconnected: unconnected.toSorted() };
@@ -473,15 +483,17 @@ export const fetchWiktionary = async (
   let bytes: Uint8Array;
   if (source === WIKTIONARY_URL) {
     const res = await fetch(WIKTIONARY_URL);
-    if (!res.ok)
+    if (!res.ok) {
       throw new Error(`${WIKTIONARY_URL}: ${res.status} ${res.statusText}`);
+    }
     bytes = new Uint8Array(await res.arrayBuffer());
   } else bytes = await readFile(source);
   const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== WIKTIONARY_SHA256)
+  if (actual !== WIKTIONARY_SHA256) {
     throw new Error(
       `${source}: sha256 ${actual}, but ${WIKTIONARY_SHA256} is pinned`
     );
+  }
   const entries = gunzipSync(bytes)
     .toString("utf8")
     .split("\n")

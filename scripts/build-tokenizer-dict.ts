@@ -21,12 +21,11 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { DICTIONARY_FILES, linderaVersion } from "./lindera-dict.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT_DIR = join(root, "assets", "lindera-ipadic");
 // Our curated slang user-dictionary (committed source) is copied next to the compiled dict so it
 // ships in the same bundled directory and loads by path at runtime. See src/data/slang-userdict.md.

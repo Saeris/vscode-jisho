@@ -91,6 +91,7 @@ const GROUPS: Record<string, RegionalGroupDto[]> = {
   ]
 };
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   regionalFormsQuery: (literal: string) => ({
     queryKey: ["regionalForms", literal],
@@ -161,7 +162,9 @@ describe("the kanji page's regional forms", () => {
         <RegionalSummary literal="𠀋" onOpen={() => undefined} />
       </QueryClientProvider>
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(container).toBeEmptyDOMElement();
   });
 });

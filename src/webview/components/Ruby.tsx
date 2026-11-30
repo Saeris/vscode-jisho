@@ -10,14 +10,16 @@ import styles from "./Ruby.module.css";
  */
 export const Ruby = ({ markup }: { markup: string }): React.ReactElement => (
   <span className={styles.ruby}>
-    {markup.split(/(\{[^|{}]+\|[^{}]+\})/gu).map((chunk, index) => {
-      const group = /^\{([^|{}]+)\|([^{}]+)\}$/u.exec(chunk);
+    {markup.split(/(?<group>\{[^|{}]+\|[^{}]+\})/gu).map((chunk, index) => {
+      const group = /^\{(?<base>[^|{}]+)\|(?<reading>[^{}]+)\}$/u.exec(
+        chunk
+      )?.groups;
       if (!group) return chunk;
       return (
         // eslint-disable-next-line react/no-array-index-key -- chunks are positional, not identities
         <ruby key={index}>
-          {group[1]}
-          <rt>{group[2]}</rt>
+          {group.base}
+          <rt>{group.reading}</rt>
         </ruby>
       );
     })}

@@ -15,7 +15,7 @@
 import { lazy } from "../shared/lazy";
 
 const synth: SpeechSynthesis | undefined =
-  typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  typeof window === "undefined" ? undefined : window.speechSynthesis;
 
 /**
  * Higher-quality Japanese voices, most-preferred first, matched by substring against the voice
@@ -61,26 +61,6 @@ const loadVoices = async (): Promise<SpeechSynthesisVoice[]> => {
 /** Told when the voices change, so a play control hidden for want of a voice can reappear. */
 const voiceListeners = new Set<() => void>();
 
-/**
- * Read the voices again whenever the OS list changes.
- *
- * The answer used to be cached for the session, `null` included: a first check that found no voice
- * in its one second — a slow voice service, a voice pack installed later — hid every play button
- * until VS Code restarted (audit SM-7).
- */
-synth?.addEventListener("voiceschanged", () => {
-  voice.reset();
-  for (const listener of voiceListeners) listener();
-});
-
-/** Run `listener` whenever the available voices change. Returns the unsubscribe. */
-export const onVoicesChanged = (listener: () => void): (() => void) => {
-  voiceListeners.add(listener);
-  return (): void => {
-    voiceListeners.delete(listener);
-  };
-};
-
 /** The preferred Japanese voice, or null if none exists. */
 const findJapaneseVoice = async (): Promise<SpeechSynthesisVoice | null> => {
   const voices = await loadVoices();
@@ -98,12 +78,32 @@ const findJapaneseVoice = async (): Promise<SpeechSynthesisVoice | null> => {
 
 /**
  * The voice, found once and kept — `null` included — until the OS voices change, when the listener
- * above resets it. Finding it cannot fail, only find nothing, so "keep" only ever keeps an answer.
+ * below resets it. Finding it cannot fail, only find nothing, so "keep" only ever keeps an answer.
  */
-const voice = lazy(findJapaneseVoice, { onFailure: "keep" });
+const lazyVoice = lazy(findJapaneseVoice, { onFailure: "keep" });
+
+/**
+ * Read the voices again whenever the OS list changes.
+ *
+ * The answer used to be cached for the session, `null` included: a first check that found no voice
+ * in its one second — a slow voice service, a voice pack installed later — hid every play button
+ * until VS Code restarted (audit SM-7).
+ */
+synth?.addEventListener("voiceschanged", () => {
+  lazyVoice.reset();
+  for (const listener of voiceListeners) listener();
+});
+
+/** Run `listener` whenever the available voices change. Returns the unsubscribe. */
+export const onVoicesChanged = (listener: () => void): (() => void) => {
+  voiceListeners.add(listener);
+  return (): void => {
+    voiceListeners.delete(listener);
+  };
+};
 
 const japaneseVoice = async (): Promise<SpeechSynthesisVoice | null> =>
-  voice.get();
+  lazyVoice.get();
 
 /** Whether Japanese TTS is usable in this runtime (a ja voice exists). */
 export const isSpeechAvailable = async (): Promise<boolean> =>
@@ -151,6 +151,11 @@ export const speak = async (text: string): Promise<void> => {
  */
 const readingLimitMs = (text: string): number => 2000 + text.length * 500;
 
+const delay = async (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
 /**
  * A cancellable player for a list of readings (kanji on/kun/nanori). Reads each in turn with a
  * short gap; `cancel()` stops immediately. `onStateChange` reports playing/idle so the UI can
@@ -173,8 +178,10 @@ export class SpeechSequence {
     this.#onStateChange(true);
     for (const reading of readings) {
       if (token !== this.#token) return; // superseded/cancelled
+      // oxlint-disable-next-line no-await-in-loop -- readings play one after another
       await this.#speakOne(utter(reading, voice), token);
       if (token !== this.#token) return;
+      // oxlint-disable-next-line no-await-in-loop -- the gap between two readings
       await delay(250);
     }
     if (token === this.#token) {
@@ -192,11 +199,13 @@ export class SpeechSequence {
 
   async #speakOne(u: SpeechSynthesisUtterance, token: number): Promise<void> {
     return new Promise((resolve) => {
+      // Set just below: `done` and the timer each need the other.
+      let limit: ReturnType<typeof setTimeout> | undefined;
       const done = (): void => {
         clearTimeout(limit);
         resolve();
       };
-      const limit = setTimeout(done, readingLimitMs(u.text));
+      limit = setTimeout(done, readingLimitMs(u.text));
       u.onend = done;
       u.onerror = done;
       if (token !== this.#token) {
@@ -207,6 +216,3 @@ export class SpeechSequence {
     });
   }
 }
-
-const delay = async (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));

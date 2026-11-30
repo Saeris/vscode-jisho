@@ -57,9 +57,11 @@ const isRelative = (id: string): boolean => id.startsWith("./");
 /** Every module `file` requires, once each. */
 const requiresOf = (file: string): string[] => [
   ...new Set(
-    [...readFileSync(file, "utf8").matchAll(/require\("([^"]+)"\)/gu)].map(
-      (m) => m[1]
-    )
+    [
+      ...readFileSync(file, "utf8").matchAll(
+        /require\("(?<specifier>[^"]+)"\)/gu
+      )
+    ].map((m) => m.groups?.specifier ?? "")
   )
 ];
 
@@ -146,8 +148,10 @@ describe.skipIf(!existsSync(WEBVIEW_CSS))("the packaged webview", () => {
     // falls back to a system font. Vite writes such URLs unless `base` is relative, and its dev
     // server serves both, so no component test can see the difference: only the build can.
     const urls = [
-      ...readFileSync(WEBVIEW_CSS, "utf8").matchAll(/url\(([^)]+\.woff2)\)/gu)
-    ].map((m) => m[1] ?? "");
+      ...readFileSync(WEBVIEW_CSS, "utf8").matchAll(
+        /url\((?<url>[^)]+\.woff2)\)/gu
+      )
+    ].map((m) => m.groups?.url ?? "");
     expect(urls.length).toBeGreaterThan(0);
     const unresolved = urls.filter(
       (url) => !url.startsWith("./") || !existsSync(join(DIST, "webview", url))

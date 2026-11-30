@@ -112,7 +112,7 @@ export const makeNavigation = (
   appendToSearch: (char): void => send({ type: "appendToSearch", char }),
   setSearchQuery: (query): void => send({ type: "setSearchQuery", query }),
   selectSegment: (index): void => send({ type: "selectSegment", index }),
-  selectTab: (tab): void => send({ type: "selectTab", tab })
+  selectTab: (next): void => send({ type: "selectTab", tab: next })
 });
 
 export const NavigationProvider = ({

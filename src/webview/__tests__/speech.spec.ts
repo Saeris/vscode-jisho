@@ -95,7 +95,9 @@ describe("speech", () => {
     await speak("ほか");
     await played;
     // Past the 250 ms gap a sequence leaves between readings: nothing more of it may play.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
     expect(synth.spoken).toEqual(["いち", "ほか"]);
     expect(states.at(-1)).toBe(false);
   });
@@ -112,7 +114,9 @@ describe("speech", () => {
     void b.play(["ア"]);
     await playedA;
     await vi.waitFor(() => expect(synth.spoken).toEqual(["いち", "ア"]));
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
     expect(synth.spoken).toEqual(["いち", "ア"]);
     expect(first.at(-1)).toBe(false);
     b.cancel();

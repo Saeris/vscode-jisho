@@ -40,18 +40,167 @@ interface WordDetailProps {
  */
 const MIN_POOL_TO_OFFER = 4;
 
+/** The headword with each CJK character rendered as a button that opens its kanji detail. */
+const Headword = ({ text }: { text: string }): React.ReactElement => {
+  const { openKanji } = useNavigate();
+  return (
+    <>
+      {Array.from(text).map((char, i) =>
+        isKanjiChar(char) ? (
+          <Button
+            key={i}
+            className={styles.kanjiChar}
+            onPress={() => openKanji(char)}
+            aria-label={`Open kanji ${char}`}
+          >
+            {char}
+          </Button>
+        ) : (
+          <span key={i}>{char}</span>
+        )
+      )}
+    </>
+  );
+};
+
+/** How many example sentences a sense shows before "Show all". */
+const EXAMPLE_PREVIEW = 2;
+
 /**
- * Navigation is read from context by the components that navigate, not threaded from here.
- *
- * KanjiDetail destructures the actions at the view and hands them to its body, which is fine at one
- * level deep. This view's consumers are five and six levels down (Sense → Examples, KanjiSection →
- * KanjiRow), so threading meant six components declaring a callback they only forwarded. The leaf
- * calling `useNavigate()` itself is the same context, minus the relay.
+ * Example sentences for a sense: the first couple visible inline (no collapse — hiding them made
+ * the page read as if it had none), the rest behind "Show all". A dedicated examples page will
+ * replace the in-place expansion once it exists (BACKLOG #20c).
  */
-export const WordDetail = ({ id }: WordDetailProps): React.ReactElement => (
-  <DetailView query={useQuery(wordQuery(id))} empty="Word not found.">
-    {(word) => <WordBody word={word} />}
-  </DetailView>
+const Examples = ({
+  sentences
+}: {
+  sentences: SentenceDto[];
+}): React.ReactElement => {
+  const { openWord } = useNavigate();
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? sentences : sentences.slice(0, EXAMPLE_PREVIEW);
+  return (
+    <div className={styles.examples}>
+      <ul className={styles.exampleList}>
+        {visible.map((s, i) => (
+          <li key={i} className={styles.example}>
+            <span className={styles.exampleJa} lang="ja">
+              <ExampleSentence markup={s.jaFurigana} onOpenWord={openWord} />
+            </span>
+            <span className={styles.exampleEn}>{s.en}</span>
+          </li>
+        ))}
+      </ul>
+      {sentences.length > EXAMPLE_PREVIEW && !expanded ? (
+        <Button
+          className={styles.examplesTrigger}
+          onPress={() => setExpanded(true)}
+        >
+          Show all ({sentences.length})
+        </Button>
+      ) : null}
+    </div>
+  );
+};
+
+/** Ⓐ Ⓑ Ⓒ … — Shirabe's sense markers; they double as keys for per-sense example sections. */
+const senseMarker = (index: number): string =>
+  index < 26 ? String.fromCodePoint(0x24_b6 + index) : `(${index + 1})`;
+
+/** A muted inline annotation: " (label: linked terms)" — Shirabe's xref formatting. */
+const InlineXrefs = ({
+  label,
+  terms
+}: {
+  label: string;
+  terms: string[];
+}): React.ReactElement | null => {
+  const { searchFor } = useNavigate();
+  if (terms.length === 0) return null;
+  return (
+    <span className={styles.senseNote} lang="ja">
+      {" ("}
+      {label}
+      {": "}
+      {terms.map((term, i) => (
+        <span key={term}>
+          {i > 0 ? ", " : null}
+          <Button
+            className={styles.xrefLink}
+            onPress={() => searchFor(term)}
+            aria-label={`Search for ${term}`}
+          >
+            {term}
+          </Button>
+        </span>
+      ))}
+      {")"}
+    </span>
+  );
+};
+
+const Sense = ({
+  sense,
+  index
+}: {
+  sense: SenseDto;
+  index: number;
+}): React.ReactElement => {
+  const notes = [
+    ...sense.field.map((t) => t.description),
+    ...sense.dialect.map((t) => t.description),
+    ...sense.info
+  ];
+  return (
+    <div className={styles.sense}>
+      <span className={styles.senseMarker} aria-hidden="true">
+        {senseMarker(index)}
+      </span>
+      <p className={styles.senseBody}>
+        {sense.glosses.join(", ")}
+        {notes.length > 0 ? (
+          <span className={styles.senseNote}> ({notes.join("; ")})</span>
+        ) : null}
+        <InlineXrefs label="see also" terms={sense.related} />
+        <InlineXrefs label="antonyms" terms={sense.antonym} />
+      </p>
+      {sense.sentences.length > 0 ? (
+        <Examples sentences={sense.sentences} />
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * Identity of a sense's grammar row, for deciding when to repeat it.
+ *
+ * Codes rather than the rendered labels: two senses share a row when they carry the same TAGS, and
+ * comparing codes says that directly instead of inferring it from a string that shortening could
+ * make collide.
+ */
+const senseLabel = (sense: SenseDto): string =>
+  [...sense.partOfSpeech, ...sense.misc].map((t) => t.code).join(",");
+
+/**
+ * Senses grouped Shirabe-style: the POS/usage line appears once above the run of senses it
+ * governs and again only when it changes (見せる: "Ichidan verb, transitive verb" for Ⓐ–Ⓔ, then
+ * "auxiliary verb" for Ⓕ–Ⓖ). Sense letters run through the whole word, not per group.
+ */
+const SenseList = ({ word }: { word: WordDetailDto }): React.ReactElement => (
+  <div className={styles.senses}>
+    {word.senses.map((sense, i) => {
+      const label = senseLabel(sense);
+      const changed = i === 0 || label !== senseLabel(word.senses[i - 1]);
+      return (
+        <div key={i} className={styles.senseRun}>
+          {changed ? (
+            <TagPills pos={sense.partOfSpeech} usage={sense.misc} />
+          ) : null}
+          <Sense sense={sense} index={i} />
+        </div>
+      );
+    })}
+  </div>
 );
 
 /**
@@ -72,6 +221,223 @@ const FORM_MARKERS: Record<string, { mark: string; note: string } | undefined> =
     ateji: { mark: "当", note: "ateji (kanji chosen for sound)" },
     gikun: { mark: "訓", note: "gikun/jukujikun (reading by meaning)" }
   };
+
+/** Legend for the form marks in use on this word — Shirabe's "探 search-only kanji form" lines. */
+const MarkLegend = ({
+  word
+}: {
+  word: WordDetailDto;
+}): React.ReactElement | null => {
+  const used = new Map<string, string>();
+  for (const tags of [...word.kanji, ...word.kana].map((x) => x.tags)) {
+    for (const tag of tags) {
+      const marker = FORM_MARKERS[tag];
+      if (marker) used.set(marker.mark, marker.note);
+    }
+  }
+  if (used.size === 0) return null;
+  return (
+    <div className={styles.legend}>
+      {[...used].map(([mark, note]) => (
+        <p key={mark}>
+          <span lang="ja">{mark}</span> {note}
+        </p>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Shirabe's Info section: labelled fact rows. Deliberately thin for now — a frequency row needs a
+ * better source than nfXX's newspaper skew (BACKLOG #32/#26).
+ */
+const Info = ({
+  word,
+  headword
+}: {
+  word: WordDetailDto;
+  headword: string;
+}): React.ReactElement => (
+  <section className={styles.pageSection}>
+    <Heading level={3} className={styles.sectionHeading}>
+      Info
+    </Heading>
+    <dl className={styles.infoList}>
+      {word.jlpt === null ? null : (
+        <>
+          <dt>JLPT</dt>
+          <dd>N{word.jlpt}</dd>
+        </>
+      )}
+      <dt>WaniKani</dt>
+      <dd>
+        <WaniKaniLink term={headword} />
+      </dd>
+    </dl>
+  </section>
+);
+
+const KanjiRow = ({
+  literal,
+  onOpen
+}: {
+  literal: string;
+  onOpen: () => void;
+}): React.ReactElement | null => {
+  const { data } = useQuery(kanjiQuery(literal));
+  // Loading or no Kanjidic entry: no row. The section never dead-ends into "Kanji not found".
+  if (data === undefined || data === null) return null;
+  return (
+    <Button
+      className={styles.kanjiRow}
+      onPress={onOpen}
+      aria-label={`View kanji ${literal}`}
+    >
+      <span className={styles.kanjiRowLiteral} lang="ja">
+        {literal}
+      </span>
+      <span className={styles.kanjiRowInfo}>
+        <span className={styles.kanjiRowMeanings}>
+          {data.meanings.slice(0, 5).join(", ")}
+        </span>
+        {data.kun.length > 0 ? (
+          <span className={styles.kanjiRowReadings} lang="ja">
+            {data.kun.slice(0, 5).join(", ")}
+          </span>
+        ) : null}
+        {data.on.length > 0 ? (
+          <span className={styles.kanjiRowReadings} lang="ja">
+            {data.on.join(", ")}
+          </span>
+        ) : null}
+      </span>
+      <span className={styles.kanjiRowChevron} aria-hidden="true">
+        ›
+      </span>
+    </Button>
+  );
+};
+
+/** Every distinct CJK character across the word's writings, in first-appearance order. */
+const kanjiChars = (word: WordDetailDto): string[] => [
+  ...new Set(
+    word.kanji.flatMap((k) => Array.from(k.text)).filter((c) => isKanjiChar(c))
+  )
+];
+
+/** Shirabe's Kanji section: one tappable row per character, opening its kanji detail. */
+const KanjiSection = ({
+  word
+}: {
+  word: WordDetailDto;
+}): React.ReactElement | null => {
+  const { openKanji } = useNavigate();
+  const chars = kanjiChars(word);
+  if (chars.length === 0) return null;
+  return (
+    <section className={styles.pageSection}>
+      <Heading level={3} className={styles.sectionHeading}>
+        Kanji
+      </Heading>
+      {chars.map((c) => (
+        <KanjiRow key={c} literal={c} onOpen={() => openKanji(c)} />
+      ))}
+    </section>
+  );
+};
+
+/**
+ * A conjugated form with the part that differs from the dictionary form emphasised — the eye can
+ * find "what got added" without re-deriving the stem. Longest common code-point prefix against the
+ * dictionary form; forms that replace the whole word (ある → ない) emphasise everything, which is
+ * exactly the warning they deserve.
+ */
+const Inflected = ({
+  dict,
+  text
+}: {
+  dict: string;
+  text: string;
+}): React.ReactElement => {
+  const base = Array.from(dict);
+  const chars = Array.from(text);
+  let i = 0;
+  while (i < chars.length && i < base.length && chars[i] === base[i]) i++;
+  return (
+    <>
+      {chars.slice(0, i).join("")}
+      <span className={styles.inflection}>{chars.slice(i).join("")}</span>
+    </>
+  );
+};
+
+/**
+ * Word-level conjugation table (Shirabe-style), a plain visible section — the split from the
+ * senses is the heading, not a collapse. Renders nothing for non-conjugable words — the engine's
+ * null IS the gate.
+ */
+const Conjugations = ({
+  headword,
+  word
+}: {
+  headword: string;
+  word: WordDetailDto;
+}): React.ReactElement | null => {
+  // Memoized on the two things it derives from: this rebuilds a ~14-row table (and allocates the
+  // flattened POS list to do it) on EVERY render of the page, including ones caused by an unrelated
+  // "Show all examples" toggle. The word does not change while you are looking at it.
+  const rows = useMemo(
+    () =>
+      conjugate(
+        headword,
+        word.senses.flatMap((s) => s.partOfSpeech.map((t) => t.code))
+      ),
+    [headword, word]
+  );
+  if (rows === null) return null;
+  return (
+    <section className={`${styles.pageSection} ${styles.conjugations}`}>
+      <Heading level={3} className={styles.sectionHeading}>
+        Conjugations
+      </Heading>
+      <table className={styles.conjTable}>
+        <thead>
+          <tr>
+            <th scope="col">Form</th>
+            <th scope="col">Affirmative</th>
+            <th scope="col">Negative</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.form}>
+              <th scope="row">
+                <Term>{r.form}</Term>
+              </th>
+              <td lang="ja">
+                <Inflected dict={headword} text={r.affirmative} />
+                {r.colloquial === undefined ? null : (
+                  <>
+                    {" ("}
+                    <Inflected dict={headword} text={r.colloquial} />
+                    {")"}
+                  </>
+                )}
+              </td>
+              <td lang="ja">
+                {r.negative === "" ? (
+                  "—"
+                ) : (
+                  <Inflected dict={headword} text={r.negative} />
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+};
 
 const marksOf = (tags: string[]): string[] => [
   ...new Set(
@@ -192,382 +558,16 @@ const WordBody = ({ word }: { word: WordDetailDto }): React.ReactElement => {
   );
 };
 
-/** Legend for the form marks in use on this word — Shirabe's "探 search-only kanji form" lines. */
-const MarkLegend = ({
-  word
-}: {
-  word: WordDetailDto;
-}): React.ReactElement | null => {
-  const used = new Map<string, string>();
-  for (const tags of [...word.kanji, ...word.kana].map((x) => x.tags)) {
-    for (const tag of tags) {
-      const marker = FORM_MARKERS[tag];
-      if (marker) used.set(marker.mark, marker.note);
-    }
-  }
-  if (used.size === 0) return null;
-  return (
-    <div className={styles.legend}>
-      {[...used].map(([mark, note]) => (
-        <p key={mark}>
-          <span lang="ja">{mark}</span> {note}
-        </p>
-      ))}
-    </div>
-  );
-};
-
 /**
- * Shirabe's Info section: labelled fact rows. Deliberately thin for now — a frequency row needs a
- * better source than nfXX's newspaper skew (BACKLOG #32/#26).
- */
-const Info = ({
-  word,
-  headword
-}: {
-  word: WordDetailDto;
-  headword: string;
-}): React.ReactElement => (
-  <section className={styles.pageSection}>
-    <Heading level={3} className={styles.sectionHeading}>
-      Info
-    </Heading>
-    <dl className={styles.infoList}>
-      {word.jlpt === null ? null : (
-        <>
-          <dt>JLPT</dt>
-          <dd>N{word.jlpt}</dd>
-        </>
-      )}
-      <dt>WaniKani</dt>
-      <dd>
-        <WaniKaniLink term={headword} />
-      </dd>
-    </dl>
-  </section>
-);
-
-/** Every distinct CJK character across the word's writings, in first-appearance order. */
-const kanjiChars = (word: WordDetailDto): string[] => [
-  ...new Set(
-    word.kanji.flatMap((k) => Array.from(k.text)).filter((c) => isKanjiChar(c))
-  )
-];
-
-/** Shirabe's Kanji section: one tappable row per character, opening its kanji detail. */
-const KanjiSection = ({
-  word
-}: {
-  word: WordDetailDto;
-}): React.ReactElement | null => {
-  const { openKanji } = useNavigate();
-  const chars = kanjiChars(word);
-  if (chars.length === 0) return null;
-  return (
-    <section className={styles.pageSection}>
-      <Heading level={3} className={styles.sectionHeading}>
-        Kanji
-      </Heading>
-      {chars.map((c) => (
-        <KanjiRow key={c} literal={c} onOpen={() => openKanji(c)} />
-      ))}
-    </section>
-  );
-};
-
-const KanjiRow = ({
-  literal,
-  onOpen
-}: {
-  literal: string;
-  onOpen: () => void;
-}): React.ReactElement | null => {
-  const { data } = useQuery(kanjiQuery(literal));
-  // Loading or no Kanjidic entry: no row. The section never dead-ends into "Kanji not found".
-  if (data === undefined || data === null) return null;
-  return (
-    <Button
-      className={styles.kanjiRow}
-      onPress={onOpen}
-      aria-label={`View kanji ${literal}`}
-    >
-      <span className={styles.kanjiRowLiteral} lang="ja">
-        {literal}
-      </span>
-      <span className={styles.kanjiRowInfo}>
-        <span className={styles.kanjiRowMeanings}>
-          {data.meanings.slice(0, 5).join(", ")}
-        </span>
-        {data.kun.length > 0 ? (
-          <span className={styles.kanjiRowReadings} lang="ja">
-            {data.kun.slice(0, 5).join(", ")}
-          </span>
-        ) : null}
-        {data.on.length > 0 ? (
-          <span className={styles.kanjiRowReadings} lang="ja">
-            {data.on.join(", ")}
-          </span>
-        ) : null}
-      </span>
-      <span className={styles.kanjiRowChevron} aria-hidden="true">
-        ›
-      </span>
-    </Button>
-  );
-};
-
-/**
- * A conjugated form with the part that differs from the dictionary form emphasised — the eye can
- * find "what got added" without re-deriving the stem. Longest common code-point prefix against the
- * dictionary form; forms that replace the whole word (ある → ない) emphasise everything, which is
- * exactly the warning they deserve.
- */
-const Inflected = ({
-  dict,
-  text
-}: {
-  dict: string;
-  text: string;
-}): React.ReactElement => {
-  const base = Array.from(dict);
-  const chars = Array.from(text);
-  let i = 0;
-  while (i < chars.length && i < base.length && chars[i] === base[i]) i++;
-  return (
-    <>
-      {chars.slice(0, i).join("")}
-      <span className={styles.inflection}>{chars.slice(i).join("")}</span>
-    </>
-  );
-};
-
-/**
- * Word-level conjugation table (Shirabe-style), a plain visible section — the split from the
- * senses is the heading, not a collapse. Renders nothing for non-conjugable words — the engine's
- * null IS the gate.
- */
-const Conjugations = ({
-  headword,
-  word
-}: {
-  headword: string;
-  word: WordDetailDto;
-}): React.ReactElement | null => {
-  // Memoized on the two things it derives from: this rebuilds a ~14-row table (and allocates the
-  // flattened POS list to do it) on EVERY render of the page, including ones caused by an unrelated
-  // "Show all examples" toggle. The word does not change while you are looking at it.
-  const rows = useMemo(
-    () =>
-      conjugate(
-        headword,
-        word.senses.flatMap((s) => s.partOfSpeech.map((t) => t.code))
-      ),
-    [headword, word]
-  );
-  if (rows === null) return null;
-  return (
-    <section className={`${styles.pageSection} ${styles.conjugations}`}>
-      <Heading level={3} className={styles.sectionHeading}>
-        Conjugations
-      </Heading>
-      <table className={styles.conjTable}>
-        <thead>
-          <tr>
-            <th scope="col">Form</th>
-            <th scope="col">Affirmative</th>
-            <th scope="col">Negative</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.form}>
-              <th scope="row">
-                <Term>{r.form}</Term>
-              </th>
-              <td lang="ja">
-                <Inflected dict={headword} text={r.affirmative} />
-                {r.colloquial === undefined ? null : (
-                  <>
-                    {" ("}
-                    <Inflected dict={headword} text={r.colloquial} />
-                    {")"}
-                  </>
-                )}
-              </td>
-              <td lang="ja">
-                {r.negative === "" ? (
-                  "—"
-                ) : (
-                  <Inflected dict={headword} text={r.negative} />
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-};
-
-/** The headword with each CJK character rendered as a button that opens its kanji detail. */
-const Headword = ({ text }: { text: string }): React.ReactElement => {
-  const { openKanji } = useNavigate();
-  return (
-    <>
-      {Array.from(text).map((char, i) =>
-        isKanjiChar(char) ? (
-          <Button
-            key={i}
-            className={styles.kanjiChar}
-            onPress={() => openKanji(char)}
-            aria-label={`Open kanji ${char}`}
-          >
-            {char}
-          </Button>
-        ) : (
-          <span key={i}>{char}</span>
-        )
-      )}
-    </>
-  );
-};
-
-/**
- * Identity of a sense's grammar row, for deciding when to repeat it.
+ * Navigation is read from context by the components that navigate, not threaded from here.
  *
- * Codes rather than the rendered labels: two senses share a row when they carry the same TAGS, and
- * comparing codes says that directly instead of inferring it from a string that shortening could
- * make collide.
+ * KanjiDetail destructures the actions at the view and hands them to its body, which is fine at one
+ * level deep. This view's consumers are five and six levels down (Sense → Examples, KanjiSection →
+ * KanjiRow), so threading meant six components declaring a callback they only forwarded. The leaf
+ * calling `useNavigate()` itself is the same context, minus the relay.
  */
-const senseLabel = (sense: SenseDto): string =>
-  [...sense.partOfSpeech, ...sense.misc].map((t) => t.code).join(",");
-
-/** Ⓐ Ⓑ Ⓒ … — Shirabe's sense markers; they double as keys for per-sense example sections. */
-const senseMarker = (index: number): string =>
-  index < 26 ? String.fromCodePoint(0x24b6 + index) : `(${index + 1})`;
-
-/**
- * Senses grouped Shirabe-style: the POS/usage line appears once above the run of senses it
- * governs and again only when it changes (見せる: "Ichidan verb, transitive verb" for Ⓐ–Ⓔ, then
- * "auxiliary verb" for Ⓕ–Ⓖ). Sense letters run through the whole word, not per group.
- */
-const SenseList = ({ word }: { word: WordDetailDto }): React.ReactElement => (
-  <div className={styles.senses}>
-    {word.senses.map((sense, i) => {
-      const label = senseLabel(sense);
-      const changed = i === 0 || label !== senseLabel(word.senses[i - 1]);
-      return (
-        <div key={i} className={styles.senseRun}>
-          {changed ? (
-            <TagPills pos={sense.partOfSpeech} usage={sense.misc} />
-          ) : null}
-          <Sense sense={sense} index={i} />
-        </div>
-      );
-    })}
-  </div>
+export const WordDetail = ({ id }: WordDetailProps): React.ReactElement => (
+  <DetailView query={useQuery(wordQuery(id))} empty="Word not found.">
+    {(word) => <WordBody word={word} />}
+  </DetailView>
 );
-
-/** A muted inline annotation: " (label: linked terms)" — Shirabe's xref formatting. */
-const InlineXrefs = ({
-  label,
-  terms
-}: {
-  label: string;
-  terms: string[];
-}): React.ReactElement | null => {
-  const { searchFor } = useNavigate();
-  if (terms.length === 0) return null;
-  return (
-    <span className={styles.senseNote} lang="ja">
-      {" ("}
-      {label}
-      {": "}
-      {terms.map((term, i) => (
-        <span key={term}>
-          {i > 0 ? ", " : null}
-          <Button
-            className={styles.xrefLink}
-            onPress={() => searchFor(term)}
-            aria-label={`Search for ${term}`}
-          >
-            {term}
-          </Button>
-        </span>
-      ))}
-      {")"}
-    </span>
-  );
-};
-
-const Sense = ({
-  sense,
-  index
-}: {
-  sense: SenseDto;
-  index: number;
-}): React.ReactElement => {
-  const notes = [
-    ...sense.field.map((t) => t.description),
-    ...sense.dialect.map((t) => t.description),
-    ...sense.info
-  ];
-  return (
-    <div className={styles.sense}>
-      <span className={styles.senseMarker} aria-hidden="true">
-        {senseMarker(index)}
-      </span>
-      <p className={styles.senseBody}>
-        {sense.glosses.join(", ")}
-        {notes.length > 0 ? (
-          <span className={styles.senseNote}> ({notes.join("; ")})</span>
-        ) : null}
-        <InlineXrefs label="see also" terms={sense.related} />
-        <InlineXrefs label="antonyms" terms={sense.antonym} />
-      </p>
-      {sense.sentences.length > 0 ? (
-        <Examples sentences={sense.sentences} />
-      ) : null}
-    </div>
-  );
-};
-
-/** How many example sentences a sense shows before "Show all". */
-const EXAMPLE_PREVIEW = 2;
-
-/**
- * Example sentences for a sense: the first couple visible inline (no collapse — hiding them made
- * the page read as if it had none), the rest behind "Show all". A dedicated examples page will
- * replace the in-place expansion once it exists (BACKLOG #20c).
- */
-const Examples = ({
-  sentences
-}: {
-  sentences: SentenceDto[];
-}): React.ReactElement => {
-  const { openWord } = useNavigate();
-  const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? sentences : sentences.slice(0, EXAMPLE_PREVIEW);
-  return (
-    <div className={styles.examples}>
-      <ul className={styles.exampleList}>
-        {visible.map((s, i) => (
-          <li key={i} className={styles.example}>
-            <span className={styles.exampleJa} lang="ja">
-              <ExampleSentence markup={s.jaFurigana} onOpenWord={openWord} />
-            </span>
-            <span className={styles.exampleEn}>{s.en}</span>
-          </li>
-        ))}
-      </ul>
-      {sentences.length > EXAMPLE_PREVIEW && !expanded ? (
-        <Button
-          className={styles.examplesTrigger}
-          onPress={() => setExpanded(true)}
-        >
-          Show all ({sentences.length})
-        </Button>
-      ) : null}
-    </div>
-  );
-};

@@ -21,12 +21,14 @@ export const addSpacingToLine = async (line: string): Promise<string> => {
   // text the source does not have, and spaces land inside the markup (`私 は** 本** を 読む`).
   const stripped = stripRuby(line, "keep");
   // Collect original-index insertion points first; apply right-to-left so indexes stay valid.
+  const runs = japaneseRuns(stripped.text).filter((run) => hasKanji(run.text));
+  const grouped = await Promise.all(
+    runs.map(async (run) => groupSegments(await segment(run.text)))
+  );
   const insertions: number[] = [];
-  for (const run of japaneseRuns(stripped.text)) {
-    if (!hasKanji(run.text)) continue;
-    const groups = groupSegments(await segment(run.text));
+  for (const [i, run] of runs.entries()) {
     let offset = run.start;
-    for (const group of groups.slice(0, -1)) {
+    for (const group of grouped[i].slice(0, -1)) {
       offset += group.surface.length;
       insertions.push(stripped.starts[offset]);
     }
@@ -49,8 +51,9 @@ export const removeSpacingFromLine = (line: string): string => {
     const char = line[i];
     if (char === " " || char === "　") {
       let end = i;
-      while (end < line.length && (line[end] === " " || line[end] === "　"))
+      while (end < line.length && (line[end] === " " || line[end] === "　")) {
         end++;
+      }
       const prev = result.at(-1) ?? "";
       const next = end < line.length ? line[end] : "";
       if (JA_OR_RUBY_EDGE.test(prev) && JA_OR_RUBY_EDGE.test(next)) {
@@ -69,11 +72,10 @@ const perLine = async (
   text: string,
   transform: (line: string) => Promise<string> | string
 ): Promise<string> => {
-  const parts = text.split(/(\r?\n)/);
-  const out: string[] = [];
-  for (const part of parts) {
-    out.push(/^\r?\n$/.test(part) ? part : await transform(part));
-  }
+  const parts = text.split(/(?<eol>\r?\n)/);
+  const out = await Promise.all(
+    parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
+  );
   return out.join("");
 };
 

@@ -21,6 +21,7 @@ const state = {
   executedCommands: [] as string[]
 };
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) =>
@@ -89,7 +90,7 @@ const downloadMock = vi.fn<
 });
 let remoteVersion: string | undefined =
   `full schema${SCHEMA_VERSION} 2026-08-01`;
-vi.mock("../download", () => ({
+vi.mock(import("../download"), () => ({
   DATA_RELEASE_BASE: "https://example.test/release",
   downloadDatabase: async (
     destPath: string,

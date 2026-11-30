@@ -58,13 +58,14 @@ const findWord = async (
 ): Promise<FoundSegment | null> => {
   const segments = await segment(sentence);
   const exact = segments.find((s) => s.surface === surface);
-  if (exact)
+  if (exact) {
     return { lemma: exact.lemma, pos: exact.pos, reading: exact.reading };
+  }
   // Overlapping segment: gold contains the segment (conjugation split off) or segment contains gold
   // (conjugation/する folded in). Rank by how close the surfaces are in length; ties → shorter.
   const overlapping = segments
     .filter((s) => s.surface.includes(surface) || surface.includes(s.surface))
-    .sort(
+    .toSorted(
       (a, b) =>
         Math.abs(a.surface.length - surface.length) -
         Math.abs(b.surface.length - surface.length)
@@ -107,12 +108,11 @@ export const scoreCorpus = async (
   dict: Dictionary,
   corpus: GoldCase[]
 ): Promise<Score> => {
-  const outcomes: WordOutcome[] = [];
-  for (const gold of corpus) {
-    for (const word of gold.words) {
-      outcomes.push(await scoreWord(dict, gold, word));
-    }
-  }
+  const outcomes: WordOutcome[] = await Promise.all(
+    corpus.flatMap((gold) =>
+      gold.words.map(async (word) => scoreWord(dict, gold, word))
+    )
+  );
   const decidableOutcomes = outcomes.filter(
     (o) =>
       o.status === "pass" ||

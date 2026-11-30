@@ -108,8 +108,9 @@ export const openRemote = async <T>(
       }
       const id = method === "#open" ? 0 : nextId++;
       pending.set(id, { resolve, reject });
-      if (id !== 0)
+      if (id !== 0) {
         worker.postMessage({ id, method, args } satisfies WorkerRequest);
+      }
     });
 
   // The worker reports the open as reply 0; wait for it, so a failed open rejects HERE.
@@ -141,8 +142,9 @@ export const openRemote = async <T>(
       ): ((...args: unknown[]) => Promise<unknown>) | undefined => {
         if (property === "close") return close;
         // Never thenable: `await remote` must not mistake this for a promise and call `.then`.
-        if (property === "then" || typeof property === "symbol")
+        if (property === "then" || typeof property === "symbol") {
           return undefined;
+        }
         return async (...args: unknown[]): Promise<unknown> =>
           call(property, args);
       }

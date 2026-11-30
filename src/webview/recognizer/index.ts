@@ -96,7 +96,7 @@ const computeWholeDistanceWeighted = (
       let mm = strokeIdx.length;
       let nn = strokeConcat.length;
       if (nn < mm) [nn, mm] = [mm, nn];
-      distIdx = distIdx * (nn / mm);
+      distIdx *= nn / mm;
     }
     dist += distIdx;
     idx = stop;
@@ -170,7 +170,7 @@ const fineClassification = (
     map = completeMap(refPattern, input, wholeWholeDistance, map);
     let dist = computeWholeDistanceWeighted(refPattern, input, map);
     const m = Math.min(inputLength, refPattern.length);
-    dist = dist / m;
+    dist /= m;
     candidates.push({ index: j, dist });
   }
   candidates.sort((a, b) => a.dist - b.dist);

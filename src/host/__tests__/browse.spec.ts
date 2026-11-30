@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test, beforeAll, afterAll } from "vite-plus/test";
+import {
+  describe,
+  expect,
+  test,
+  beforeAll,
+  afterAll,
+  it
+} from "vite-plus/test";
 import { Dictionary } from "../db";
 import { liveWordCounts } from "../queries/browse";
 import { SqliteStore } from "../store";
@@ -22,6 +29,12 @@ import {
  */
 const DB_PATH = join(process.cwd(), "assets", "jisho.db");
 const describeIfDb = existsSync(DB_PATH) ? describe : describe.skip;
+
+const byId = (id: string): Classifier => {
+  const c = CLASSIFIER_BY_ID.get(id);
+  if (!c) throw new Error(`no classifier "${id}"`);
+  return c;
+};
 
 describeIfDb("browse by classifier", () => {
   let dict: Dictionary;
@@ -58,11 +71,13 @@ describeIfDb("browse by classifier", () => {
     // WHY: the bug that nearly shipped. JMdict has no bare `v5` — godan verbs are one code per
     // ending (v5r, v5k, v5s… 13 of them), so an exact match returns ZERO and "Godan verbs" would
     // have rendered empty. Ichidan and suru have the same shape.
-    for (const id of ["verb-godan", "verb-ichidan", "verb-suru"]) {
-      const c = CLASSIFIER_BY_ID.get(id);
-      expect(c).toBeDefined();
-      await expect(dict.browseCount(c!)).resolves.toBeGreaterThan(100);
-    }
+    await Promise.all(
+      ["verb-godan", "verb-ichidan", "verb-suru"].map(async (id) => {
+        const c = CLASSIFIER_BY_ID.get(id);
+        expect(c).toBeDefined();
+        await expect(dict.browseCount(c!)).resolves.toBeGreaterThan(100);
+      })
+    );
   });
 
   test("returns search-shaped rows, so browse and search cannot drift", async () => {
@@ -77,7 +92,7 @@ describeIfDb("browse by classifier", () => {
     for (const r of rows) {
       expect(r.id).not.toBe("");
       expect(r.headword).not.toBe("");
-      expect(typeof r.common).toBe("boolean");
+      expect(r.common).toBeTypeOf("boolean");
     }
   });
 
@@ -149,7 +164,7 @@ describeIfDb("browse by classifier", () => {
       const row = stmt.get(r.id) as { sort_key: string } | undefined;
       if (row) keys.push(row.sort_key);
     }
-    const sorted = [...keys].sort();
+    const sorted = keys.toSorted();
     expect(keys).toEqual(sorted);
   });
 
@@ -306,11 +321,6 @@ describeIfDb("browse by classifier", () => {
       await store?.close();
     });
 
-    const byId = (id: string): Classifier => {
-      const c = CLASSIFIER_BY_ID.get(id);
-      if (!c) throw new Error(`no classifier "${id}"`);
-      return c;
-    };
     const wordClassifiers = [...CLASSIFIER_BY_ID.values()].filter(
       (c) => c.kind !== "result"
     );

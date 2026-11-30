@@ -103,6 +103,7 @@ test("capture: word-list kana headers in light theme", async ({
 
   // The band must differ from the rows it separates — that is the whole point of it being a band.
   const distinct = await jisho.locator('[data-row="あ"]').evaluate((header) => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- this callback runs in the webview, so it cannot see module scope
     const paint = (el: Element): string => getComputedStyle(el).backgroundColor;
     const list = header.closest("[class*='list']");
     return list === null ? false : paint(header) !== paint(list);

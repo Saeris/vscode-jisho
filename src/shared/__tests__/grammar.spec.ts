@@ -14,9 +14,9 @@ import { conjugate } from "../../webview/conjugate";
 const notes = (
   record: Record<string, GrammarNote | undefined>
 ): [string, GrammarNote][] =>
-  Object.entries(record).filter((entry): entry is [string, GrammarNote] => {
-    return entry[1] !== undefined;
-  });
+  Object.entries(record).filter(
+    (entry): entry is [string, GrammarNote] => entry[1] !== undefined
+  );
 
 const all = (): [string, GrammarNote][] => [
   ...notes(PARTICLE_NOTES),
@@ -60,6 +60,12 @@ describe("grammar note coverage", () => {
     expect(missing).toEqual([]);
   });
 });
+
+// Drop the final mora for anything that inflects. Two-character auxiliaries inflect too (おく →
+// おき, れる → れ), so the cut applies from length 2 up; single-character ones (た, て, ん) are
+// already minimal.
+const stem = (lemma: string): string =>
+  lemma.length >= 2 ? lemma.slice(0, -1) : lemma;
 
 describe("grammar note quality", () => {
   it("keeps every gist to a headline rather than a paragraph", () => {
@@ -105,11 +111,6 @@ describe("grammar note quality", () => {
     // そうだ/ようだ are exempt: they attach across a clause boundary, so the sentence contains そう
     // and だ without them being adjacent.
     const exempt = new Set(["そうだ", "ようだ"]);
-    // Drop the final mora for anything that inflects. Two-character auxiliaries inflect too (おく →
-    // おき, れる → れ), so the cut applies from length 2 up; single-character ones (た, て, ん) are
-    // already minimal.
-    const stem = (lemma: string): string =>
-      lemma.length >= 2 ? lemma.slice(0, -1) : lemma;
     const absent = [
       ...notes(PARTICLE_NOTES).map(([key, note]) => [key, key, note] as const),
       ...notes(AUXILIARY_NOTES).map(

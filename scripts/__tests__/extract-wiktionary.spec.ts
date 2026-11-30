@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import { pruneEntry } from "../extract-wiktionary";
 
+const page = (lang: string): unknown => ({
+  word: "学",
+  lang,
+  pos: "character",
+  etymology_text: "Simplified from 學."
+});
+
 describe("pruning a Wiktextract entry", () => {
   it("keeps a one-character entry in the three languages the notes use", () => {
     // WHY: the notes come from the Translingual and Chinese sections, and the cross-check reads
     // Japanese labels; other languages' sections of the same page would only add size.
-    const page = (lang: string): unknown => ({
-      word: "学",
-      lang,
-      pos: "character",
-      etymology_text: "Simplified from 學."
-    });
     expect(
       ["Translingual", "Chinese", "Japanese", "Korean", "Vietnamese"].map(
         (lang) => pruneEntry(page(lang))?.lang ?? null
