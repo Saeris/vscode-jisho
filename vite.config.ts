@@ -154,7 +154,7 @@ const IS_PROFILE_RUN = process.env.DEOPTKIT === "1";
  * was fast: with every category on, the JS benches passed 6 GB. A fixed count bounds the logs and
  * makes the findings repeat from run to run, which the CI gate needs (`deoptkit ci --manifest`).
  */
-const PROFILE_ITERATIONS = 1_000;
+const PROFILE_ITERATIONS = 1000;
 
 /**
  * Throughput benchmarks (`vp test bench`). Separate from the test projects because these answer a

@@ -330,8 +330,9 @@ const sortedBy = (
   filters: RegionalFilters
 ): string => {
   const { region } = filters;
-  if (filters.sort === "codePoint")
+  if (filters.sort === "codePoint") {
     return codePointOf(group.chars[region] ?? "");
+  }
   const value =
     (filters.sort === "frequency"
       ? group.ranks[region]

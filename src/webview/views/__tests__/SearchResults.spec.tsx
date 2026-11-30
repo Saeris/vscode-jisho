@@ -45,6 +45,7 @@ const readyStatus = vi.hoisted(() => ({
 
 // SearchResults imports the bridge directly for the settings gear; the real module calls
 // acquireVsCodeApi at load, which exists only inside a real VS Code webview.
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../bridge", () => ({
   openSettings: vi.fn<() => Promise<void>>(async () => undefined),
   // `ErrorState` reports through the bridge, and the results list renders it on a failed query.
@@ -85,6 +86,7 @@ const results = vi.hoisted(() => ({
   current: null as SearchResultDto[] | null
 }));
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   searchQuery: (query: string) => ({
     queryKey: ["search", query],

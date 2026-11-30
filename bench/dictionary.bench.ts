@@ -122,10 +122,11 @@ describe.skipIf(!existsSync(DB_PATH))("dictionary", () => {
   }) => {
     const id = "dictionary-getword";
     const resolved = await dict.resolveByLemma("食べる", "verb");
-    if (!resolved)
+    if (!resolved) {
       throw new Error(
         "食べる did not resolve — the DB is not the one expected"
       );
+    }
     await against(
       bench,
       expect,

@@ -123,10 +123,12 @@ export const extractFeatures = (pattern: Pattern, interval: number): Pattern =>
         extracted.push(stroke[j]);
       }
     }
+    // Both branches need at least one point in the stroke: `extracted` holds its first, or `dist`
+    // grew from a pair of them.
     if (extracted.length === 1) {
-      extracted.push(stroke[stroke.length - 1]);
+      extracted.push(stroke.at(-1)!);
     } else if (dist > 0.75 * interval) {
-      extracted.push(stroke[stroke.length - 1]);
+      extracted.push(stroke.at(-1)!);
     }
     return extracted;
   });

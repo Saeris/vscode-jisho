@@ -5,7 +5,7 @@ import { ErrorState } from "../ErrorState";
 const reportCrash = vi.fn<(message: string, stack?: string) => Promise<void>>(
   async () => undefined
 );
-vi.mock("../../bridge", () => ({
+vi.mock(import("../../bridge"), () => ({
   reportCrash: async (message: string, stack?: string) =>
     reportCrash(message, stack)
 }));

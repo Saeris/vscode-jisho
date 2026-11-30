@@ -92,8 +92,9 @@ const asGrammarEntry = (
     scopeName?: unknown;
     path?: unknown;
   };
-  if (typeof scopeName !== "string" || typeof path !== "string")
+  if (typeof scopeName !== "string" || typeof path !== "string") {
     return undefined;
+  }
   return typeof language === "string"
     ? { language, scopeName, path }
     : { scopeName, path };
@@ -143,8 +144,9 @@ const discoverGrammars = (): GrammarIndex => {
       if (!grammar) continue;
       const uri = vscode.Uri.joinPath(extension.extensionUri, grammar.path);
       if (!byScope.has(grammar.scopeName)) byScope.set(grammar.scopeName, uri);
-      if (grammar.language !== undefined && !byLanguage.has(grammar.language))
+      if (grammar.language !== undefined && !byLanguage.has(grammar.language)) {
         byLanguage.set(grammar.language, grammar.scopeName);
+      }
     }
   }
   return { byLanguage, byScope };
@@ -416,8 +418,9 @@ export class LineStates {
       fenced: false
     };
     for (let above = from; above < line; above++) {
-      if (above % CHECKPOINT_EVERY === 0)
+      if (above % CHECKPOINT_EVERY === 0) {
         checkpoints.set(above, { stack, fenced });
+      }
       const text = document.lineAt(above).text;
       stack = grammar.tokenizeLine(text, stack).ruleStack;
       if (isFence(text)) fenced = !fenced;
@@ -433,8 +436,9 @@ export class LineStates {
     line: number,
     state: LineState
   ): void {
-    if (line % CHECKPOINT_EVERY === 0)
+    if (line % CHECKPOINT_EVERY === 0) {
       this.#checkpoints(document, grammar).set(line, state);
+    }
   }
 
   /** This version's checkpoints, started afresh when the document or its grammar has changed. */

@@ -17,7 +17,7 @@ export const DictionaryNotice = (): React.ReactElement | null => {
   const { words } = useDictionaryStatus();
 
   switch (words.state) {
-    case "downloading":
+    case "downloading": {
       return (
         <div className={styles.notice} role="status">
           <ProgressBar
@@ -44,13 +44,15 @@ export const DictionaryNotice = (): React.ReactElement | null => {
           </p>
         </div>
       );
-    case "opening":
+    }
+    case "opening": {
       return (
         <p className={styles.notice} role="status">
           Opening the dictionary…
         </p>
       );
-    case "ready":
+    }
+    case "ready": {
       // An update downloads behind a dictionary that keeps working, so this is a footnote, not a
       // blocker — and VS Code's own notification shows it too.
       return words.updating === undefined ? null : (
@@ -58,11 +60,14 @@ export const DictionaryNotice = (): React.ReactElement | null => {
           Updating the dictionary — {words.updating}%. You can keep searching.
         </p>
       );
-    case "failed":
+    }
+    case "failed": {
       return <FailureNotice reason={words.reason} message={words.message} />;
+    }
     case "absent":
-    case "swapping":
+    case "swapping": {
       return null;
+    }
   }
 };
 
@@ -74,7 +79,7 @@ const FailureNotice = ({
   message: string;
 }): React.ReactElement => {
   switch (reason) {
-    case "offline":
+    case "offline": {
       return (
         <div className={styles.notice} role="alert">
           <p className={styles.title}>Couldn’t download the dictionary.</p>
@@ -89,7 +94,8 @@ const FailureNotice = ({
           </Button>
         </div>
       );
-    case "schema-older":
+    }
+    case "schema-older": {
       return (
         <div className={styles.notice} role="alert">
           <p className={styles.title}>
@@ -103,7 +109,8 @@ const FailureNotice = ({
           </Button>
         </div>
       );
-    case "schema-newer":
+    }
+    case "schema-newer": {
       return (
         <div className={styles.notice} role="alert">
           <p className={styles.title}>
@@ -118,7 +125,8 @@ const FailureNotice = ({
           </Button>
         </div>
       );
-    case "io":
+    }
+    case "io": {
       return (
         <div className={styles.notice} role="alert">
           <p className={styles.title}>Jisho couldn’t open its dictionary.</p>
@@ -141,5 +149,6 @@ const FailureNotice = ({
           </div>
         </div>
       );
+    }
   }
 };

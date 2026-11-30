@@ -155,8 +155,9 @@ export const search = async (
     if (existing) existing.push(...c.conditions);
     else byTerm.set(c.term, [...c.conditions]);
   };
-  for (const lemma of extraLemmas)
+  for (const lemma of extraLemmas) {
     if (!byTerm.has(lemma)) byTerm.set(lemma, []);
+  }
   if (isLatin) {
     const kana: string = toKana(needle);
     if (isKana(kana)) {
@@ -258,7 +259,7 @@ const resolveExact = async (
   const lemmaHasKanji = hasKanji(lemma);
   // Tokenizer readings are katakana (ホン); DB kana is hiragana (ほん). Empty when the tokenizer
   // had none (unknown word) — then there's nothing to disambiguate on and this tier stays off.
-  const hira = reading !== undefined ? toHiragana(reading) : "";
+  const hira = reading === undefined ? "" : toHiragana(reading);
 
   // Candidate entries whose kana reading OR kanji writing equals the lemma, with the signals the
   // ranking needs: whether the lemma matched a kanji writing, the POS codes + `uk` misc across
@@ -327,7 +328,7 @@ const resolveExact = async (
         // ties without ever outweighing an identity tier.
         Math.min(r.sense_count, 12) * 8 +
         // Frequency: lower freq_rank is better; fold in a small bounded bonus. NULL = no bonus.
-        (r.freq_rank !== null ? Math.max(0, 60 - r.freq_rank) : 0)
+        (r.freq_rank === null ? 0 : Math.max(0, 60 - r.freq_rank))
     };
   });
   // rows was non-empty, so scored is too; sort in place and take the winner.

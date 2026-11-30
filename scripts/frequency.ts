@@ -72,9 +72,10 @@ export const rankCounts = (
   entries: Iterable<readonly [string, number]>
 ): Map<string, number> => {
   const counts = new Map<string, number>();
-  for (const [char, count] of entries)
+  for (const [char, count] of entries) {
     if (HAN.test(char) && Number.isSafeInteger(count) && count > 0)
-      counts.set(char, (counts.get(char) ?? 0) + count);
+      {counts.set(char, (counts.get(char) ?? 0) + count);}
+  }
   const ranked = [...counts].toSorted(
     ([a, x], [b, y]) =>
       y - x || (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0)
@@ -95,8 +96,9 @@ export const parseHanziDb = (text: string): Map<string, number> => {
   const out = new Map<string, number>();
   for (const [rank = "", char = ""] of parseCsv(text).slice(1)) {
     const value = Number(rank);
-    if (HAN.test(char) && Number.isInteger(value) && !out.has(char))
+    if (HAN.test(char) && Number.isInteger(value) && !out.has(char)) {
       out.set(char, value);
+    }
   }
   return out;
 };
@@ -144,8 +146,9 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
   const files = unzipSync(bytes);
   const decoder = new TextDecoder();
   const read = (path: string): string => {
-    if (!Object.hasOwn(files, path))
+    if (!Object.hasOwn(files, path)) {
       throw new Error(`NAER's workbook has no ${path}`);
+    }
     return decoder.decode(files[path]);
   };
   const sheet = [...read("xl/workbook.xml").matchAll(/<sheet\b[^>]*>/gu)]
@@ -158,8 +161,9 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
     .map((match) => match[0])
     .find((tag) => attribute(tag, "Id") === relation);
   const path = target === undefined ? undefined : attribute(target, "Target");
-  if (path === undefined)
+  if (path === undefined) {
     throw new Error(`NAER's workbook has no sheet named ${NAER_SHEET}`);
+  }
   const shared = [
     ...read("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/gu)
   ].map((match) =>
@@ -220,10 +224,11 @@ const atLeast = (
   ranks: Map<string, number>,
   floor: number
 ): Map<string, number> => {
-  if (ranks.size < floor)
+  if (ranks.size < floor) {
     throw new Error(
       `${name} frequency has ${ranks.size} characters, fewer than ${floor}: its source changed shape`
     );
+  }
   return ranks;
 };
 

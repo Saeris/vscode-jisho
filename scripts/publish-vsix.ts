@@ -10,15 +10,14 @@
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const NEWLINE = new RegExp(
-  String.fromCharCode(13) + "?" + String.fromCharCode(10),
+  `${String.fromCharCode(13)}?${String.fromCharCode(10)}`,
   "u"
 );
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT_DIR = join(root, "dist-vsix");
 
 /**
@@ -142,7 +141,7 @@ const alreadyPublished = async (version: string): Promise<Set<string>> => {
  */
 const targetOf = (file: string, version: string): string | undefined => {
   const match = new RegExp(
-    `^${manifest.name}-(.+)-${version.replace(/\./gu, ".")}.vsix$`,
+    `^${manifest.name}-(.+)-${version.replaceAll(".", ".")}.vsix$`,
     "u"
   ).exec(file);
   return match?.[1];
@@ -371,10 +370,9 @@ const publishAll = (
     }
   }
   console.log(
-    `${registry.name}: ${DRY_RUN ? "would publish" : "published"} ${packages.length - failed.length - skipped}/${packages.length}` +
-      (skipped > 0 ? ` (${skipped} already there)` : "") +
-      (failed.length > 0 ? `, ${failed.length} FAILED` : "") +
-      "."
+    `${registry.name}: ${DRY_RUN ? "would publish" : "published"} ${packages.length - failed.length - skipped}/${packages.length}${
+      skipped > 0 ? ` (${skipped} already there)` : ""
+    }${failed.length > 0 ? `, ${failed.length} FAILED` : ""}.`
   );
   return failed;
 };

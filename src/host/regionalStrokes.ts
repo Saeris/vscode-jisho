@@ -68,17 +68,19 @@ export const regionalDrawings = async (
   drawn[CN] = await load(listed("cn", charOf(group, CN)));
   drawn[TW] = await load(listed("tw", charOf(group, TW)));
   // Hong Kong's standard is closest to Taiwan's, then China's.
-  for (const lender of [TW, CN, JP])
+  for (const lender of [TW, CN, JP]) {
     if (drawn[HK] === null && sameForm(HK, lender))
-      drawn[HK] = drawn[lender] ?? null;
+      {drawn[HK] = drawn[lender] ?? null;}
+  }
   if (group.old !== undefined) {
-    for (const lender of [HK, TW, CN, JP])
+    for (const lender of [HK, TW, CN, JP]) {
       if (
         drawn[OLD] === null &&
         group.chars[lender] === group.old &&
         group.glyphSig[lender] === group.glyphSig[OLD]
       )
-        drawn[OLD] = drawn[lender] ?? null;
+        {drawn[OLD] = drawn[lender] ?? null;}
+    }
     drawn[OLD] ??= await load({ set: "ja", char: group.old });
   }
 

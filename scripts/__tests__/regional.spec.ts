@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 import {
   buildGroups,
   parseCMap,
@@ -86,16 +86,18 @@ const glyphs = (
   table: Record<string, Tuple<number>>
 ): Tuple<Map<number, number>> => {
   const maps = noGlyphs();
-  for (const [char, ids] of Object.entries(table))
+  for (const [char, ids] of Object.entries(table)) {
     for (const [region, id] of ids.entries())
-      maps[region]?.set(char.codePointAt(0) ?? 0, id);
+      {maps[region]?.set(char.codePointAt(0) ?? 0, id);}
+  }
   return maps;
 };
 
 const group = (groups: RegionalGroup[], key: string): RegionalGroup => {
   const found = groups.find((g) => g.key === key);
-  if (!found)
+  if (!found) {
     throw new Error(`no group ${key}: ${groups.map((g) => g.key).join(" ")}`);
+  }
   return found;
 };
 
@@ -124,10 +126,10 @@ describe("source parsing", () => {
     const cmap = parseCMap(
       "1 begincidrange\n<4e00> <4e02> 100\nendcidrange\n1 begincidchar\n<4e10> 7\nendcidchar"
     );
-    expect(cmap.get(0x4e00)).toBe(100);
-    expect(cmap.get(0x4e02)).toBe(102);
-    expect(cmap.get(0x4e10)).toBe(7);
-    expect(cmap.has(0x4e03)).toBe(false);
+    expect(cmap.get(0x4e_00)).toBe(100);
+    expect(cmap.get(0x4e_02)).toBe(102);
+    expect(cmap.get(0x4e_10)).toBe(7);
+    expect(cmap.has(0x4e_03)).toBe(false);
   });
 
   it("reads the Unihan fields the lists and stroke counts need", () => {

@@ -51,14 +51,15 @@ describe("the bundled region fonts", () => {
     // WHY: a form its font does not carry falls back to some other font on the reader's machine,
     // and the comparison then shows that font's glyph as the region's.
     const missing: string[] = [];
-    for (const group of Object.values(GROUPS))
+    for (const group of Object.values(GROUPS)) {
       for (const column of columnsOf(group)) {
         const family = familyOf(group, column);
         const char = charOf(group, column);
         const loaded = await document.fonts.load(`64px "${family}"`, char);
         if (!loaded.some((face) => face.family === family))
-          missing.push(`${char} in ${family}`);
+          {missing.push(`${char} in ${family}`);}
       }
+    }
     expect(missing).toEqual([]);
   });
 

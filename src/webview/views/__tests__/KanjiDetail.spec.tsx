@@ -60,6 +60,7 @@ const learnGroup: RegionalGroupDto = {
   kanjiLinks: []
 };
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   kanjiQuery: (literal: string) => ({
     queryKey: ["kanji", literal],

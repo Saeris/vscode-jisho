@@ -223,8 +223,9 @@ const computeRanges = async (
     // In a code file, everything outside a comment is skipped before it is ever tokenized. A line
     // of code with no comment costs nothing beyond the lookup.
     const comments = commentsByLine?.get(lineNo);
-    if (commentsByLine && (comments === undefined || comments.length === 0))
+    if (commentsByLine && (comments === undefined || comments.length === 0)) {
       continue;
+    }
     const { text } = document.lineAt(lineNo);
     let colouring = cache.get(text);
     if (colouring === undefined) {
@@ -234,10 +235,11 @@ const computeRanges = async (
     for (const { category, start, end } of colouring) {
       // Checked on the DOCUMENT columns, after `stripRuby`'s offset map has put them back — the
       // grammar tokenized the real line, so its spans are in the same coordinates.
-      if (!comments || within(comments, start, end))
+      if (!comments || within(comments, start, end)) {
         ranges
           .get(category)
           ?.push(new vscode.Range(lineNo, start, lineNo, end));
+      }
     }
   }
   return ranges;
@@ -265,8 +267,9 @@ const commentGate = async (
   const to = Math.max(...lines);
   const spans = await scopes.commentSpans(document, from, to);
   const byLine = new Map<number, CommentSpan[]>();
-  for (const [index, lineSpans] of spans.entries())
+  for (const [index, lineSpans] of spans.entries()) {
     byLine.set(from + index, lineSpans);
+  }
   return byLine;
 };
 

@@ -20,9 +20,8 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT = join(root, "assets", "onig.wasm");
 
 // Resolved through the package rather than by a hardcoded path into node_modules, so a change to
@@ -34,10 +33,11 @@ const source = join(
   "onig.wasm"
 );
 
-if (!existsSync(source))
+if (!existsSync(source)) {
   throw new Error(
     `vscode-oniguruma does not ship a wasm at ${source} — check the package layout after the bump.`
   );
+}
 
 mkdirSync(dirname(OUT), { recursive: true });
 copyFileSync(source, OUT);

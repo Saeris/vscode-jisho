@@ -85,7 +85,7 @@ describe("segment bar", () => {
         onSelectSegment={() => {}}
       />
     );
-    expect(chip(/日本語/).getAttribute("data-pos")).toBe("noun");
-    expect(chip(/勉強する/).getAttribute("data-pos")).toBe("verb");
+    expect(chip(/日本語/).dataset.pos).toBe("noun");
+    expect(chip(/勉強する/).dataset.pos).toBe("verb");
   });
 });

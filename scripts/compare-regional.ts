@@ -106,15 +106,17 @@ for (const row of rows) {
     ...row.glyph.slice(0, 4).split("").map(Number),
     ...(row.old ? [row.old.glyph] : [])
   ]);
-  if (ours.glyphSig !== signature)
+  if (ours.glyphSig !== signature) {
     glyphs.push(
       `${row.key} ${theirs}: ours ${ours.glyphSig}, hanji ${signature}`
     );
-  for (const region of [0, 1, 3])
+  }
+  for (const region of [0, 1, 3]) {
     if (ours.strokes[region] !== row.strokes[region])
-      strokes.push(
+      {strokes.push(
         `${row.key} ${REGIONS[region]}: ours ${ours.strokes[region]}, hanji ${row.strokes[region]}`
-      );
+      );}
+  }
 }
 const hanjiKeys = new Set(rows.map((row) => row.key));
 const onlyOurs = [...groups.values()]

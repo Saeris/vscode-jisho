@@ -219,8 +219,9 @@ function activateJisho(context: vscode.ExtensionContext): void {
       for (const editor of vscode.window.visibleTextEditors) {
         // Debounced: mid-word colouring is churn, and the pass is a tokenizer call per visible line.
         // The other three triggers stay immediate — see `refreshSoon`.
-        if (editor.document === event.document)
+        if (editor.document === event.document) {
           posDecorator.refreshSoon(editor);
+        }
       }
     }),
     vscode.window.onDidChangeVisibleTextEditors(() => {

@@ -44,9 +44,9 @@ export const App = (): React.ReactElement => {
   useEffect(
     () =>
       onHostPush((push) => {
-        if (push.action === "search")
+        if (push.action === "search") {
           send({ type: "searchFor", term: push.text });
-        else void speak(push.text);
+        } else void speak(push.text);
       }),
     [send]
   );

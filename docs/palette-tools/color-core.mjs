@@ -23,8 +23,8 @@ export const maxChroma = (L, H, gamut = GAMUT) => {
   const key = `${gamut}|${Math.round(L * 500)}|${Math.round(H * 2)}`;
   const hit = cuspCache.get(key);
   if (hit !== undefined) return hit;
-  let lo = 0,
-    hi = 0.45;
+  let lo = 0;
+  let hi = 0.45;
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     if (new Color("oklch", [L, mid, H]).inGamut(gamut)) lo = mid;

@@ -23,10 +23,10 @@ import { posLabel } from "./posTags";
 
 const escapeAttr = (value: string): string =>
   value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 
 /**
  * Render a part-of-speech tag as a `<kbd>` pill: a compact Japanese label with its English

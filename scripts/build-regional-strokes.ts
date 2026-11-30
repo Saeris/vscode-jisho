@@ -22,8 +22,7 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { RegionalGroup } from "./regional.ts";
 import { ANIMCJK_SHA } from "./acjk.ts";
 import { transform } from "./build-strokes.ts";
@@ -33,7 +32,7 @@ import {
   regionalLists
 } from "./regional.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const JA_DIR = join(root, "assets", "kanji-svgs");
 const HANS_DIR = join(root, "assets", "hans-svgs");
 const HANT_DIR = join(root, "assets", "hant-svgs");
@@ -101,9 +100,10 @@ export const strokeManifest = (
     const [cn, , tw, jp] = group.chars;
     const japanese = hasJapanese(jp) ? medians.ja.get(jp) : undefined;
     const chinese = medians.hans.get(cn);
-    if (chinese)
+    if (chinese) {
       manifest.cn[cn] =
         sameForm(group, CN, JP) && sameOrder(chinese, japanese) ? "ja" : "hans";
+    }
     const taiwanese = medians.hant.get(tw);
     if (!taiwanese) continue;
     const china = manifest.cn[cn];
@@ -167,23 +167,24 @@ const main = async (): Promise<void> => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     // The licence travels with the drawings, as it does for Japan's.
-    for (const file of ["ARPHICPL.TXT", "ANIMCJK-COPYING.txt"])
+    for (const file of ["ARPHICPL.TXT", "ANIMCJK-COPYING.txt"]) {
       copyFileSync(join(JA_DIR, file), join(dir, file));
+    }
     const own = Object.entries(manifest[region])
       .filter(([, drawing]) => drawing === (region === "cn" ? "hans" : "hant"))
       .map(([char]) => char);
     let written = 0;
     // In batches, gently enough for raw.githubusercontent.com (build-strokes.ts fetches 16 at once).
-    for (let at = 0; at < own.length; at += 16)
+    for (let at = 0; at < own.length; at += 16) {
       await Promise.all(
         own.slice(at, at + 16).map(async (char) => {
           const res = await fetch(
             `${BASE}/svgs${set}/${char.codePointAt(0)}.svg`
           );
           if (!res.ok)
-            throw new Error(
+            {throw new Error(
               `AnimCJK lists ${char} in graphics${set}.txt but has no svgs${set} drawing (${res.status})`
-            );
+            );}
           writeFileSync(
             join(dir, `${char}.svg`),
             transform(await res.text(), char, null, "kanji"),
@@ -192,6 +193,7 @@ const main = async (): Promise<void> => {
           written++;
         })
       );
+    }
     const shared = Object.keys(manifest[region]).length - own.length;
     console.log(
       `${region === "cn" ? "China" : "Taiwan"}: ${written} drawings of their own, ${shared} shared with another region's`

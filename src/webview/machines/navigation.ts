@@ -587,7 +587,8 @@ export const hydrateContext = (persisted: unknown): NavContext => {
 
 /** The active (top-of-stack) view for a given context. */
 export const activeView = (context: NavContext): View =>
-  context.stack[context.stack.length - 1];
+  // The stack is never empty: search is its floor (see `NavContext.stack`).
+  context.stack.at(-1)!;
 
 /** Whether a back action is possible (there is something above the base view). */
 export const canGoBack = (context: NavContext): boolean =>

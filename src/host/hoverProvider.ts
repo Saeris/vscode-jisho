@@ -174,11 +174,11 @@ export const provideHover = async (
   // The tokenizer's reading disambiguates homographs (本 read ほん is 本, not 元/もと).
   const reading = group?.parts[0]?.reading;
   let match: { id: string; headword: string } | null;
-  if (pos !== "other") {
-    match = await deps.resolveByLemma(lookup, pos, reading);
-  } else {
+  if (pos === "other") {
     const results = await deps.search(lookup, 1);
     match = results.length > 0 ? results[0] : null;
+  } else {
+    match = await deps.resolveByLemma(lookup, pos, reading);
   }
   if (token.isCancellationRequested || match === null) return undefined;
   const word = await deps.getWord(match.id);

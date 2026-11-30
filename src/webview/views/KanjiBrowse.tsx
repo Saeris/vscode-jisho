@@ -136,13 +136,14 @@ const KanjiList = ({
     />
   );
 
-  if (isPending)
+  if (isPending) {
     return (
       <>
         {header}
         <p className={styles.note}>Loading…</p>
       </>
     );
+  }
   return (
     <>
       {header}

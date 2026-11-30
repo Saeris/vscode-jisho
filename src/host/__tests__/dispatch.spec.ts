@@ -5,6 +5,7 @@ import type { Remote } from "../remote";
 
 // Only `openSettings`/`copyText` touch the vscode API, and neither is exercised here — but the
 // module imports it at load, so it needs to resolve.
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   commands: { executeCommand: () => undefined },
   env: { clipboard: { writeText: async () => undefined } },
@@ -12,13 +13,14 @@ vi.mock("vscode", () => ({
 }));
 
 // `timed` writes to a vscode LogOutputChannel; the timing is not the subject here.
-vi.mock("../log", () => ({
+vi.mock(import("../log"), () => ({
   timed: async <T>(_label: string, fn: () => Promise<T>): Promise<T> => fn()
 }));
 
 // The tokenizer is the expensive dependency this module exists to gate, so it is the boundary:
 // a real `segment()` would load a 12MB dictionary and make these tests about IPADIC.
 const segmentMock = vi.fn<(text: string) => Promise<SegmentDto[]>>();
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../tokenizer", () => ({
   segment: async (text: string) => segmentMock(text),
   contentSegmentCount: (segs: SegmentDto[]) =>

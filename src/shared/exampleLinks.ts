@@ -139,4 +139,4 @@ export const parseExampleMarkup = (markup: string): ExamplePart[] => {
  * consumer that only knows about ruby prints half the markup and looks like it worked.
  */
 export const exampleText = (markup: string): string =>
-  stripRubyText(markup.replace(LINK, "$1"));
+  stripRubyText(markup.replaceAll(LINK, "$1"));

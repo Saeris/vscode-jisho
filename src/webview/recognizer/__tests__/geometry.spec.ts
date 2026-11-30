@@ -74,7 +74,7 @@ describe("extractFeatures", () => {
     ];
     const out = extractFeatures(stroke, 20);
     expect(out[0][0]).toEqual([0, 0]);
-    expect(out[0][out[0].length - 1]).toEqual([100, 0]);
+    expect(out[0].at(-1)).toEqual([100, 0]);
   });
 
   it("resamples a long stroke to roughly interval-spaced points", () => {

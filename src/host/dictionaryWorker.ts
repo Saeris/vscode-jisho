@@ -47,16 +47,18 @@ const serialize = (error: unknown): SerializedError => {
       found: error.found
     };
   }
-  if (error instanceof Error)
+  if (error instanceof Error) {
     return { name: error.name, message: error.message, stack: error.stack };
+  }
   return { name: "Error", message: String(error) };
 };
 
 const main = async (): Promise<void> => {
   const port = parentPort;
   if (!port) throw new Error("dictionaryWorker must run as a worker thread");
-  if (!isBoot(workerData))
+  if (!isBoot(workerData)) {
     throw new Error("dictionaryWorker needs { kind, path }");
+  }
   const { kind, path } = workerData;
   const reply = (message: WorkerReply): void => port.postMessage(message);
 
@@ -84,7 +86,9 @@ const main = async (): Promise<void> => {
         }
         const method: unknown = Reflect.get(target, request.method);
         if (typeof method !== "function") {
-          throw new Error(`The dictionary has no method "${request.method}".`);
+          throw new TypeError(
+            `The dictionary has no method "${request.method}".`
+          );
         }
         const value: unknown = await Reflect.apply(
           method,

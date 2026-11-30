@@ -82,8 +82,9 @@ export const formRows = (group: RegionalGroupDto): FormRow[] => {
     const strokes = group.strokes[column] ?? null;
     if (held) {
       held.columns.push(column);
-      if (strokes !== null && !held.strokes.includes(strokes))
+      if (strokes !== null && !held.strokes.includes(strokes)) {
         held.strokes.push(strokes);
+      }
       continue;
     }
     rows.push({

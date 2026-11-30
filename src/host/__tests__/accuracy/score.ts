@@ -58,8 +58,9 @@ const findWord = async (
 ): Promise<FoundSegment | null> => {
   const segments = await segment(sentence);
   const exact = segments.find((s) => s.surface === surface);
-  if (exact)
+  if (exact) {
     return { lemma: exact.lemma, pos: exact.pos, reading: exact.reading };
+  }
   // Overlapping segment: gold contains the segment (conjugation split off) or segment contains gold
   // (conjugation/する folded in). Rank by how close the surfaces are in length; ties → shorter.
   const overlapping = segments

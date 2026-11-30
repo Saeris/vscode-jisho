@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { benchObserved } from "deoptkit/bench";
-import { describe, it } from "vite-plus/test";
+import { describe, it, expect } from "vite-plus/test";
 import { against, baselineFor } from "./baseline";
 import { segment } from "../src/host/tokenizer";
 import { japaneseRuns, stripRuby } from "../src/host/hover";

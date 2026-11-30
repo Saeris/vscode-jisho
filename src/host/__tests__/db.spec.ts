@@ -509,8 +509,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const nihongo = word!.kana.find((k) => k.text === "にほんご");
     expect(nihongo?.pitchAccents.length).toBeGreaterThan(0);
     // Every reading exposes a number[] (possibly empty), never undefined.
-    for (const k of word!.kana)
+    for (const k of word!.kana) {
       expect(Array.isArray(k.pitchAccents)).toBe(true);
+    }
   });
 
   // ── Example sentences (M6) ────────────────────────────────────────────────
@@ -553,8 +554,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     // source='tanaka' — a regression pulling pool rows into the inline list would blow past 3.
     const [top] = await dict.search("見る");
     const word = await dict.getWord(top.id);
-    for (const s of word!.senses)
+    for (const s of word!.senses) {
       expect(s.sentences.length).toBeLessThanOrEqual(3);
+    }
   });
 
   test("stores the Tatoeba example pool separately from the inline set (F1)", async () => {
@@ -720,8 +722,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
       // non-decreasing (more frequent first).
       if (cur.common === prev.common) {
         if (prev.rank === null) expect(cur.rank).toBeNull();
-        else if (cur.rank !== null)
+        else if (cur.rank !== null) {
           expect(cur.rank).toBeGreaterThanOrEqual(prev.rank);
+        }
       }
     }
   });
@@ -829,8 +832,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const [learn] = await dict.getRegionalForms("学");
     expect(learn?.japaneseMeanings).toContain("study");
     expect(learn?.kanjiLinks).toContain("學");
-    for (const literal of learn?.kanjiLinks ?? [])
+    for (const literal of learn?.kanjiLinks ?? []) {
       await expect(dict.getKanji(literal)).resolves.not.toBeNull();
+    }
   });
 
   test("carries the group's meanings in Chinese from the page that defines them", async () => {
@@ -1057,7 +1061,7 @@ const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
 describeIfDbForLinks("example annotation accuracy", () => {
   const TOKEN = /\[([^\]]+)\]\(([a-z]+):(\d*)\)/gu;
   const stripRuby = (s: string): string =>
-    s.replace(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
+    s.replaceAll(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
 
   /** Every annotated token in the corpus: surface, POS code, and entry id (empty when unlinked). */
   const tokens = async (): Promise<
@@ -1176,7 +1180,7 @@ describeIfDbForLinks("example annotation accuracy", () => {
     let annotated = 0;
     let total = 0;
     for (const r of rows) {
-      total += stripRuby(r.ja_furigana.replace(TOKEN, "$1")).length;
+      total += stripRuby(r.ja_furigana.replaceAll(TOKEN, "$1")).length;
       for (const m of r.ja_furigana.matchAll(TOKEN)) {
         annotated += stripRuby(m[1]).length;
       }

@@ -61,19 +61,19 @@ const sanitizeLine = (line: string): string => {
   let out = line;
   // 1. Any script URL down to its bundle-relative path. Both the encoded (`c%3A/`) and decoded
   //    (`c:/`) forms appear depending on how the runtime rendered the frame.
-  out = out.replace(
+  out = out.replaceAll(
     /(?:https?:\/\/[^\s)]*?vscode-(?:resource|cdn)[^\s)]*?|file:\/\/\/[^\s)]*?)\/(dist\/)?((?:webview|host)\/[\w.-]+(?::\d+:\d+)?)/gu,
     "$2"
   );
   // 2. A home directory anywhere else in the line — an error message quoting a path, a frame the
   //    rule above did not match. Windows, macOS and Linux shapes.
-  out = out.replace(
+  out = out.replaceAll(
     /(?:[A-Za-z]:\\Users\\[^\\\s)]+|\/(?:Users|home)\/[^/\s)]+)/gu,
     "~"
   );
   // 3. Whatever remains of an absolute extension path, which carries no useful signal once the
   //    version is already in the environment table.
-  out = out.replace(/[^\s)]*[/\\]extensions[/\\][\w.-]+[/\\]/gu, "");
+  out = out.replaceAll(/[^\s)]*[/\\]extensions[/\\][\w.-]+[/\\]/gu, "");
   return out;
 };
 
@@ -117,8 +117,9 @@ const collapseRuns = (frames: string[]): string[] => {
       name !== undefined &&
       i + run < frames.length &&
       frameFunction(frames[i + run]) === name
-    )
+    ) {
       run++;
+    }
     out.push(run > 1 ? `${frames[i]} (×${run})` : frames[i]);
     i += run;
   }
@@ -237,8 +238,9 @@ export const issueUrl = (
     `${base}?labels=bug&title=${encodeURIComponent(safeTitle)}&body=${encodeURIComponent(issueBody(r))}`;
 
   let candidate = build(report);
-  if (candidate.length <= URL_BUDGET)
+  if (candidate.length <= URL_BUDGET) {
     return { url: candidate, overBudget: false };
+  }
 
   // 1. Drop the settings diff.
   let trimmed: IssueReport = {
@@ -246,8 +248,9 @@ export const issueUrl = (
     diagnostics: { ...report.diagnostics, settings: [] }
   };
   candidate = build(trimmed);
-  if (candidate.length <= URL_BUDGET)
+  if (candidate.length <= URL_BUDGET) {
     return { url: candidate, overBudget: false };
+  }
 
   // 2. Shorten the stack hard.
   if (trimmed.error) {
@@ -259,8 +262,9 @@ export const issueUrl = (
       }
     };
     candidate = build(trimmed);
-    if (candidate.length <= URL_BUDGET)
+    if (candidate.length <= URL_BUDGET) {
       return { url: candidate, overBudget: false };
+    }
   }
 
   // 3. Out of room. A blank form plus a clipboard paste beats a report missing its evidence.

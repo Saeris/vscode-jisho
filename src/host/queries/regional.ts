@@ -103,10 +103,11 @@ const parseBlocks = (json: string): NoteBlock[] => {
     if (typeof block !== "object" || block === null) return [];
     const kind = stringOf(block, "kind");
     const text = stringOf(block, "text") ?? "";
-    if (kind === "paragraph")
+    if (kind === "paragraph") {
       return [{ kind, text, indent: Reflect.get(block, "indent") === true }];
+    }
     if (kind === "label") return [{ kind, text }];
-    if (kind === "list")
+    if (kind === "list") {
       return [
         {
           kind,
@@ -114,6 +115,7 @@ const parseBlocks = (json: string): NoteBlock[] => {
           items: parseItems(Reflect.get(block, "items"))
         }
       ];
+    }
     return [];
   });
 };
@@ -270,7 +272,8 @@ export const browseRegionalGroups = async (
   const readings = new Map(
     kanji.map((row) => [row.literal, japaneseReading(row)])
   );
-  for (const group of groups)
+  for (const group of groups) {
     group.readings[3] = readings.get(group.chars[3] ?? "") ?? null;
+  }
   return groups;
 };

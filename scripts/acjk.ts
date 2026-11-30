@@ -45,7 +45,7 @@ export type Position =
 /** Ideographic Description Characters — layout markers carrying no stroke data. */
 const isIdc = (ch: string): boolean => {
   const cp = ch.codePointAt(0) ?? 0;
-  return cp >= 0x2ff0 && cp <= 0x2fff;
+  return cp >= 0x2f_f0 && cp <= 0x2f_ff;
 };
 
 /**

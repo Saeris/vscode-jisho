@@ -88,30 +88,34 @@ export const RadicalPicker = ({
       </div>
 
       <div className={styles.matches} lang="ja">
-        {!hasSelection ? (
-          <p className={styles.hint}>Select radicals to find kanji.</p>
-        ) : data && data.matches.length === 0 ? (
-          <p className={styles.hint}>No kanji match this combination.</p>
-        ) : (
-          (data?.matches ?? []).map((k) => (
-            <Button
-              key={k.literal}
-              className={styles.match}
-              onPress={() => onOpenKanji(k.literal)}
-              aria-label={`Open ${k.literal}: ${k.meaningPreview}`}
-            >
-              <span className={styles.matchLiteral} lang="ja">
-                {k.literal}
-              </span>
-              {/* The meaning was already on the wire and already in the aria-label — it was just
+        {hasSelection ? (
+          data && data.matches.length === 0 ? (
+            <p className={styles.hint}>No kanji match this combination.</p>
+          ) : (
+            (data?.matches ?? []).map((k) => (
+              <Button
+                key={k.literal}
+                className={styles.match}
+                onPress={() => onOpenKanji(k.literal)}
+                aria-label={`Open ${k.literal}: ${k.meaningPreview}`}
+              >
+                <span className={styles.matchLiteral} lang="ja">
+                  {k.literal}
+                </span>
+                {/* The meaning was already on the wire and already in the aria-label — it was just
                   never shown. A wall of bare characters makes the reader open each one to find out
                   what it is; the meaning under the glyph is what makes the list scannable, and it
                   matches the Similar kanji tiles on the detail page. */}
-              {k.meaningPreview ? (
-                <span className={styles.matchMeaning}>{k.meaningPreview}</span>
-              ) : null}
-            </Button>
-          ))
+                {k.meaningPreview ? (
+                  <span className={styles.matchMeaning}>
+                    {k.meaningPreview}
+                  </span>
+                ) : null}
+              </Button>
+            ))
+          )
+        ) : (
+          <p className={styles.hint}>Select radicals to find kanji.</p>
         )}
       </div>
     </div>

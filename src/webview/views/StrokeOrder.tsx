@@ -49,8 +49,11 @@ export const StrokeOrder = ({
   // page can actually exist — a Kanjidic entry wins; otherwise preselect it in the radical picker.
   const openPart = async (part: string): Promise<void> => {
     const kanji = await queryClient.fetchQuery(kanjiQuery(part));
-    if (kanji !== null) onOpenKanji(part);
-    else onFindByPart([part]);
+    if (kanji === null) {
+      onFindByPart([part]);
+    } else {
+      onOpenKanji(part);
+    }
   };
 
   return (

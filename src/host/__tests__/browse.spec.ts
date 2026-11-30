@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test, beforeAll, afterAll } from "vite-plus/test";
+import {
+  describe,
+  expect,
+  test,
+  beforeAll,
+  afterAll,
+  it
+} from "vite-plus/test";
 import { Dictionary } from "../db";
 import { liveWordCounts } from "../queries/browse";
 import { SqliteStore } from "../store";
@@ -77,7 +84,7 @@ describeIfDb("browse by classifier", () => {
     for (const r of rows) {
       expect(r.id).not.toBe("");
       expect(r.headword).not.toBe("");
-      expect(typeof r.common).toBe("boolean");
+      expect(r.common).toBeTypeOf("boolean");
     }
   });
 

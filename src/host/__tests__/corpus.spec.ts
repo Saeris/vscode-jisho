@@ -44,7 +44,7 @@ describe("tokenizer over a real corpus — invariants", () => {
     // surfaced by this very corpus — but it only affects mixed-script prose with foreign words, and
     // no Japanese character is lost. We assert the Japanese content is intact; the space handling is
     // recorded in docs/specs/08 as a known gap rather than pinned as correct.
-    const noSpace = (s: string): string => s.replace(/\s+/gu, "");
+    const noSpace = (s: string): string => s.replaceAll(/\s+/gu, "");
     for (const line of allText) {
       const segments = await segment(line);
       const joined = segments.map((s) => s.surface).join("");

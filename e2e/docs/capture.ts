@@ -120,14 +120,15 @@ export const captureBothThemes = async (
     // Re-assert the width per theme: a theme change re-renders the workbench, and the two passes
     // laying out at different widths is exactly how the light and dark radical-picker captures
     // ended up scrolled to different positions.
-    if (docSidebarWidth !== undefined)
+    if (docSidebarWidth !== undefined) {
       await widenSidebar(vscode.window, docSidebarWidth);
+    }
     const target = await prepare(theme);
     await settle(vscode.window, !keepPointer);
     const path = join(IMAGE_DIR, `${name}-${theme}.png`);
-    if (isRegion(target))
+    if (isRegion(target)) {
       await target.page.screenshot({ path, clip: target.clip });
-    else await target.screenshot({ path });
+    } else await target.screenshot({ path });
   }
 };
 
@@ -164,7 +165,7 @@ export const widenSidebar = async (
   await window.mouse.up();
   await expect
     .poll(async () => Math.round((await bar.boundingBox())?.width ?? 0), {
-      timeout: 5_000
+      timeout: 5000
     })
     .toBeGreaterThanOrEqual(width - 4);
 };
@@ -268,8 +269,9 @@ export const scrollToTop = async (element: Locator): Promise<void> => {
       if (
         (overflowY === "auto" || overflowY === "scroll") &&
         scroller.scrollHeight > scroller.clientHeight
-      )
+      ) {
         break;
+      }
       scroller = scroller.parentElement;
     }
     if (!scroller) {

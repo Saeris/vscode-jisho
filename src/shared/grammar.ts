@@ -559,11 +559,11 @@ export const FORM_NOTES: Record<string, GrammarNote | undefined> = {
 
 /** An example with its ruby markup resolved to plain text: `{本|ほん} を` → `本 を`. */
 export const exampleSurface = (ja: string): string =>
-  ja.replace(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
+  ja.replaceAll(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
 
 /** The same example as its full kana reading: `{本|ほん} を` → `ほん を`. */
 export const exampleReading = (ja: string): string =>
-  ja.replace(/\{[^|{}]+\|([^{}]+)\}/gu, "$1");
+  ja.replaceAll(/\{[^|{}]+\|([^{}]+)\}/gu, "$1");
 
 /**
  * Render a note as hover Markdown, sharing the word hover's visual language so a grammar hover and a

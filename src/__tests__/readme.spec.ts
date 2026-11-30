@@ -93,8 +93,9 @@ describe("rEADME settings table", () => {
       // quotes, everything else stringifies as itself.
       const expected =
         typeof actual === "string" ? actual : JSON.stringify(actual);
-      if (row !== expected)
+      if (row !== expected) {
         wrong.push(`${key}: README=${row} manifest=${expected}`);
+      }
     }
     expect(wrong).toEqual([]);
   });

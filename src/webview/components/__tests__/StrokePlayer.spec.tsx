@@ -20,7 +20,7 @@ const strokes = (): SVGPathElement[] => [
 /** A stroke's dash offset as a number, whatever form the engine reports it in. */
 const dashOffset = (path: SVGPathElement): number =>
   Number.parseFloat(
-    getComputedStyle(path).strokeDashoffset.replace(/^calc\(|px\)?$/g, "")
+    getComputedStyle(path).strokeDashoffset.replaceAll(/^calc\(|px\)?$/g, "")
   );
 
 /** How many strokes are FULLY drawn (offset pulled all the way to 0). */

@@ -15,39 +15,35 @@ interface MoreExamplesProps {
  * tagged to a specific sense are grouped under that sense's gloss; the rest fall under a general
  * word-level section. Each sentence renders build-time furigana (stored as `{漢字|かんじ}` ruby).
  */
-export const MoreExamples = ({ id }: MoreExamplesProps): React.ReactElement => {
-  return (
-    <DetailView
-      query={useQuery(moreExamplesQuery(id))}
-      empty="No additional examples for this word."
-      isEmpty={(data) =>
-        data.senses.length === 0 && data.wordLevel.length === 0
-      }
-    >
-      {(data) => (
-        <>
-          <h1 className={styles.title}>
-            Examples for <span lang="ja">{data.headword}</span>
-          </h1>
-          {data.senses.map((group, i) => (
-            // eslint-disable-next-line react/no-array-index-key -- groups are positional, sense order
-            <SenseGroup key={i} group={group} />
-          ))}
-          {data.wordLevel.length > 0 ? (
-            <section className={styles.group}>
-              {/* Only label the word-level pool as "more" when senses were shown above it, so a
+export const MoreExamples = ({ id }: MoreExamplesProps): React.ReactElement => (
+  <DetailView
+    query={useQuery(moreExamplesQuery(id))}
+    empty="No additional examples for this word."
+    isEmpty={(data) => data.senses.length === 0 && data.wordLevel.length === 0}
+  >
+    {(data) => (
+      <>
+        <h1 className={styles.title}>
+          Examples for <span lang="ja">{data.headword}</span>
+        </h1>
+        {data.senses.map((group, i) => (
+          // eslint-disable-next-line react/no-array-index-key -- groups are positional, sense order
+          <SenseGroup key={i} group={group} />
+        ))}
+        {data.wordLevel.length > 0 ? (
+          <section className={styles.group}>
+            {/* Only label the word-level pool as "more" when senses were shown above it, so a
                     word with no sense-tagged examples doesn't get a redundant header. */}
-              {data.senses.length > 0 ? (
-                <h2 className={styles.groupHead}>More examples</h2>
-              ) : null}
-              <SentenceList sentences={data.wordLevel} />
-            </section>
-          ) : null}
-        </>
-      )}
-    </DetailView>
-  );
-};
+            {data.senses.length > 0 ? (
+              <h2 className={styles.groupHead}>More examples</h2>
+            ) : null}
+            <SentenceList sentences={data.wordLevel} />
+          </section>
+        ) : null}
+      </>
+    )}
+  </DetailView>
+);
 
 const SenseGroup = ({
   group

@@ -121,9 +121,10 @@ const decoratedSpans = async (text: string): Promise<number> => {
   await win.locator(".editor-group-container").first().click();
   await win.keyboard.press("ControlOrMeta+Home");
   const line = win.locator(".view-line").filter({ hasText: text }).first();
-  if ((await line.count()) === 0)
+  if ((await line.count()) === 0) {
     for (let page = 0; page < 10 && (await line.count()) === 0; page++)
-      await win.keyboard.press("PageDown");
+      {await win.keyboard.press("PageDown");}
+  }
   await line.waitFor();
   return line.evaluate(
     (el) => el.querySelectorAll('[class*="TextEditorDecorationType"]').length

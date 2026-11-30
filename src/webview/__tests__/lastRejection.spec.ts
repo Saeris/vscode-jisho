@@ -15,7 +15,7 @@ import {
 describe("unhandled rejection recorder", () => {
   beforeEach(() => {
     clearLastRejection();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockReturnValue(undefined);
   });
 
   afterEach(() => {

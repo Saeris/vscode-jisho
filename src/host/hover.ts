@@ -70,7 +70,7 @@ export interface RubyStripped {
 const RUBY = /\{((?:\\.|[^|{}\n])+)\|((?:\\.|[^{}\n])*)\}/g;
 
 /** Undo mirrordown's `\x` escapes (`\|` → `|`, `\\` → `\`) in an extracted base/reading. */
-const unescape = (s: string): string => s.replace(/\\(.)/g, "$1");
+const unescape = (s: string): string => s.replaceAll(/\\(.)/g, "$1");
 
 /**
  * Inline markdown emphasis/marker runs that wrap Japanese but are not part of it. Order matters: the

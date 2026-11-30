@@ -36,11 +36,9 @@ const stubFetch = (overrides: Record<string, Response> = {}): void => {
         })
     };
     const override = overrides[url];
-    if (override) return Promise.resolve(override);
+    if (override) return override;
     const route = routes[url];
-    return Promise.resolve(
-      route ? route() : new Response(null, { status: 404 })
-    );
+    return route ? route() : new Response(null, { status: 404 });
   });
 };
 

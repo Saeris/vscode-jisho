@@ -21,9 +21,9 @@ const setup = async () => {
     postMessage: (m: unknown) => {
       // The bridge announces `webviewReady` at load; keep `posted` as requests only so tests can
       // index them positionally.
-      if ((m as { type?: string }).type === "webviewReady")
+      if ((m as { type?: string }).type === "webviewReady") {
         notifications.push(m);
-      else posted.push(m);
+      } else posted.push(m);
     }
   }));
   vi.stubGlobal("window", {

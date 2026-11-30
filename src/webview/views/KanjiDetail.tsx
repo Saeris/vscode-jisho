@@ -80,22 +80,22 @@ const KanjiBody = ({
         </span>
       </CopyButton>
       <div className={styles.badges}>
-        {kanji.strokeCount !== null ? (
+        {kanji.strokeCount === null ? null : (
           <Badge kind="pos">{kanji.strokeCount} strokes</Badge>
-        ) : null}
-        {kanji.grade !== null ? (
+        )}
+        {kanji.grade === null ? null : (
           <Badge kind="pos" title="School grade">
             grade {kanji.grade}
           </Badge>
-        ) : null}
-        {kanji.jlpt !== null ? (
+        )}
+        {kanji.jlpt === null ? null : (
           <Badge kind="common">JLPT N{kanji.jlpt}</Badge>
-        ) : null}
-        {kanji.frequency !== null ? (
+        )}
+        {kanji.frequency === null ? null : (
           <Badge kind="misc" title="Newspaper frequency rank">
             freq #{kanji.frequency}
           </Badge>
-        ) : null}
+        )}
         <WaniKaniLink term={kanji.literal} />
       </div>
     </div>

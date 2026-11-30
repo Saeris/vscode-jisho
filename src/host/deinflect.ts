@@ -396,24 +396,31 @@ export const deinflect = (query: string): string[] => {
  */
 const codeMatchesCondition = (cond: Condition, code: string): boolean => {
   switch (cond) {
-    case "v1":
+    case "v1": {
       return code === "v1" || code.startsWith("v1-");
-    case "v5":
+    }
+    case "v5": {
       return code.startsWith("v5");
-    case "vk":
+    }
+    case "vk": {
       return code === "vk";
-    case "vs":
+    }
+    case "vs": {
       return code.startsWith("vs"); // vs, vs-i, vs-c, vs-s
-    case "vz":
+    }
+    case "vz": {
       return code === "vz";
-    case "adj-i":
+    }
+    case "adj-i": {
       return code === "adj-i" || code === "adj-ix";
+    }
     case "-ます":
     case "-て":
     case "-た":
     case "-ない":
-    case "-ば":
+    case "-ば": {
       return false; // intermediate conditions never validate against an entry
+    }
   }
 };
 

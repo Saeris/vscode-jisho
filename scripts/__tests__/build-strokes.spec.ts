@@ -330,8 +330,8 @@ describe("shipped stroke SVG filenames", () => {
     // WHY: dropping the compat files must not strand the 37 compat literals Kanjidic carries — the
     // host normalizes so they land on the unified drawing. Codepoints are built by escape, never
     // pasted: the two glyphs are identical on sight, so an editor that normalizes would gut this.
-    const compat = String.fromCodePoint(0xfa47); // CJK COMPATIBILITY IDEOGRAPH-FA47
-    const unified = String.fromCodePoint(0x6f22); // 漢
+    const compat = String.fromCodePoint(0xfa_47); // CJK COMPATIBILITY IDEOGRAPH-FA47
+    const unified = String.fromCodePoint(0x6f_22); // 漢
     expect(compat.normalize("NFC")).toBe(unified);
     expect(existsSync(join(dir, `${unified}.svg`))).toBe(true);
     // readdir, not existsSync: a normalizing filesystem RESOLVES the compat name to the

@@ -15,7 +15,7 @@
 import { lazy } from "../shared/lazy";
 
 const synth: SpeechSynthesis | undefined =
-  typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  typeof window === "undefined" ? undefined : window.speechSynthesis;
 
 /**
  * Higher-quality Japanese voices, most-preferred first, matched by substring against the voice

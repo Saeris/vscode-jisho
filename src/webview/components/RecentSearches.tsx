@@ -63,9 +63,9 @@ export const RecentSearches = ({
             <span className={styles.headword} lang="ja">
               {item.headword}
             </span>
-            {item.query !== item.headword ? (
+            {item.query === item.headword ? null : (
               <span className={styles.query}>{item.query}</span>
-            ) : null}
+            )}
           </ListBoxItem>
         )}
       </ListBox>

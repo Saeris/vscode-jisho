@@ -62,7 +62,7 @@ describe("tag search field", () => {
     const selected = (): string | null =>
       screen
         .getAllByRole("menuitem")
-        .find((o) => o.hasAttribute("data-focused"))?.textContent ?? null;
+        .find((o) => Object.hasOwn(o.dataset, "focused"))?.textContent ?? null;
 
     expect(selected()).toBe("N5#jlpt-n5");
     await userEvent.keyboard("{ArrowDown}");
@@ -161,7 +161,7 @@ describe("tag search field", () => {
     let shown = "";
     for (const draft of [...drafts, committed]) {
       if (shown !== "") {
-        await userEvent.keyboard("{Backspace>" + shown.length + "/}");
+        await userEvent.keyboard(`{Backspace>${shown.length}/}`);
       }
       await userEvent.keyboard(draft);
       shown = draft;

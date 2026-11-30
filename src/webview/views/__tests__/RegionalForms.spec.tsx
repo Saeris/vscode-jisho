@@ -198,12 +198,13 @@ const GROUPS: Record<string, RegionalGroupDto[]> = {
 
 // The clipboard write goes through the host; the test is about WHAT the chart hands it.
 const copied: string[] = [];
-vi.mock("../../bridge", () => ({
+vi.mock(import("../../bridge"), () => ({
   copyText: async (text: string) => {
     copied.push(text);
   }
 }));
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   regionalFormsQuery: (literal: string) => ({
     queryKey: ["regionalForms", literal],
@@ -481,7 +482,7 @@ describe("the Regional forms view", () => {
     const note = (await screen.findByText(/^Simplified from/u)).closest(
       "blockquote"
     );
-    if (!(note instanceof HTMLElement)) throw new Error("no note");
+    if (!(note instanceof HTMLElement)) throw new TypeError("no note");
     expect(
       within(note)
         .getAllByRole("link")

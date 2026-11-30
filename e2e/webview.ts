@@ -61,8 +61,9 @@ export const hoverEditorWord = async (
       await expect(hover).toBeVisible({ timeout: attempt === 0 ? 8000 : 3000 });
       return hover;
     } catch {
-      if (attempt === 4)
+      if (attempt === 4) {
         throw new Error(`hover never appeared for "${contains}"`);
+      }
     }
   }
   return hover;

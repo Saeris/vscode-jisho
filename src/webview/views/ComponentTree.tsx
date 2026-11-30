@@ -23,32 +23,30 @@ interface ComponentTreeProps {
 export const ComponentTree = ({
   literal,
   onOpenKanji
-}: ComponentTreeProps): React.ReactElement => {
-  return (
-    <DetailView
-      query={useQuery(componentTreeQuery(literal))}
-      empty="No component breakdown for this kanji."
-      above={
-        <h1 className={styles.title}>
-          <span lang="ja">{literal}</span> component tree
-        </h1>
-      }
-    >
-      {(data) => (
-        // The root itself is the kanji we're on, so render its children as the top level.
-        <ul className={styles.tree}>
-          {data.children.map((child, i) => (
-            <TreeNode
-              key={`${child.literal}-${i}`}
-              node={child}
-              onOpenKanji={onOpenKanji}
-            />
-          ))}
-        </ul>
-      )}
-    </DetailView>
-  );
-};
+}: ComponentTreeProps): React.ReactElement => (
+  <DetailView
+    query={useQuery(componentTreeQuery(literal))}
+    empty="No component breakdown for this kanji."
+    above={
+      <h1 className={styles.title}>
+        <span lang="ja">{literal}</span> component tree
+      </h1>
+    }
+  >
+    {(data) => (
+      // The root itself is the kanji we're on, so render its children as the top level.
+      <ul className={styles.tree}>
+        {data.children.map((child, i) => (
+          <TreeNode
+            key={`${child.literal}-${i}`}
+            node={child}
+            onOpenKanji={onOpenKanji}
+          />
+        ))}
+      </ul>
+    )}
+  </DetailView>
+);
 
 const TreeNode = ({
   node,

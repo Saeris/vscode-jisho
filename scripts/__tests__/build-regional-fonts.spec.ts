@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import subsetFont from "subset-font";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 import {
   charsPerFont,
   readSfntNames,
@@ -27,7 +27,7 @@ const sfnt = (names: Record<number, string>): Buffer => {
     const value = strings[index] ?? Buffer.alloc(0);
     name.writeUInt16BE(3, record); // Windows
     name.writeUInt16BE(1, record + 2); // Unicode BMP
-    name.writeUInt16BE(0x409, record + 4); // English (US)
+    name.writeUInt16BE(0x4_09, record + 4); // English (US)
     name.writeUInt16BE(id, record + 6);
     name.writeUInt16BE(value.length, record + 8);
     name.writeUInt16BE(offset, record + 10);
@@ -42,7 +42,7 @@ const sfnt = (names: Record<number, string>): Buffer => {
     ["name", name]
   ];
   const directory = Buffer.alloc(12 + tables.length * 16);
-  directory.writeUInt32BE(0x4f54544f, 0); // 'OTTO'
+  directory.writeUInt32BE(0x4f_54_54_4f, 0); // 'OTTO'
   directory.writeUInt16BE(tables.length, 4);
   let at = directory.length;
   for (const [index, [tag, table]] of tables.entries()) {

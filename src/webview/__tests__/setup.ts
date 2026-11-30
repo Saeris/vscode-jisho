@@ -11,7 +11,7 @@ import { cleanup, configure } from "@testing-library/react";
  *
  * 5s can't mask a broken assertion — a view that never resolves still fails, just later.
  */
-configure({ asyncUtilTimeout: 5_000 });
+configure({ asyncUtilTimeout: 5000 });
 
 /**
  * Unmount rendered components between tests.

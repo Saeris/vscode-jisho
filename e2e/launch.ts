@@ -20,12 +20,11 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { type Browser, type Page, chromium } from "@playwright/test";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = join(import.meta.dirname, "..");
 /**
  * PINNED, not "stable". `downloadAndUnzipVSCode("stable")` re-resolves on every run, so a VS Code
  * release silently swaps the binary (and re-downloads 224MB) under a suite that was green an hour
@@ -35,7 +34,7 @@ const VSCODE_VERSION = "1.145.2";
 // A deliberately uncommon port. NOT 9229 (Node's default inspector) or 9222 (Chrome's default) —
 // attaching to a port some other process already owns risks driving/closing the user's real editor
 // or a debug session. We additionally verify the endpoint is OUR spawned process before using it.
-export const DEBUG_PORT = 39871;
+export const DEBUG_PORT = 39_871;
 
 /**
  * The two stock themes the capture suites audit against. Both ship in every VS Code install, so no
@@ -192,8 +191,9 @@ const assertPortFree = async (): Promise<void> => {
     }
   } catch (err) {
     // A connection error is the expected, good case: nothing is listening.
-    if (err instanceof Error && err.message.includes("already in use"))
+    if (err instanceof Error && err.message.includes("already in use")) {
       throw err;
+    }
   }
 };
 
@@ -246,7 +246,7 @@ const closeChatPanel = async (window: Page): Promise<void> => {
   // Selected by codicon class, not by accessible name: the name is localized, the icon is the
   // action's identity.
   await auxBar.locator(".codicon-auxiliarybar-close").first().click();
-  await auxBar.waitFor({ state: "hidden", timeout: 5_000 });
+  await auxBar.waitFor({ state: "hidden", timeout: 5000 });
 };
 
 /**
@@ -399,7 +399,7 @@ export const launchVSCode = async (
       for (const context of browser.contexts()) {
         for (const page of context.pages()) {
           try {
-            await page.waitForSelector(".monaco-workbench", { timeout: 2_000 });
+            await page.waitForSelector(".monaco-workbench", { timeout: 2000 });
             return page;
           } catch {
             // This page isn't the workbench (or isn't ready yet) — try the next / poll again.

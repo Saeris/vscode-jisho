@@ -91,6 +91,7 @@ const GROUPS: Record<string, RegionalGroupDto[]> = {
   ]
 };
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   regionalFormsQuery: (literal: string) => ({
     queryKey: ["regionalForms", literal],

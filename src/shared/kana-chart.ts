@@ -157,7 +157,7 @@ export const KANA_CHART: readonly KanaSection[] = [GOJUON, DAKUTEN, YOON];
  * stray space) passes through untouched.
  */
 export const toKatakana = (text: string): string =>
-  text.replace(/[ぁ-ゖ]/gu, (ch) =>
+  text.replaceAll(/[ぁ-ゖ]/gu, (ch) =>
     String.fromCodePoint((ch.codePointAt(0) ?? 0) + 0x60)
   );
 

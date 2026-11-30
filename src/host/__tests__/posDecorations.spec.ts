@@ -23,6 +23,7 @@ interface FakeEditor {
 
 const decorationTypes: { disposed: boolean }[] = [];
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     createTextEditorDecorationType: () => {
@@ -67,7 +68,7 @@ let segmentFails = false;
  * prose). Zero unless a test needs a pass long enough to be interrupted.
  */
 let segmentBlocksMs = 0;
-vi.mock("../tokenizer", () => ({
+vi.mock(import("../tokenizer"), () => ({
   segment: async (text: string) => {
     segmentCalls.push(text);
     if (segmentFails) throw new Error("tokenizer failed to build");
@@ -80,6 +81,7 @@ vi.mock("../tokenizer", () => ({
 }));
 
 const warnings: string[] = [];
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../log", () => ({
   log: () => ({ warn: (message: string) => warnings.push(message) })
 }));
@@ -118,7 +120,7 @@ describe("posDecorator debounce", () => {
     expect(refresh).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(150);
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledOnce();
 
     decorator.dispose();
   });

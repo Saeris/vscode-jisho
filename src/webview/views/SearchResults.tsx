@@ -361,7 +361,7 @@ export const SearchResults = ({
             first row of the list below, so it can be styled as the answer and the one beneath it
             can be labelled as fragments — and so the keyboard hand-off still finds it first, since
             those handlers look for `[role="option"]` across this whole container. */}
-        {fullMatch !== undefined ? (
+        {fullMatch === undefined ? null : (
           <ListBox
             aria-label="Full match"
             selectionMode="single"
@@ -391,7 +391,7 @@ export const SearchResults = ({
               </ListBoxItem>
             )}
           </ListBox>
-        ) : null}
+        )}
 
         {/* Only labelled for a multi-word query, where the results genuinely ARE fragments of what
             was typed. A plain lookup keeps its unlabelled ranked list. */}

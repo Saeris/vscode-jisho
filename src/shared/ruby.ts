@@ -23,7 +23,7 @@ export interface RubySpan {
 
 /** Katakana → hiragana, so readings compare against kana surfaces regardless of script. */
 export const toHiragana = (text: string): string =>
-  text.replace(/[ァ-ヶ]/g, (char) =>
+  text.replaceAll(/[ァ-ヶ]/g, (char) =>
     String.fromCodePoint((char.codePointAt(0) ?? 0) - 0x60)
   );
 
@@ -93,13 +93,13 @@ export const toRubyMarkdown = (surface: string, reading: string): string => {
  * text — index maps back to the original line, plus emphasis markers — that this does not need.
  */
 export const stripRubyText = (text: string): string =>
-  text.replace(
+  text.replaceAll(
     /\{((?:\\.|[^|{}\n])+)\|(?:\\.|[^{}\n])*\}/g,
     // The unescape only has work to do when the base actually carries a `\`, and it ran per match
     // regardless — 1.2% of profile ticks in the example path for a case that occurs in 0 of 133,570
     // corpus sentences. Guarding it keeps the mirrordown contract and skips the pass.
     (_, base: string) =>
-      base.includes("\\") ? base.replace(/\\(.)/g, "$1") : base
+      base.includes("\\") ? base.replaceAll(/\\(.)/g, "$1") : base
   );
 
 /** HTML ruby: `<ruby>食<rt>た</rt></ruby>べる`, same fallback behaviour. */

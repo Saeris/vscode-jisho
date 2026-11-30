@@ -125,7 +125,7 @@ export class NamesDictionary {
       out.push({
         id,
         headword,
-        reading: r.kanji !== null ? reading : "", // no separate reading line for kana-only names
+        reading: r.kanji === null ? "" : reading, // no separate reading line for kana-only names
         types:
           r.types_json === null
             ? []

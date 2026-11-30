@@ -26,7 +26,6 @@ import {
 import { createHash } from "node:crypto";
 import { finished, pipeline } from "node:stream/promises";
 import { Readable, Writable } from "node:stream";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { toHiragana, toRomaji } from "wanakana";
@@ -93,7 +92,7 @@ type SenseWithExamples = JMdictWord["sense"][number] & {
   examples?: JMdictExample[];
 };
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const OUT_DB = join(root, "assets", "jisho.db");
 const SCHEMA = join(root, "src", "data", "schema.sql");
 const NAMES_DB = join(root, "assets", "jisho-names.db");
@@ -304,7 +303,7 @@ const fetchRetrying = async (
     }
     // Exponential backoff: 2, 4, 8, then 16 s.
     await new Promise((resolve) =>
-      setTimeout(resolve, 2_000 * 2 ** (attempt - 1))
+      setTimeout(resolve, 2000 * 2 ** (attempt - 1))
     );
   }
 };
@@ -461,8 +460,9 @@ const fetchAssetJson = async <T>(
   const res = await fetchRetrying(asset.browser_download_url, {
     headers: { "User-Agent": "vscode-jisho-build" }
   });
-  if (!res.ok)
+  if (!res.ok) {
     throw new Error(`Download failed: ${res.status} ${res.statusText}`);
+  }
   const tgz = new Uint8Array(await res.arrayBuffer());
   const data: T = JSON.parse(extractSingleJsonFromTgz(tgz));
   return data;
@@ -966,8 +966,9 @@ const fetchJlptLevels = async (): Promise<Map<string, number>> => {
     const res = await fetchRetrying(`${JLPT_RAW_BASE}/${file}`, {
       headers: { "User-Agent": "vscode-jisho-build" }
     });
-    if (!res.ok)
+    if (!res.ok) {
       throw new Error(`JLPT ${file} → ${res.status} ${res.statusText}`);
+    }
     const text = await res.text();
     const lines = text.split(/\r?\n/);
     for (const line of lines.slice(1)) {
@@ -992,8 +993,9 @@ const fetchPitchAccents = async (): Promise<Map<string, number[]>> => {
   const res = await fetchRetrying(KANJIUM_ACCENTS_URL, {
     headers: { "User-Agent": "vscode-jisho-build" }
   });
-  if (!res.ok)
+  if (!res.ok) {
     throw new Error(`Kanjium accents → ${res.status} ${res.statusText}`);
+  }
   const text = await res.text();
   const map = new Map<string, number[]>();
   for (const line of text.split(/\r?\n/)) {
@@ -1006,7 +1008,7 @@ const fetchPitchAccents = async (): Promise<Map<string, number[]>> => {
     const reading = cols[1] === "" ? word : cols[1];
     // Strip (POS) annotations, then take the distinct integer mora positions in order.
     const positions: number[] = [];
-    for (const part of patternRaw.replace(/\([^)]*\)/g, "").split(",")) {
+    for (const part of patternRaw.replaceAll(/\([^)]*\)/g, "").split(",")) {
       const n = Number.parseInt(part.trim(), 10);
       if (!Number.isNaN(n) && !positions.includes(n)) positions.push(n);
     }
@@ -1402,8 +1404,9 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
   const kanjiGrades = new Map<string, number>();
   const japanStrokes = new Map<string, number>();
   for (const char of kanjidic.characters) {
-    if (char.misc.grade !== null)
+    if (char.misc.grade !== null) {
       kanjiGrades.set(char.literal, char.misc.grade);
+    }
     // Kanjidic2 requires at least one stroke count per character; the first is the accepted one.
     japanStrokes.set(char.literal, char.misc.strokeCounts[0]);
   }
@@ -1436,7 +1439,7 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
       frequencies.taiwan,
       frequencies.japan
     ];
-    for (const [position, region] of REGIONS.entries())
+    for (const [position, region] of REGIONS.entries()) {
       insRegionalForm.run(
         id,
         region,
@@ -1446,7 +1449,8 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
         readings[position],
         ranks[position]?.get(group.chars[position]) ?? null
       );
-    if (group.old !== undefined)
+    }
+    if (group.old !== undefined) {
       insRegionalForm.run(
         id,
         "old",
@@ -1456,6 +1460,7 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
         null,
         null
       );
+    }
   }
   // Wiktionary's notes (spec 22, phase 6) and meanings in Chinese, for every character a group writes.
   const insRegionalNote = db.prepare(
@@ -1493,7 +1498,7 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
   // reason (scripts/wiktionary.ts, EXPLAINED), and every reason a difference.
   const found = crossCheck(regionalGroups, wiktionary);
   const { differences, stale } = unexplained(found);
-  if (differences.length > 0 || stale.length > 0)
+  if (differences.length > 0 || stale.length > 0) {
     throw new Error(
       [
         "The regional grouping no longer matches its cross-check with Wiktionary (scripts/wiktionary.ts, EXPLAINED).",
@@ -1501,6 +1506,7 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
         ...stale.map((line) => `  explained, but no longer found: ${line}`)
       ].join("\n")
     );
+  }
   console.log(
     `  regional cross-check: ${found.split.length} pairs split and ${found.unconnected.length} groups unconnected, all explained`
   );
@@ -1773,20 +1779,20 @@ const POOL_POSITION_BASE = MAX_SENTENCES_PER_SENSE;
  */
 const FLOORS = {
   /** 22,624 common / ~218k full. */
-  entries: 18000,
+  entries: 18_000,
   /** 10,384 — Kanjidic, variant-independent. */
   kanjiCharacters: 9000,
   /** 22,429 (word, reading) rows. */
-  pitchRows: 18000,
+  pitchRows: 18_000,
   /** 24,207 rows, 1,945 of them Yencken-derived. */
-  similarRows: 20000,
+  similarRows: 20_000,
   /** 251 of 253 radicals classified (spec 04). */
   radicalPositions: 220,
   /** 65,903 tag rows over 173 codes (spec 15). */
-  senseTags: 55000,
+  senseTags: 55_000,
   /** 17,301 inline Tanaka + 116,269 Tatoeba pool. */
-  inlineSentences: 14000,
-  poolSentences: 90000,
+  inlineSentences: 14_000,
+  poolSentences: 90_000,
   /** 8,418 groups, 378 with an old form (2026-11-10) — variant-independent (spec 22). */
   regionalGroups: 7500,
   regionalOldForms: 320,
@@ -1798,7 +1804,7 @@ const FLOORS = {
   /** 6,801 of the groups' characters with meanings in Chinese (2026-11-13). */
   regionalMeanings: 6300,
   /** 743,538 names — the separate JMnedict build. */
-  names: 600000
+  names: 600_000
 };
 
 /** Rate floors, where a ratio is the meaningful signal rather than a count. */
@@ -1978,8 +1984,8 @@ const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
       // which block exact/whole-word matching on the bare word. Index a stripped variant too so
       // "water" matches 水 exactly.
       const stripped = gloss.text
-        .replace(/\s*\([^)]*\)/g, "")
-        .replace(/\s+/g, " ")
+        .replaceAll(/\s*\([^)]*\)/g, "")
+        .replaceAll(/\s+/g, " ")
         .trim();
       if (stripped !== "" && stripped !== gloss.text) {
         s.insTerm.run(
@@ -2161,9 +2167,9 @@ const makeResolver =
   (index: WordIndex): WordResolver =>
   (lemma, reading, pos, surface) => {
     const exact =
-      reading !== ""
-        ? index.byKanjiReading.get(`${lemma}\t${reading}`)
-        : undefined;
+      reading === ""
+        ? undefined
+        : index.byKanjiReading.get(`${lemma}\t${reading}`);
     const refs =
       exact ?? index.byKanji.get(lemma) ?? index.byReading.get(lemma);
     if (refs === undefined || refs.length === 0) return undefined;
@@ -2345,7 +2351,7 @@ const importKanji = (char: Kanjidic2Character, s: KanjiStmts): void => {
     }
   }
   const nanori = char.readingMeaning?.nanori ?? [];
-  const isCommon = char.misc.frequency !== null ? 1 : 0;
+  const isCommon = char.misc.frequency === null ? 0 : 1;
 
   s.insKanjiChar.run(
     char.literal,
@@ -2474,8 +2480,9 @@ const computeSimilarKanji = (
       }
 
       const score = jaccard * partFactor * strokeFactor;
-      if (score >= SIMILAR_KANJI_MIN_SCORE)
+      if (score >= SIMILAR_KANJI_MIN_SCORE) {
         scored.push({ literal: cand, score });
+      }
     }
 
     scored.sort((a, b) => b.score - a.score);
@@ -2495,8 +2502,9 @@ const fetchYencken = async (
   const res = await fetchRetrying(url, {
     headers: { "User-Agent": "vscode-jisho-build" }
   });
-  if (!res.ok)
+  if (!res.ok) {
     throw new Error(`Yencken ${url} → ${res.status} ${res.statusText}`);
+  }
   const lastModified = res.headers.get("last-modified") ?? "";
   const rows: YenckenRow = new Map();
   for (const line of (await res.text()).split("\n")) {

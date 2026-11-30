@@ -203,9 +203,9 @@ const send = async (
         }, ANSWER_TIMEOUT_MS);
     pending.set(request.requestId, (response) => {
       clearTimeout(timer);
-      if (response.type === "error")
+      if (response.type === "error") {
         reject(new HostError(response.message, response.code));
-      else resolve(response);
+      } else resolve(response);
     });
     vscode.postMessage(request);
   });

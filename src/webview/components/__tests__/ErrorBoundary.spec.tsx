@@ -12,6 +12,7 @@ import { ErrorBoundary } from "../ErrorBoundary";
 const reportCrash = vi.fn<(message: string, stack: string) => Promise<void>>(
   async () => undefined
 );
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../bridge", () => ({
   reportCrash: async (message: string, stack: string) =>
     reportCrash(message, stack)
@@ -34,7 +35,7 @@ describe("error boundary", () => {
   beforeEach(() => {
     // React logs a caught error to the console by design; the boundary logs its own too. Silenced
     // so a passing run is not full of red that means nothing.
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -96,7 +97,7 @@ describe("error boundary", () => {
       </ErrorBoundary>
     );
     fireEvent.click(screen.getByRole("button", { name: /report/i }));
-    expect(reportCrash).toHaveBeenCalledTimes(1);
+    expect(reportCrash).toHaveBeenCalledOnce();
     const [message, stack] = reportCrash.mock.calls[0];
     expect(message).toBe("Cannot read properties of undefined");
     expect(stack).not.toContain("drake");

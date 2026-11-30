@@ -13,14 +13,16 @@ const fakeTokenize = (
 ): { surface: string; details: string[] }[] => [
   { surface: text, details: ["名詞", "一般"] }
 ];
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("lindera-nodejs", () => ({
   loadDictionary: () => {
     builds++;
     // The failure a Lindera bump causes: a dictionary compiled for another format.
-    if (builds === 1)
+    if (builds === 1) {
       throw new Error(
         "Dictionary 'ipadic' has format version 1, but this build of Lindera reads format version 2."
       );
+    }
     return {};
   },
   loadUserDictionary: () => null,

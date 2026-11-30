@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 // tests assert that a failure is still reported rather than silently swallowed.
 const lines: string[] = [];
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     createOutputChannel: () => ({

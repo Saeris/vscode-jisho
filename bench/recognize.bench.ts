@@ -21,7 +21,7 @@
  * ±2 candidate window admits 863 of 2,213 patterns), not by how wobbly the strokes are.
  */
 import { benchObserved } from "deoptkit/bench";
-import { it, describe } from "vite-plus/test";
+import { it, describe, expect } from "vite-plus/test";
 import { against, baselineFor } from "./baseline";
 import { recognize } from "../src/webview/recognizer/index";
 import { refPatterns } from "../src/webview/recognizer/patterns";

@@ -146,8 +146,8 @@ const searchRungs = (view, ground) => {
     return min; // maximise the WORST pair
   };
   let best = { rungs: { ...RUNG }, s: score(RUNG) };
-  let cur = { ...best.rungs },
-    curS = best.s;
+  let cur = { ...best.rungs };
+  let curS = best.s;
   for (let step = 0; step < 4000; step++) {
     const T = 3.2 * (1 - step / 4000) + 0.05;
     const a = ALL[(Math.random() * ALL.length) | 0];

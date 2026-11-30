@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type * as vsc from "vscode";
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) => ({
@@ -52,9 +53,10 @@ describe("webview document", () => {
     // loads would be guessable from a previous document, which is the attack the mechanism exists
     // to stop — and a constant would still pass the matching test above.
     const nonces = new Set(
-      Array.from({ length: 20 }, () => {
-        return /script-src 'nonce-([A-Za-z0-9]+)'/u.exec(cspOf(build()))?.[1];
-      })
+      Array.from(
+        { length: 20 },
+        () => /script-src 'nonce-([A-Za-z0-9]+)'/u.exec(cspOf(build()))?.[1]
+      )
     );
     expect(nonces.size).toBe(20);
   });

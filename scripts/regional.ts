@@ -87,13 +87,14 @@ export const reverseDict = (
   dict: Map<string, string[]>
 ): Map<string, string[]> => {
   const reversed = new Map<string, string[]>();
-  for (const [key, values] of dict)
+  for (const [key, values] of dict) {
     for (const value of values) {
       if (value === key) continue;
       const candidates = reversed.get(value) ?? [];
       if (!candidates.includes(key)) candidates.push(key);
       reversed.set(value, candidates);
     }
+  }
   return reversed;
 };
 
@@ -109,16 +110,18 @@ const CHAR_ENTRY = /<([\da-f]+)>\s*(\d+)/gi;
  */
 export const parseCMap = (text: string): Map<number, number> => {
   const map = new Map<number, number>();
-  for (const [, body = ""] of text.matchAll(RANGE_BLOCK))
+  for (const [, body = ""] of text.matchAll(RANGE_BLOCK)) {
     for (const [, lo = "", hi = "", cid = ""] of body.matchAll(RANGE_ENTRY)) {
       const start = Number.parseInt(lo, 16);
       const end = Number.parseInt(hi, 16);
       for (let cp = start; cp <= end; cp++)
-        map.set(cp, Number(cid) + (cp - start));
+        {map.set(cp, Number(cid) + (cp - start));}
     }
-  for (const [, body = ""] of text.matchAll(CHAR_BLOCK))
+  }
+  for (const [, body = ""] of text.matchAll(CHAR_BLOCK)) {
     for (const [, cp = "", cid = ""] of body.matchAll(CHAR_ENTRY))
-      map.set(Number.parseInt(cp, 16), Number(cid));
+      {map.set(Number.parseInt(cp, 16), Number(cid));}
+  }
   return map;
 };
 
@@ -178,7 +181,7 @@ export const parseUnihan = (
   files: Iterable<string>
 ): Map<string, UnihanEntry> => {
   const out = new Map<string, UnihanEntry>();
-  for (const text of files)
+  for (const text of files) {
     for (const line of text.split("\n")) {
       if (!line.startsWith("U+")) continue;
       const [cpText = "", field = "", value = ""] = line.split("\t", 3);
@@ -189,18 +192,22 @@ export const parseUnihan = (
         return held;
       };
       switch (field) {
-        case "kTGH":
+        case "kTGH": {
           entry().tgh = value.trim();
           break;
-        case "kHKGlyph":
+        }
+        case "kHKGlyph": {
           entry().hkGlyph = value.trim();
           break;
-        case "kJoyoKanji":
+        }
+        case "kJoyoKanji": {
           entry().joyo = value.trim();
           break;
-        case "kTotalStrokes":
+        }
+        case "kTotalStrokes": {
           entry().strokes = value.trim().split(" ").map(Number);
           break;
+        }
         case "kAlternateTotalStrokes": {
           const alt = alternateStrokes(value);
           if (alt) entry().altStrokes = alt;
@@ -211,11 +218,12 @@ export const parseUnihan = (
           if (adobe !== undefined) entry().adobeStrokes = adobe;
           break;
         }
-        case "kMandarin":
+        case "kMandarin": {
           entry().mandarin = value.trim().split(" ");
           break;
+        }
         // `047.150:chóng 481.090:zhòng`: page and position, then the reading.
-        case "kTGHZ2013":
+        case "kTGHZ2013": {
           entry().mandarinStandard = [
             ...new Set(
               value
@@ -225,12 +233,15 @@ export const parseUnihan = (
             )
           ];
           break;
-        case "kCantonese":
+        }
+        case "kCantonese": {
           entry().cantonese = value.trim().split(" ");
           break;
+        }
         default:
       }
     }
+  }
   return out;
 };
 
@@ -239,12 +250,13 @@ export const parseCnsUnicode = (
   tables: Iterable<string>
 ): Map<string, string> => {
   const out = new Map<string, string>();
-  for (const text of tables)
+  for (const text of tables) {
     for (const line of text.split(/\r?\n/)) {
       const [cns, hex] = line.split("\t");
       if (cns && hex)
-        out.set(cns, String.fromCodePoint(Number.parseInt(hex, 16)));
+        {out.set(cns, String.fromCodePoint(Number.parseInt(hex, 16)));}
     }
+  }
   return out;
 };
 
@@ -282,16 +294,18 @@ export const parseCnsTaiwan = (
     else if (
       (source.includes(TW_SECONDARY) || source.includes(TW_TEXTBOOK)) &&
       !tiers.has(char)
-    )
+    ) {
       tiers.set(char, 2);
+    }
   }
   const strokes = new Map<string, number>();
   for (const line of strokeText.split(/\r?\n/)) {
     const [cns = "", count] = line.split("\t");
     const char = toChar.get(cns);
     // Several CNS codes can map to one character; the first is the primary encoding.
-    if (char !== undefined && count && !strokes.has(char))
+    if (char !== undefined && count && !strokes.has(char)) {
       strokes.set(char, Number(count));
+    }
   }
   return { tiers, strokes };
 };
@@ -329,7 +343,7 @@ export const unifiedSignature = (
     i: number,
     j: number
   ): boolean => a[i] !== undefined && a[i] === a[j];
-  for (let i = 0; i < parent.length; i++)
+  for (let i = 0; i < parent.length; i++) {
     for (let j = i + 1; j < parent.length; j++) {
       const unmeasured =
         codePoints[i] !== undefined &&
@@ -342,6 +356,7 @@ export const unifiedSignature = (
       const [ri, rj] = [find(i), find(j)];
       if (ri !== rj) parent[rj] = ri;
     }
+  }
   return partitionSignature(parent.map((_, i) => find(i)));
 };
 
@@ -465,17 +480,19 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
    * own list breaks the tie (鹽 is 塩, not 䀋).
    */
   const standardToJp = new Map<string, string[]>();
-  for (const [shinjitai, orthodox] of opencc.jpShinjitai)
+  for (const [shinjitai, orthodox] of opencc.jpShinjitai) {
     for (const form of orthodox) {
       if (form === shinjitai) continue;
       const candidates = standardToJp.get(form) ?? [];
       if (!candidates.includes(shinjitai)) candidates.push(shinjitai);
       standardToJp.set(form, candidates);
     }
-  for (const candidates of standardToJp.values())
+  }
+  for (const candidates of standardToJp.values()) {
     candidates.sort(
       (a, b) => Number(tierOf(JP, b) > 0) - Number(tierOf(JP, a) > 0)
     );
+  }
 
   /**
    * Any regional form back to its orthodox form(s). 发 normalizes to both 發 and 髮, which are two
@@ -484,8 +501,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
    */
   const normalize = (char: string): string[] => {
     const keys = new Set<string>();
-    for (const orthodox of opencc.jpShinjitai.get(char) ?? [])
+    for (const orthodox of opencc.jpShinjitai.get(char) ?? []) {
       keys.add(orthodox);
+    }
     for (const standard of twToStandard.get(char) ?? []) keys.add(standard);
     for (const standard of hkToStandard.get(char) ?? []) keys.add(standard);
     const traditional = opencc.st.get(char);
@@ -495,8 +513,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
     }
     if (keys.size === 0) keys.add(char);
     // Folded into a character its own region lists separately: keep a group of its own as well.
-    if ([...keys].some((key) => key !== char && listedTogether(char, key)))
+    if ([...keys].some((key) => key !== char && listedTogether(char, key))) {
       keys.add(char);
+    }
     return [...keys];
   };
 
@@ -515,9 +534,10 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   };
 
   const listedChars = new Set<string>();
-  for (const [region, map] of listMaps.entries())
+  for (const [region, map] of listMaps.entries()) {
     for (const char of map.keys())
-      if (generates(region, char)) listedChars.add(char);
+      {if (generates(region, char)) listedChars.add(char);}
+  }
 
   const keys = new Set<string>();
   for (const char of listedChars) {
@@ -525,9 +545,10 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
     // `JPShinjitaiCharacters` names the character itself beside the orthodox form when the two are
     // one character written two ways: 群 → 群 羣. Unless a region lists them side by side.
     const forms = opencc.jpShinjitai.get(char) ?? [];
-    if (forms.includes(char))
+    if (forms.includes(char)) {
       for (const form of forms)
-        if (!listedTogether(char, form)) sameName(char, form);
+        {if (!listedTogether(char, form)) sameName(char, form);}
+    }
   }
 
   /**
@@ -537,9 +558,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
    * as 吃 and 蔘 as 參, which are two characters each. Unless a region lists them side by side.
    */
   const shinjitaiOf = reverseDict(opencc.jpShinjitai);
-  for (const table of [opencc.tw, opencc.hk])
+  for (const table of [opencc.tw, opencc.hk]) {
     for (const [standard, forms] of table)
-      for (const form of forms)
+      {for (const form of forms)
         if (
           form !== standard &&
           !listedTogether(standard, form) &&
@@ -547,7 +568,8 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
             opencc.jpShinjitai.get(shinjitai)?.includes(form)
           )
         )
-          sameName(standard, form);
+          sameName(standard, form);}
+  }
 
   const choices = (
     fallback: string,
@@ -565,8 +587,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
       !direct?.length &&
       generates(CN, key) &&
       reversed?.some((char) => generates(CN, char))
-    )
+    ) {
       return choices(key, [key], reversed);
+    }
     return choices(key, direct, reversed);
   };
   const candidatesOf = (key: string): Tuple<string[]> => [
@@ -628,12 +651,13 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   }
   const roots = new Set(byRoot.keys());
   const namedRoots = new Map<string, Set<string>>();
-  for (const [root, group] of byRoot)
+  for (const [root, group] of byRoot) {
     for (const draft of group)
-      namedRoots.set(
+      {namedRoots.set(
         draft.key,
         new Set([...(namedRoots.get(draft.key) ?? []), root])
-      );
+      );}
+  }
   const rootsOf = (char: string): Set<string> =>
     new Set([
       ...(namedRoots.get(char) ?? []),
@@ -771,8 +795,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
     if (
       ownEntry(row.key) ||
       own.every(({ shown }, region) => shown === undefined || region === CN)
-    )
+    ) {
       continue;
+    }
     const redundant = own.every(
       ({ shown, held }, region) =>
         (shown === undefined || (shownBy[region]?.get(shown) ?? 0) > 1) &&
@@ -788,20 +813,22 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   // Every listed entry must be shown or accounted for; one normalization still missed becomes its
   // own group rather than disappearing (a few mainland entries map to a target the reverse table lacks).
   const accountedEntries = REGIONS.map(() => new Set<string>());
-  for (const row of rows)
+  for (const row of rows) {
     for (const [region, { held }] of entries(row).entries())
-      for (const entry of held) accountedEntries[region]?.add(entry);
+      {for (const entry of held) accountedEntries[region]?.add(entry);}
+  }
   const accountsFor = (region: number, char: string): boolean =>
     accountedEntries[region]?.has(entryOf(region, char)) ?? false;
   const extra: Folded[] = [];
-  for (const [region, map] of listMaps.entries())
+  for (const [region, map] of listMaps.entries()) {
     for (const char of map.keys())
-      if (generates(region, char) && !accountsFor(region, char))
+      {if (generates(region, char) && !accountsFor(region, char))
         extra.push({
           key: char,
           chars: [char, char, char, char],
           accounted: [new Set(), new Set(), new Set(), new Set()]
-        });
+        });}
+  }
   rows = [...rows, ...extra];
 
   // Substituting a form can leave two groups with the same four columns: one group, one row.
@@ -809,12 +836,14 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   for (const row of rows) {
     const columns = row.chars.join("");
     const held = merged.get(columns);
-    if (!held) merged.set(columns, row);
-    else
+    if (held) {
       merged.set(columns, {
         ...held,
         key: chooseKey([held.key, row.key], held.chars)
       });
+    } else {
+      merged.set(columns, row);
+    }
   }
 
   const groupKeys = new Set([...merged.values()].map((row) => row.key));
@@ -925,19 +954,21 @@ export const strokeCounts = (
 ): { strokes: Tuple<number | undefined>; old?: number } => {
   const own = perRegion((region): number | undefined => {
     const char = group.chars[region];
-    if (region === 2)
+    if (region === 2) {
       return (
         sources.taiwan.get(char) ?? unihanStrokes(sources.unihan, char, region)
       );
-    if (region === JP)
+    }
+    if (region === JP) {
       return (
         sources.japan.get(char) ?? unihanStrokes(sources.unihan, char, region)
       );
+    }
     return unihanStrokes(sources.unihan, char, region);
   });
   // Hong Kong (index 1) borrows from Taiwan, then China, then Japan, when it writes the same glyph.
   const hkGlyph = group.glyphSig[1];
-  for (const lender of [2, 0, 3])
+  for (const lender of [2, 0, 3]) {
     if (
       group.glyphSig[lender] === hkGlyph &&
       group.cpSig[lender] === group.cpSig[1] &&
@@ -946,6 +977,7 @@ export const strokeCounts = (
       own[1] = own[lender];
       break;
     }
+  }
   const old =
     group.old === undefined
       ? undefined
@@ -1083,11 +1115,12 @@ export const fetchRegionalSources = async (
   // A changed source name or file layout upstream would quietly shrink Taiwan's list and reshape
   // every group that depends on it, so a list off its official size fails the build instead.
   const common = [...taiwan.tiers.values()].filter((tier) => tier === 1).length;
-  if (common !== TW_COMMON_SIZE)
+  if (common !== TW_COMMON_SIZE) {
     throw new Error(
       `CNS 11643 gives Taiwan's common list ${common} characters, not its official ${TW_COMMON_SIZE}. ` +
         `Check ${CNS_PROPERTIES_URL} (CNS_source.txt) for a renamed source, and TW_COMMON in scripts/regional.ts.`
     );
+  }
   return {
     opencc: { st, ts, tw, hk, jpShinjitai },
     sans,

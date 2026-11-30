@@ -14,9 +14,9 @@ import { conjugate } from "../../webview/conjugate";
 const notes = (
   record: Record<string, GrammarNote | undefined>
 ): [string, GrammarNote][] =>
-  Object.entries(record).filter((entry): entry is [string, GrammarNote] => {
-    return entry[1] !== undefined;
-  });
+  Object.entries(record).filter(
+    (entry): entry is [string, GrammarNote] => entry[1] !== undefined
+  );
 
 const all = (): [string, GrammarNote][] => [
   ...notes(PARTICLE_NOTES),

@@ -49,8 +49,9 @@ export const removeSpacingFromLine = (line: string): string => {
     const char = line[i];
     if (char === " " || char === "　") {
       let end = i;
-      while (end < line.length && (line[end] === " " || line[end] === "　"))
+      while (end < line.length && (line[end] === " " || line[end] === "　")) {
         end++;
+      }
       const prev = result.at(-1) ?? "";
       const next = end < line.length ? line[end] : "";
       if (JA_OR_RUBY_EDGE.test(prev) && JA_OR_RUBY_EDGE.test(next)) {

@@ -27,11 +27,10 @@ import {
   writeFileSync
 } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { dictionaryProblems } from "./lindera-dict.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(import.meta.dirname, "..");
 const MODULES_DIR = join(root, "node_modules");
 const OUT_DIR = join(root, "dist-vsix");
 const BACKUP_DIR = join(root, ".platform-pkgs.tmp");

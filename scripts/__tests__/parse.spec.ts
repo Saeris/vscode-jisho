@@ -38,7 +38,7 @@ const UNSUPPORTED = [
 
 /** Source with block and line comments removed, so prose about these forms is not mistaken for them. */
 const withoutComments = (source: string): string =>
-  source.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
+  source.replaceAll(/\/\*[\s\S]*?\*\//gu, "").replaceAll(/^\s*\/\/.*$/gmu, "");
 
 describe("scripts avoid syntax node cannot strip", () => {
   it("finds the scripts to check", () => {

@@ -90,11 +90,11 @@ const toggleBoolean = async (key: string): Promise<boolean> => {
   const setting = config.inspect<boolean>(key);
   const next = !(config.get<boolean>(key) ?? false);
   const target =
-    setting?.workspaceFolderValue !== undefined
-      ? vscode.ConfigurationTarget.WorkspaceFolder
-      : setting?.workspaceValue !== undefined
-        ? vscode.ConfigurationTarget.Workspace
-        : vscode.ConfigurationTarget.Global;
+    setting?.workspaceFolderValue === undefined
+      ? setting?.workspaceValue === undefined
+        ? vscode.ConfigurationTarget.Global
+        : vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.WorkspaceFolder;
   await config.update(key, next, target);
   return next;
 };
