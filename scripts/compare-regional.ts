@@ -112,10 +112,11 @@ for (const row of rows) {
     );
   }
   for (const region of [0, 1, 3]) {
-    if (ours.strokes[region] !== row.strokes[region])
-      {strokes.push(
+    if (ours.strokes[region] !== row.strokes[region]) {
+      strokes.push(
         `${row.key} ${REGIONS[region]}: ours ${ours.strokes[region]}, hanji ${row.strokes[region]}`
-      );}
+      );
+    }
   }
 }
 const hanjiKeys = new Set(rows.map((row) => row.key));

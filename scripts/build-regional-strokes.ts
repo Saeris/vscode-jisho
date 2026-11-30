@@ -181,10 +181,11 @@ const main = async (): Promise<void> => {
           const res = await fetch(
             `${BASE}/svgs${set}/${char.codePointAt(0)}.svg`
           );
-          if (!res.ok)
-            {throw new Error(
+          if (!res.ok) {
+            throw new Error(
               `AnimCJK lists ${char} in graphics${set}.txt but has no svgs${set} drawing (${res.status})`
-            );}
+            );
+          }
           writeFileSync(
             join(dir, `${char}.svg`),
             transform(await res.text(), char, null, "kanji"),

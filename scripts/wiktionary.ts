@@ -117,8 +117,9 @@ export const noteBlocks = (etymology: string): NoteBlock[] | null => {
     } else if (/^:*[*#]/u.test(marks)) {
       // A list: every line from here whose marks hold a `*` or `#` (`:*` is a list set in).
       const run: MarkedLine[] = [];
-      for (; i < lines.length && /^:*[*#]/u.test(lines[i].marks); i++)
-        {run.push({ ...lines[i], marks: lines[i].marks.replace(/^:+/u, "") });}
+      for (; i < lines.length && /^:*[*#]/u.test(lines[i].marks); i++) {
+        run.push({ ...lines[i], marks: lines[i].marks.replace(/^:+/u, "") });
+      }
       const items = listItems(run);
       if (!items.some((item) => VARIETY.test(item.text))) {
         blocks.push({
@@ -130,8 +131,9 @@ export const noteBlocks = (etymology: string): NoteBlock[] | null => {
       }
       // A table can end in a "Note:" on its readings ("¹ke - vernacular; ¹ji - literary"), and a
       // list under it: part of the table, so it goes too.
-      if (lines[i]?.marks === "" && /^Note:?$/u.test(lines[i].text))
-        {for (i++; i < lines.length && /^[*#]/u.test(lines[i].marks); i++);}
+      if (lines[i]?.marks === "" && /^Note:?$/u.test(lines[i].text)) {
+        for (i++; i < lines.length && /^[*#]/u.test(lines[i].marks); i++);
+      }
     } else {
       // `:`, or any other run of marks that starts no list: a paragraph set in. Every line must be
       // consumed here or below, or the loop would never end.
@@ -386,11 +388,12 @@ export const crossCheck = (
     const reached = new Set(forms.slice(0, 1));
     const queue = forms.slice(0, 1);
     for (let form = queue.pop(); form !== undefined; form = queue.pop()) {
-      for (const other of forms)
-        {if (!reached.has(other) && linked(form, other)) {
+      for (const other of forms) {
+        if (!reached.has(other) && linked(form, other)) {
           reached.add(other);
           queue.push(other);
-        }}
+        }
+      }
     }
     if (reached.size < forms.length) unconnected.push(group.key);
   }

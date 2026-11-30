@@ -114,13 +114,15 @@ export const parseCMap = (text: string): Map<number, number> => {
     for (const [, lo = "", hi = "", cid = ""] of body.matchAll(RANGE_ENTRY)) {
       const start = Number.parseInt(lo, 16);
       const end = Number.parseInt(hi, 16);
-      for (let cp = start; cp <= end; cp++)
-        {map.set(cp, Number(cid) + (cp - start));}
+      for (let cp = start; cp <= end; cp++) {
+        map.set(cp, Number(cid) + (cp - start));
+      }
     }
   }
   for (const [, body = ""] of text.matchAll(CHAR_BLOCK)) {
-    for (const [, cp = "", cid = ""] of body.matchAll(CHAR_ENTRY))
-      {map.set(Number.parseInt(cp, 16), Number(cid));}
+    for (const [, cp = "", cid = ""] of body.matchAll(CHAR_ENTRY)) {
+      map.set(Number.parseInt(cp, 16), Number(cid));
+    }
   }
   return map;
 };
@@ -253,8 +255,9 @@ export const parseCnsUnicode = (
   for (const text of tables) {
     for (const line of text.split(/\r?\n/)) {
       const [cns, hex] = line.split("\t");
-      if (cns && hex)
-        {out.set(cns, String.fromCodePoint(Number.parseInt(hex, 16)));}
+      if (cns && hex) {
+        out.set(cns, String.fromCodePoint(Number.parseInt(hex, 16)));
+      }
     }
   }
   return out;
@@ -535,8 +538,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
 
   const listedChars = new Set<string>();
   for (const [region, map] of listMaps.entries()) {
-    for (const char of map.keys())
-      {if (generates(region, char)) listedChars.add(char);}
+    for (const char of map.keys()) {
+      if (generates(region, char)) listedChars.add(char);
+    }
   }
 
   const keys = new Set<string>();
@@ -546,8 +550,9 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
     // one character written two ways: 群 → 群 羣. Unless a region lists them side by side.
     const forms = opencc.jpShinjitai.get(char) ?? [];
     if (forms.includes(char)) {
-      for (const form of forms)
-        {if (!listedTogether(char, form)) sameName(char, form);}
+      for (const form of forms) {
+        if (!listedTogether(char, form)) sameName(char, form);
+      }
     }
   }
 
@@ -559,8 +564,8 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
    */
   const shinjitaiOf = reverseDict(opencc.jpShinjitai);
   for (const table of [opencc.tw, opencc.hk]) {
-    for (const [standard, forms] of table)
-      {for (const form of forms)
+    for (const [standard, forms] of table) {
+      for (const form of forms)
         if (
           form !== standard &&
           !listedTogether(standard, form) &&
@@ -568,7 +573,8 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
             opencc.jpShinjitai.get(shinjitai)?.includes(form)
           )
         )
-          sameName(standard, form);}
+          sameName(standard, form);
+    }
   }
 
   const choices = (
@@ -652,11 +658,12 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   const roots = new Set(byRoot.keys());
   const namedRoots = new Map<string, Set<string>>();
   for (const [root, group] of byRoot) {
-    for (const draft of group)
-      {namedRoots.set(
+    for (const draft of group) {
+      namedRoots.set(
         draft.key,
         new Set([...(namedRoots.get(draft.key) ?? []), root])
-      );}
+      );
+    }
   }
   const rootsOf = (char: string): Set<string> =>
     new Set([
@@ -814,20 +821,22 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   // own group rather than disappearing (a few mainland entries map to a target the reverse table lacks).
   const accountedEntries = REGIONS.map(() => new Set<string>());
   for (const row of rows) {
-    for (const [region, { held }] of entries(row).entries())
-      {for (const entry of held) accountedEntries[region]?.add(entry);}
+    for (const [region, { held }] of entries(row).entries()) {
+      for (const entry of held) accountedEntries[region]?.add(entry);
+    }
   }
   const accountsFor = (region: number, char: string): boolean =>
     accountedEntries[region]?.has(entryOf(region, char)) ?? false;
   const extra: Folded[] = [];
   for (const [region, map] of listMaps.entries()) {
-    for (const char of map.keys())
-      {if (generates(region, char) && !accountsFor(region, char))
+    for (const char of map.keys()) {
+      if (generates(region, char) && !accountsFor(region, char))
         extra.push({
           key: char,
           chars: [char, char, char, char],
           accounted: [new Set(), new Set(), new Set(), new Set()]
-        });}
+        });
+    }
   }
   rows = [...rows, ...extra];
 

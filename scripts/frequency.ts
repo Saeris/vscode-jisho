@@ -73,8 +73,9 @@ export const rankCounts = (
 ): Map<string, number> => {
   const counts = new Map<string, number>();
   for (const [char, count] of entries) {
-    if (HAN.test(char) && Number.isSafeInteger(count) && count > 0)
-      {counts.set(char, (counts.get(char) ?? 0) + count);}
+    if (HAN.test(char) && Number.isSafeInteger(count) && count > 0) {
+      counts.set(char, (counts.get(char) ?? 0) + count);
+    }
   }
   const ranked = [...counts].toSorted(
     ([a, x], [b, y]) =>

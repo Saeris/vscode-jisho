@@ -43,8 +43,12 @@ export const fontRegionOf = (group: FontedGroup, column: number): number => {
   const glyph = group.glyphSig[column];
   if (column === OLD_COLUMN) {
     for (let region = 0; region < OLD_COLUMN; region++) {
-      if (group.chars[region] === group.old && group.glyphSig[region] === glyph)
-        {return region;}
+      if (
+        group.chars[region] === group.old &&
+        group.glyphSig[region] === glyph
+      ) {
+        return region;
+      }
     }
     return JAPAN;
   }
@@ -52,8 +56,9 @@ export const fontRegionOf = (group: FontedGroup, column: number): number => {
     if (
       group.cpSig[region] === group.cpSig[column] &&
       group.glyphSig[region] === glyph
-    )
-      {return region;}
+    ) {
+      return region;
+    }
   }
   return column;
 };

@@ -87,8 +87,9 @@ const glyphs = (
 ): Tuple<Map<number, number>> => {
   const maps = noGlyphs();
   for (const [char, ids] of Object.entries(table)) {
-    for (const [region, id] of ids.entries())
-      {maps[region]?.set(char.codePointAt(0) ?? 0, id);}
+    for (const [region, id] of ids.entries()) {
+      maps[region]?.set(char.codePointAt(0) ?? 0, id);
+    }
   }
   return maps;
 };

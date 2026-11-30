@@ -56,8 +56,9 @@ describe("the bundled region fonts", () => {
         const family = familyOf(group, column);
         const char = charOf(group, column);
         const loaded = await document.fonts.load(`64px "${family}"`, char);
-        if (!loaded.some((face) => face.family === family))
-          {missing.push(`${char} in ${family}`);}
+        if (!loaded.some((face) => face.family === family)) {
+          missing.push(`${char} in ${family}`);
+        }
       }
     }
     expect(missing).toEqual([]);
