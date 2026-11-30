@@ -8,6 +8,13 @@
 
 
 
+
+## 0.5.1
+<sub>2026-11-30</sub>
+
+- [#57](https://github.com/Saeris/vscode-jisho/pull/57)  *(patch)* Thanks [@Saeris](https://github.com/Saeris)!
+  Internal toolchain upgrade: `@saeris/configs` 1.7, Vite+ 1.8 and Yarn 4.19, with the code changed to pass the stricter lint rules that came with them. No change to how the extension behaves.
+
 ## 0.5.0
 <sub>2026-11-19</sub>
 
