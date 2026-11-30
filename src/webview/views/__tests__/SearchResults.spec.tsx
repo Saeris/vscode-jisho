@@ -158,6 +158,12 @@ describe("search results (rendering + query wiring)", () => {
   });
 });
 
+const firstOption = (): HTMLElement => {
+  const option = document.querySelector<HTMLElement>('[role="option"]');
+  if (!option) throw new Error("no result options rendered");
+  return option;
+};
+
 /**
  * The keyboard hand-off between the input and the results list (BACKLOG #12).
  *
@@ -171,12 +177,6 @@ describe("search results (rendering + query wiring)", () => {
  * layer that can say WHICH key moved focus WHERE.
  */
 describe("search results keyboard hand-off", () => {
-  const firstOption = (): HTMLElement => {
-    const option = document.querySelector<HTMLElement>('[role="option"]');
-    if (!option) throw new Error("no result options rendered");
-    return option;
-  };
-
   it("moves focus from the input into the first result on ArrowDown", async () => {
     // WHY: this is the whole point of #12 — reaching results without touching the mouse. If the
     // handler stops firing, focus stays in the input and the list is keyboard-unreachable.
@@ -218,6 +218,13 @@ describe("search results keyboard hand-off", () => {
   });
 });
 
+// Assert against the RESULT rows, not raw text: with the bar rendered, every headword also
+// appears as a chip, so `getByText("食う")` matches both and cannot tell them apart.
+const headwords = (): string[] =>
+  [...document.querySelectorAll('[role="option"]')].map(
+    (o) => o.textContent ?? ""
+  );
+
 describe("breakdown filter (#16)", () => {
   // A two-content-word sentence, which is what makes the host emit segments at all. 食べる matches
   // one of the mocked results by headword; 食う matches the other.
@@ -232,13 +239,6 @@ describe("breakdown filter (#16)", () => {
   afterEach(() => {
     segments.current = [];
   });
-
-  // Assert against the RESULT rows, not raw text: with the bar rendered, every headword also
-  // appears as a chip, so `getByText("食う")` matches both and cannot tell them apart.
-  const headwords = (): string[] =>
-    [...document.querySelectorAll('[role="option"]')].map(
-      (o) => o.textContent ?? ""
-    );
 
   it("shows every result when no chip is selected", async () => {
     // WHY: the baseline the filter is measured against — an unselected bar must not narrow

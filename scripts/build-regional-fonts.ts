@@ -52,6 +52,9 @@ const CHUNK = 300;
  */
 const KEPT_NAMES = [13, 14];
 
+const byCodePoint = (a: string, b: string): number =>
+  (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0);
+
 // ── Choosing the characters ───────────────────────────────────────────────────────────────────────
 
 /** Each font's characters, sorted by code point, and the forms no font can draw. */
@@ -73,13 +76,13 @@ export const charsPerFont = (
       add(fontRegionOf(group, OLD_COLUMN), group.old);
     }
   }
-  const byCodePoint = (a: string, b: string): number =>
-    (a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0);
   return {
     fonts: sets.map((set) => [...set].toSorted(byCodePoint)),
     uncovered: [...uncovered].toSorted(byCodePoint)
   };
 };
+
+const hex = (point: number): string => point.toString(16).toUpperCase();
 
 /**
  * A chunk's CSS `unicode-range`: one span, from its first code point to its last.
@@ -91,7 +94,6 @@ export const charsPerFont = (
  */
 export const unicodeRange = (chars: readonly string[]): string => {
   const points = chars.map((char) => char.codePointAt(0) ?? 0);
-  const hex = (point: number): string => point.toString(16).toUpperCase();
   const [first, last] = [Math.min(...points), Math.max(...points)];
   return first === last ? `U+${hex(first)}` : `U+${hex(first)}-${hex(last)}`;
 };

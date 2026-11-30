@@ -126,17 +126,15 @@ describe("rEADME commands table", () => {
   });
 });
 
-describe("rEADME screenshots", () => {
-  const referenced = (): string[] => [
-    ...new Set(
-      [
-        ...readme.matchAll(
-          /(?:src|srcset)="(?<path>docs\/images\/[\w-]+\.png)"/g
-        )
-      ].map((m) => m.groups?.path ?? "")
-    )
-  ];
+const referenced = (): string[] => [
+  ...new Set(
+    [
+      ...readme.matchAll(/(?:src|srcset)="(?<path>docs\/images\/[\w-]+\.png)"/g)
+    ].map((m) => m.groups?.path ?? "")
+  )
+];
 
+describe("rEADME screenshots", () => {
   it("references only images that exist", () => {
     // WHY: a missing image renders as a broken-image icon on the listing page, and the Marketplace
     // fetches from GitHub rather than the package — so this cannot be caught by installing the

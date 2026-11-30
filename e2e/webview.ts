@@ -152,6 +152,19 @@ export const fillSearch = async (
 export const searchText = async (frame: FrameLocator): Promise<string> =>
   (await frame.getByRole("searchbox").textContent())?.trim() ?? "";
 
+// Short timeouts throughout: on the search view these buttons legitimately do not exist, which is
+// the common case rather than an error, and the whole point of this helper is to not sit waiting.
+const visible = async (locator: Locator): Promise<boolean> => {
+  try {
+    // `isVisible` checks the CURRENT state and returns immediately, so it needs no timeout — the
+    // `{ timeout: 2_000 }` this used to pass is deprecated and was being IGNORED, which means the
+    // bound the comment above promises was already not doing anything.
+    return await locator.isVisible();
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Put the panel back on an empty search view, from wherever a previous spec left it.
  *
@@ -177,19 +190,6 @@ export const returnToSearch = async (frame: FrameLocator): Promise<void> => {
   // varies ("Vocab"/"Kanji" when drilled from a tab, ⌂ on graph arrival), and enumerating them would
   // break the next time one is added.
   const crumbHome = frame.locator('ol li [role="link"]:visible').first();
-
-  // Short timeouts throughout: on the search view these buttons legitimately do not exist, which is
-  // the common case rather than an error, and the whole point of this helper is to not sit waiting.
-  const visible = async (locator: Locator): Promise<boolean> => {
-    try {
-      // `isVisible` checks the CURRENT state and returns immediately, so it needs no timeout — the
-      // `{ timeout: 2_000 }` this used to pass is deprecated and was being IGNORED, which means the
-      // bound the comment above promises was already not doing anything.
-      return await locator.isVisible();
-    } catch {
-      return false;
-    }
-  };
 
   // Bounded rather than `while (true)`: if navigation ever stops responding, failing on the
   // postcondition below with a real message beats spinning until the test timeout.

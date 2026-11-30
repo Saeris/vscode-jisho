@@ -106,6 +106,9 @@ const GroupList = ({
   </div>
 );
 
+// ListBox opens on Enter via onAction; selection stays uncontrolled like the search results.
+const noop = (_: Selection): void => {};
+
 /**
  * One list's characters, as a grid.
  *
@@ -125,8 +128,6 @@ const KanjiList = ({
   const { openKanji } = useNavigate();
   const { data, isPending } = useQuery(kanjiListQuery(id));
   const kanji = data ?? [];
-  // ListBox opens on Enter via onAction; selection stays uncontrolled like the search results.
-  const noop = (_: Selection): void => {};
 
   // The header renders even while loading, so the row does not appear late and shift the grid down.
   const header = (

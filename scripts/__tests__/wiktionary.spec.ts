@@ -44,6 +44,10 @@ const item = (text: string, items: NoteItem[] = []): NoteItem => ({
   items
 });
 
+const head = (reading: string): WiktionaryEntry["head_templates"] => [
+  { expansion: `国(${reading}) • (romaji)` }
+];
+
 describe("wiktionary's notes", () => {
   it("drops a pronunciation table left in the etymology, in either of its shapes", () => {
     // WHY: Wiktextract leaves a page's pronunciation table in 31 etymologies (奸's runs to 78
@@ -157,9 +161,6 @@ describe("wiktionary's notes", () => {
     // from different places: 国's くに from Old Japanese, its こく from Middle Chinese. The page has one
     // entry per reading and part of speech, so a text shared by several entries is shown once, under
     // all their readings.
-    const head = (reading: string): WiktionaryEntry["head_templates"] => [
-      { expansion: `国(${reading}) • (romaji)` }
-    ];
     const { notes } = parseWiktionary([
       entry("国", "Japanese", { pos: "character", forms: [] }),
       entry("国", "Japanese", {
@@ -373,15 +374,16 @@ describe("the cross-check with Wiktionary", () => {
   });
 });
 
+const found = (split: string[], unconnected: string[]): CrossCheck => ({
+  split,
+  unconnected
+});
+
 describe("explaining the cross-check", () => {
   const explained = {
     split: [["a reason", ["喩喻"]]],
     unconnected: [["another reason", "鷴"]]
   } as const;
-  const found = (split: string[], unconnected: string[]): CrossCheck => ({
-    split,
-    unconnected
-  });
 
   it("passes when every difference has a reason", () => {
     expect(unexplained(found(["喩喻"], ["鷴"]), explained)).toEqual({

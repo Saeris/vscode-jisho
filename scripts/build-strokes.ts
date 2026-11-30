@@ -515,6 +515,32 @@ const partRects = (parts: AcjkPart[], strokeDs: string[]): string =>
     .join("");
 
 /**
+ * Group split-stroke FRAGMENTS: several paths that together draw ONE stroke.
+ *
+ * The kana set renders a stroke that crosses itself as two clipped pieces suffixed a/b on a
+ * shared number — あ's third stroke is `c3a` + `c3b`. This is a CLIPPING workaround, not two
+ * strokes: measured, both fragments carry the same `--d:3s` (so upstream animates them together)
+ * and their medians are identical from the crossing onward, differing only in the first three
+ * points, which are displaced ~740 units in x. Each fragment paints one half of a shape a single
+ * swept median would leak outside of. Kanji never do this — 7 of 28 sampled kana do (あ お す な
+ * ぬ の ば).
+ *
+ * So BOTH paths must render — dropping one leaves the stroke visibly unfinished — while counting,
+ * numbering and guiding treat the group as one. The first fragment is the representative: it is
+ * the one whose median starts where the pen actually lands (the trailing fragment's lead-in sits
+ * off-canvas at x = -170, which is exactly why it must not drive the start marker).
+ */
+const strokeNumber = (path: string, index: number): string =>
+  /clip-path="url\(#\w*?c(?<stroke>\d+)[a-z]?\)"/.exec(path)?.groups?.stroke ??
+  String(index);
+
+// Drop the per-stroke --d delay: the stamped --stroke ordinal drives the timeline now, and the
+// app's CSS owns the timing. Keep pathLength (it normalises every stroke to 3333, so no JS
+// measurement is needed).
+const clean = (s: string): string =>
+  s.replace(/\s*style="[^"]*"/, "").replaceAll(/\s+/g, " ");
+
+/**
  * Rewrite one AnimCJK source SVG into our glyph/defs/strokes/guides shape, no <style> — the format
  * the player and chart render from (spec: docs/STROKE-ORDER.md). g.strokes must contain the medians
  * and nothing else, so sibling-index() is the stroke number.
@@ -548,25 +574,6 @@ export const transform = (
     throw new Error(`No animated strokes found for ${literal}`);
   }
 
-  /**
-   * Group split-stroke FRAGMENTS: several paths that together draw ONE stroke.
-   *
-   * The kana set renders a stroke that crosses itself as two clipped pieces suffixed a/b on a
-   * shared number — あ's third stroke is `c3a` + `c3b`. This is a CLIPPING workaround, not two
-   * strokes: measured, both fragments carry the same `--d:3s` (so upstream animates them together)
-   * and their medians are identical from the crossing onward, differing only in the first three
-   * points, which are displaced ~740 units in x. Each fragment paints one half of a shape a single
-   * swept median would leak outside of. Kanji never do this — 7 of 28 sampled kana do (あ お す な
-   * ぬ の ば).
-   *
-   * So BOTH paths must render — dropping one leaves the stroke visibly unfinished — while counting,
-   * numbering and guiding treat the group as one. The first fragment is the representative: it is
-   * the one whose median starts where the pen actually lands (the trailing fragment's lead-in sits
-   * off-canvas at x = -170, which is exactly why it must not drive the start marker).
-   */
-  const strokeNumber = (path: string, index: number): string =>
-    /clip-path="url\(#\w*?c(?<stroke>\d+)[a-z]?\)"/.exec(path)?.groups
-      ?.stroke ?? String(index);
   const groups: string[][] = [];
   const groupIndex = new Map<string, number>();
   allStrokes.forEach((path, i) => {
@@ -580,11 +587,6 @@ export const transform = (
     }
   });
 
-  // Drop the per-stroke --d delay: the stamped --stroke ordinal drives the timeline now, and the
-  // app's CSS owns the timing. Keep pathLength (it normalises every stroke to 3333, so no JS
-  // measurement is needed).
-  const clean = (s: string): string =>
-    s.replace(/\s*style="[^"]*"/, "").replaceAll(/\s+/g, " ");
   const cleanGroups = groups.map((g) => g.map(clean));
   /** One representative path per stroke — what stroke COUNT and part mapping are computed from. */
   const cleanStrokes = cleanGroups.map((g) => g[0]);

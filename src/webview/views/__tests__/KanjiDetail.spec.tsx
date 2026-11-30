@@ -91,6 +91,9 @@ const renderView = (literal = "久"): NavEvent[] => {
   return render(wrapper(<KanjiDetail literal={literal} />)).sent;
 };
 
+const follows = (a: Element, b: Element): boolean =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 describe("kanji detail links", () => {
   it("lists Regional forms third, after Stroke order and Component tree", async () => {
     // WHY: the links go from the kanji itself outward: how to write it, what it is built from, and
@@ -101,8 +104,6 @@ describe("kanji detail links", () => {
     });
     const stroke = screen.getByRole("button", { name: "Stroke order" });
     const tree = screen.getByRole("button", { name: "Component tree" });
-    const follows = (a: Element, b: Element): boolean =>
-      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(follows(stroke, tree)).toBe(true);
     expect(follows(tree, regional)).toBe(true);
   });

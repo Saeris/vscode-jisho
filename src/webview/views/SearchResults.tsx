@@ -38,6 +38,9 @@ interface SearchResultsProps {
   selectedSegment: number | null;
 }
 
+// ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
+const noop = (_: Selection): void => {};
+
 export const SearchResults = ({
   query,
   selectedSegment
@@ -237,9 +240,6 @@ export const SearchResults = ({
       : words.filter((w) => w.id !== fullMatch.id);
 
   const count = data ? words.length + kanji.length : undefined;
-
-  // ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
-  const noop = (_: Selection): void => {};
 
   // Keyboard hand-off between the search input and the results list (BACKLOG #12): ↓ from the
   // input focuses the first result option; ↑ at the top of the list or Esc returns to the input.

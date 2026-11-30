@@ -80,14 +80,15 @@ export const schemaOfSource = (source: string): number | undefined => {
   return schema === undefined ? undefined : Number(schema);
 };
 
+const git = (...args: string[]): string =>
+  execFileSync("git", args, { encoding: "utf8" });
+
 /**
  * Every published release and its schema, read from git: the release tags, and `schema.ts` at each.
  * Needs the tags fetched (`fetch-depth: 0` in a workflow).
  */
-export const publishedReleases = (): Release[] => {
-  const git = (...args: string[]): string =>
-    execFileSync("git", args, { encoding: "utf8" });
-  return git("tag", "--list", "vscode-jisho@*")
+export const publishedReleases = (): Release[] =>
+  git("tag", "--list", "vscode-jisho@*")
     .split("\n")
     .filter((tag) => tag !== "")
     .map((tag) => {
@@ -99,4 +100,3 @@ export const publishedReleases = (): Release[] => {
       }
       return { tag, schema };
     });
-};

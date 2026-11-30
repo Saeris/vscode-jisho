@@ -35,6 +35,7 @@ export const noteRejection = (reason: unknown): void => {
  * Returns a teardown so a caller that installs it cannot leak into whatever runs next.
  */
 export const recordRejections = (): (() => void) => {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- one listener per install, so each teardown removes its own; a shared function would be added once and removed by the first teardown
   const onRejection = (event: PromiseRejectionEvent): void => {
     noteRejection(event.reason);
   };

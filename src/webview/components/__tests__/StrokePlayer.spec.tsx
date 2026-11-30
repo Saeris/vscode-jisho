@@ -228,14 +228,14 @@ describe("stroke player: seeking", () => {
   });
 });
 
-describe("stroke player: guides", () => {
-  const guideOpacity = (strokeNumber: number): number => {
-    const marker = document.querySelector<SVGElement>(
-      `svg.acjk .guides text.g${strokeNumber}`
-    );
-    return marker ? Number(getComputedStyle(marker).opacity) : -1;
-  };
+const guideOpacity = (strokeNumber: number): number => {
+  const marker = document.querySelector<SVGElement>(
+    `svg.acjk .guides text.g${strokeNumber}`
+  );
+  return marker ? Number(getComputedStyle(marker).opacity) : -1;
+};
 
+describe("stroke player: guides", () => {
   it("shows only the upcoming stroke's guide", () => {
     // WHY: the guide says "start here, go this way" for the stroke about to be drawn. All of them at
     // once is unreadable noise — which is what shipped.
@@ -269,19 +269,19 @@ describe("stroke player: guides", () => {
   });
 });
 
+// 近's acjk decomposition: 斤 = strokes 1–4 (drawn first), ⻌ = strokes 5–7 and the radical.
+const rectOf = (literal: string): SVGRectElement => {
+  const rect = document.querySelector<SVGRectElement>(
+    `svg.acjk .parts rect[data-literal="${literal}"]`
+  );
+  if (!rect) throw new Error(`no hit rect for ${literal}`);
+  return rect;
+};
+
+const partHl = (el: Element): string =>
+  getComputedStyle(el).getPropertyValue("--part-hl").trim();
+
 describe("stroke player: parts", () => {
-  // 近's acjk decomposition: 斤 = strokes 1–4 (drawn first), ⻌ = strokes 5–7 and the radical.
-  const rectOf = (literal: string): SVGRectElement => {
-    const rect = document.querySelector<SVGRectElement>(
-      `svg.acjk .parts rect[data-literal="${literal}"]`
-    );
-    if (!rect) throw new Error(`no hit rect for ${literal}`);
-    return rect;
-  };
-
-  const partHl = (el: Element): string =>
-    getComputedStyle(el).getPropertyValue("--part-hl").trim();
-
   it("ships a hit box per part, inner part on top, radical marked", () => {
     // WHY: the boxes are the whole click/keyboard surface. ⻌ sweeps under the entire character, so
     // its box covers 斤's — only largest-first emission lets the inner part win pointer hits.

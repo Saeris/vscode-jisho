@@ -54,6 +54,9 @@ export interface StrokeManifest {
 /** A stroke's median, start to end, in the 1024-unit drawing space. */
 type Median = Array<[number, number]>;
 
+const distance = (p?: [number, number], q?: [number, number]): number =>
+  p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : Infinity;
+
 /**
  * Two drawings take the same strokes in the same order: as many strokes, each starting and ending
  * within `tolerance` units of the other's. AnimCJK draws each language's set separately, so the
@@ -66,8 +69,6 @@ export const sameOrder = (
   tolerance = 140
 ): boolean => {
   if (!a || !b || a.length !== b.length) return false;
-  const distance = (p?: [number, number], q?: [number, number]): number =>
-    p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : Infinity;
   return a.every(
     (median, i) =>
       distance(median[0], b[i]?.[0]) < tolerance &&
@@ -82,6 +83,9 @@ export interface Medians {
   hant: Map<string, Median[]>;
 }
 
+const sameForm = (group: RegionalGroup, a: number, b: number): boolean =>
+  group.glyphSig[a] === group.glyphSig[b] && group.cpSig[a] === group.cpSig[b];
+
 /**
  * Which set draws China's and Taiwan's form in each group. A region shares a drawing only with a
  * region that writes the same glyph at the same code point AND takes the same strokes in the same
@@ -93,9 +97,6 @@ export const strokeManifest = (
   hasJapanese: (char: string) => boolean
 ): StrokeManifest => {
   const manifest: StrokeManifest = { cn: {}, tw: {} };
-  const sameForm = (group: RegionalGroup, a: number, b: number): boolean =>
-    group.glyphSig[a] === group.glyphSig[b] &&
-    group.cpSig[a] === group.cpSig[b];
   for (const group of groups) {
     const [cn, , tw, jp] = group.chars;
     const japanese = hasJapanese(jp) ? medians.ja.get(jp) : undefined;

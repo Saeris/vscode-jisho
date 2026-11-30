@@ -69,6 +69,10 @@ export const KanaBrowse = (): React.ReactElement => {
   );
 };
 
+// Selection stays uncontrolled and inert; `onAction` is what fires on click and Enter, the same
+// arrangement the kanji grid and the search results use.
+const noop = (_: Selection): void => {};
+
 /**
  * One section of the chart as a grid.
  *
@@ -90,9 +94,6 @@ const ChartSection = ({
   script: KanaScript;
 }): React.ReactElement => {
   const { openStrokeOrder } = useNavigate();
-  // Selection stays uncontrolled and inert; `onAction` is what fires on click and Enter, the same
-  // arrangement the kanji grid and the search results use.
-  const noop = (_: Selection): void => {};
   const items = section.rows.flatMap((row) =>
     row.cells.flatMap((cell, column) =>
       cell === undefined ? [] : [{ ...cell, column }]

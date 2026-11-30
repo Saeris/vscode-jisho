@@ -9,6 +9,9 @@ import {
   unicodeRange
 } from "../build-regional-fonts";
 
+const pad = (b: Buffer): Buffer =>
+  Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
+
 /** A minimal SFNT with a `head` table and a Windows `name` table holding the given records. */
 const sfnt = (names: Record<number, string>): Buffer => {
   const ids = Object.keys(names).map(Number);
@@ -35,8 +38,6 @@ const sfnt = (names: Record<number, string>): Buffer => {
     offset += value.length;
   }
   const head = Buffer.alloc(56);
-  const pad = (b: Buffer): Buffer =>
-    Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   const tables: [string, Buffer][] = [
     ["head", head],
     ["name", name]

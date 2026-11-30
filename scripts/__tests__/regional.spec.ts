@@ -253,6 +253,17 @@ describe("glyph signatures", () => {
   });
 });
 
+const input = (hk: string) => ({
+  opencc: opencc({
+    st: { 举: "舉" },
+    ts: { 舉: "举" },
+    jpShinjitai: { 挙: "擧 舉" }
+  }),
+  lists: lists({ cn: "举", hk, tw: "舉", jp: "挙" }),
+  sans: noGlyphs(),
+  serif: noGlyphs()
+});
+
 // ── Grouping ──────────────────────────────────────────────────────────────────────────────────────
 
 describe("grouping", () => {
@@ -283,16 +294,6 @@ describe("grouping", () => {
   it("treats two Hong Kong code points with one list index as one entry", () => {
     // WHY: Unihan gives Hong Kong's list index to the list's character and to its variant code
     // points (舉 and 擧). Read as two entries, 擧 becomes a group of its own that repeats 舉's.
-    const input = (hk: string) => ({
-      opencc: opencc({
-        st: { 举: "舉" },
-        ts: { 舉: "举" },
-        jpShinjitai: { 挙: "擧 舉" }
-      }),
-      lists: lists({ cn: "举", hk, tw: "舉", jp: "挙" }),
-      sans: noGlyphs(),
-      serif: noGlyphs()
-    });
     const oneEntry = buildGroups(input("舉:3374 擧:3374"));
     expect(oneEntry.map((g) => g.key)).toEqual(["舉"]);
     expect(group(oneEntry, "舉").chars).toEqual(["举", "舉", "舉", "挙"]);
@@ -466,6 +467,14 @@ describe("grouping", () => {
   });
 });
 
+const groupOf = (chars: [string, string, string, string]): RegionalGroup => ({
+  key: chars[2],
+  chars,
+  glyphSig: "0000",
+  cpSig: "0000",
+  tiers: [1, 1, 1, 1]
+});
+
 // ── Stroke counts ─────────────────────────────────────────────────────────────────────────────────
 
 describe("readings by region", () => {
@@ -479,13 +488,6 @@ describe("readings by region", () => {
       "U+4E91\tkMandarin\tyún yūn"
     ].join("\n")
   ]);
-  const groupOf = (chars: [string, string, string, string]): RegionalGroup => ({
-    key: chars[2],
-    chars,
-    glyphSig: "0000",
-    cpSig: "0000",
-    tiers: [1, 1, 1, 1]
-  });
 
   it("gives China every reading of a polyphone, the most frequent first", () => {
     // WHY: 行 is read xíng, háng and héng; the 2013 standard lists them alphabetically, which
@@ -514,17 +516,18 @@ describe("readings by region", () => {
   });
 });
 
+const returnGroup = (glyphSig: string): RegionalGroup => ({
+  key: "返",
+  chars: ["返", "返", "返", "返"],
+  glyphSig,
+  cpSig: "0000",
+  tiers: [1, 1, 1, 2]
+});
+
 describe("stroke counts", () => {
   const unihan = parseUnihan([
     "U+8FD4\tkTotalStrokes\t7\nU+8457\tkTotalStrokes\t11"
   ]);
-  const returnGroup = (glyphSig: string): RegionalGroup => ({
-    key: "返",
-    chars: ["返", "返", "返", "返"],
-    glyphSig,
-    cpSig: "0000",
-    tiers: [1, 1, 1, 2]
-  });
 
   it("takes Taiwan's count from Taiwan's own data before Unihan's single count", () => {
     // WHY: Taiwan writes the "movement" radical in 4 strokes, so 返 is 8 there and 7 in China and
@@ -568,28 +571,29 @@ describe("stroke counts", () => {
 const DB_PATH = join(process.cwd(), "assets", "jisho.db");
 const describeIfDb = existsSync(DB_PATH) ? describe : describe.skip;
 
-describeIfDb("regional forms in the built database", () => {
-  const formsOf = (
-    key: string
-  ): Record<string, { char: string; strokes: number | null }> => {
-    using db = new DatabaseSync(DB_PATH, { readOnly: true });
-    const rows = db
-      .prepare(
-        `SELECT f.region, f.char, f.strokes FROM regional_forms f
-           JOIN regional_groups g ON g.id = f.group_id WHERE g.key = ?`
-      )
-      .all(key) as { region: string; char: string; strokes: number | null }[];
-    return Object.fromEntries(
-      rows.map((r) => [r.region, { char: r.char, strokes: r.strokes }])
-    );
-  };
-  const signaturesOf = (key: string): { glyph_sig: string; cp_sig: string } => {
-    using db = new DatabaseSync(DB_PATH, { readOnly: true });
-    return db
-      .prepare("SELECT glyph_sig, cp_sig FROM regional_groups WHERE key = ?")
-      .get(key) as { glyph_sig: string; cp_sig: string };
-  };
+const formsOf = (
+  key: string
+): Record<string, { char: string; strokes: number | null }> => {
+  using db = new DatabaseSync(DB_PATH, { readOnly: true });
+  const rows = db
+    .prepare(
+      `SELECT f.region, f.char, f.strokes FROM regional_forms f
+JOIN regional_groups g ON g.id = f.group_id WHERE g.key = ?`
+    )
+    .all(key) as { region: string; char: string; strokes: number | null }[];
+  return Object.fromEntries(
+    rows.map((r) => [r.region, { char: r.char, strokes: r.strokes }])
+  );
+};
 
+const signaturesOf = (key: string): { glyph_sig: string; cp_sig: string } => {
+  using db = new DatabaseSync(DB_PATH, { readOnly: true });
+  return db
+    .prepare("SELECT glyph_sig, cp_sig FROM regional_groups WHERE key = ?")
+    .get(key) as { glyph_sig: string; cp_sig: string };
+};
+
+describeIfDb("regional forms in the built database", () => {
   test("tells 晚 and 晩 apart by code point", () => {
     // WHY: Japan's 晩 is a separate code point, so a search for one never finds the other; this is
     // the difference a reader most needs pointed out.

@@ -253,6 +253,13 @@ const prefersReducedMotion = (reduce: boolean): void => {
   );
 };
 
+// Each item's own text, without the list nested in it (六 is a link inside its item's text).
+const ownText = (item: HTMLElement): string =>
+  [...item.childNodes]
+    .filter((node) => node.nodeName !== "UL" && node.nodeName !== "OL")
+    .map((node) => node.textContent)
+    .join("");
+
 describe("the Regional forms view", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -459,12 +466,6 @@ describe("the Regional forms view", () => {
     renderView("学");
     const parts = (await screen.findByText("phonetic 爻")).closest("ul");
     if (parts === null) throw new Error("the parts are not a list");
-    // Each item's own text, without the list nested in it (六 is a link inside its item's text).
-    const ownText = (item: HTMLElement): string =>
-      [...item.childNodes]
-        .filter((node) => node.nodeName !== "UL" && node.nodeName !== "OL")
-        .map((node) => node.textContent)
-        .join("");
     expect(within(parts).getAllByRole("listitem").map(ownText)).toEqual([
       "phonetic 爻",
       "phonetic 六",

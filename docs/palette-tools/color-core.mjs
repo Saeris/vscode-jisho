@@ -63,12 +63,13 @@ export const toCss = (color) => {
 /** Clamp to the 0-1 range both callers below need. */
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
+const c = (x) => (clamp01(x) * 255).toFixed(1).replace(/\.0$/, "");
+
 export const toRgbFallback = (color, gamut = GAMUT) => {
   const [r, g, b] = color
     .clone()
     .toGamut({ space: gamut, method: "css" })
     .to("srgb").coords;
-  const c = (x) => (clamp01(x) * 255).toFixed(1).replace(/\.0$/, "");
   return `rgb(${c(r)} ${c(g)} ${c(b)})`;
 };
 

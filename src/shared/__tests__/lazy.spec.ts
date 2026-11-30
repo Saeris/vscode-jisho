@@ -22,6 +22,9 @@ const factory = (): {
   };
 };
 
+/** Stands in for the first attempt's reject until that attempt starts. */
+const unset = (): void => undefined;
+
 describe("lazy values", () => {
   it("makes the value once for every caller", async () => {
     // WHY: the values behind this are expensive — a tokenizer dictionary, a 6.7 MB chunk, a grammar.
@@ -76,7 +79,7 @@ describe("lazy values", () => {
   it("starts over on reset, and a stale failure cannot undo that", async () => {
     // WHY: `reset` is for inputs that changed (the OS voices). An attempt from before it that fails
     // late must not erase the newer attempt.
-    let rejectFirst: (error: Error) => void = () => undefined;
+    let rejectFirst: (error: Error) => void = unset;
     let calls = 0;
     const value = lazy(
       async () => {

@@ -164,19 +164,19 @@ describe("posDecorator debounce", () => {
   });
 });
 
-describe("posDecorator failures", () => {
-  /** An editor showing one line of Japanese, enough for a pass to reach the tokenizer. */
-  const japaneseEditor = (): FakeEditor & Record<string, unknown> => ({
-    document: {
-      uri: { toString: () => "file:///notes.md" },
-      languageId: "markdown",
-      lineCount: 1,
-      lineAt: () => ({ text: "猫が好きです。" })
-    } as never,
-    visibleRanges: [{ start: { line: 0 }, end: { line: 0 } }],
-    setDecorations: () => undefined
-  });
+/** An editor showing one line of Japanese, enough for a pass to reach the tokenizer. */
+const japaneseEditor = (): FakeEditor & Record<string, unknown> => ({
+  document: {
+    uri: { toString: () => "file:///notes.md" },
+    languageId: "markdown",
+    lineCount: 1,
+    lineAt: () => ({ text: "猫が好きです。" })
+  } as never,
+  visibleRanges: [{ start: { line: 0 }, end: { line: 0 } }],
+  setDecorations: () => undefined
+});
 
+describe("posDecorator failures", () => {
   it("logs a failed pass once and does not reject", async () => {
     // WHY: every caller discards this promise (`void this.refresh(...)`), so a throw here was an
     // unhandled rejection on every scroll and keystroke for as long as the tokenizer stayed broken
@@ -194,35 +194,35 @@ describe("posDecorator failures", () => {
   });
 });
 
+/** A document of `lines` distinct lines of Japanese. */
+type ProseDocument = FakeEditor["document"] & {
+  lineCount: number;
+  lineAt: (line: number) => { text: string };
+};
+const proseDocument = (lines: number): ProseDocument => ({
+  uri: { toString: () => "file:///notes.md" },
+  languageId: "markdown",
+  lineCount: lines,
+  lineAt: (line: number) => ({ text: `猫が${line}匹います。` })
+});
+
+/** An editor showing all of `document`, counting what it is asked to paint. */
+const proseEditor = (
+  lines: number,
+  document = proseDocument(lines)
+): FakeEditor & { painted: number } & Record<string, unknown> => {
+  const editor = {
+    painted: 0,
+    document,
+    visibleRanges: [{ start: { line: 0 }, end: { line: lines - 1 } }],
+    setDecorations: () => {
+      editor.painted++;
+    }
+  };
+  return editor;
+};
+
 describe("posDecorator passes", () => {
-  /** A document of `lines` distinct lines of Japanese. */
-  type ProseDocument = FakeEditor["document"] & {
-    lineCount: number;
-    lineAt: (line: number) => { text: string };
-  };
-  const proseDocument = (lines: number): ProseDocument => ({
-    uri: { toString: () => "file:///notes.md" },
-    languageId: "markdown",
-    lineCount: lines,
-    lineAt: (line: number) => ({ text: `猫が${line}匹います。` })
-  });
-
-  /** An editor showing all of `document`, counting what it is asked to paint. */
-  const proseEditor = (
-    lines: number,
-    document = proseDocument(lines)
-  ): FakeEditor & { painted: number } & Record<string, unknown> => {
-    const editor = {
-      painted: 0,
-      document,
-      visibleRanges: [{ start: { line: 0 }, end: { line: lines - 1 } }],
-      setDecorations: () => {
-        editor.painted++;
-      }
-    };
-    return editor;
-  };
-
   beforeEach(() => {
     segmentCalls.length = 0;
     segmentBlocksMs = 0;

@@ -179,6 +179,11 @@ export const radicalPosition = (
   return radicalSegment === 0 ? bySegment.first : bySegment.later;
 };
 
+const plurality = <T>(counts: Map<T, number>): T | undefined =>
+  counts.size === 0
+    ? undefined
+    : [...counts].reduce((best, v) => (v[1] > best[1] ? v : best))[0];
+
 /**
  * Which position each Radkfile radical sits in, voted across every kanji that marks it.
  *
@@ -214,10 +219,6 @@ export const voteRadicalPositions = (
     forLiteral.set(position, (forLiteral.get(position) ?? 0) + 1);
     votes.set(radicalPart.literal, forLiteral);
   }
-  const plurality = <T>(counts: Map<T, number>): T | undefined =>
-    counts.size === 0
-      ? undefined
-      : [...counts].reduce((best, v) => (v[1] > best[1] ? v : best))[0];
 
   /** The component an exemplar key stands for, from the components its members share. */
   const componentFor = (radical: string, members: string[]): string => {

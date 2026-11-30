@@ -328,6 +328,12 @@ export const partitionSignature = (values: readonly unknown[]): string => {
   return signature;
 };
 
+const agree = (
+  a: ReadonlyArray<number | undefined>,
+  i: number,
+  j: number
+): boolean => a[i] !== undefined && a[i] === a[j];
+
 /**
  * Two participants write a character the same way if EITHER typeface gives them one glyph: a
  * difference only one family makes is that family's design choice, not a regional convention. Two
@@ -346,11 +352,6 @@ export const unifiedSignature = (
     parent[x] = root;
     return root;
   };
-  const agree = (
-    a: ReadonlyArray<number | undefined>,
-    i: number,
-    j: number
-  ): boolean => a[i] !== undefined && a[i] === a[j];
   for (let i = 0; i < parent.length; i++) {
     for (let j = i + 1; j < parent.length; j++) {
       const unmeasured =
@@ -426,6 +427,18 @@ export interface RegionalGroup {
 
 const cp = (char: string): number => char.codePointAt(0) ?? 0;
 
+const count = (counts: Map<string, number>, key: string, by: number): void => {
+  counts.set(key, (counts.get(key) ?? 0) + by);
+};
+
+const choices = (
+  fallback: string,
+  ...groups: Array<string[] | undefined>
+): string[] => {
+  const forms = [...new Set(groups.flatMap((group) => group ?? []))];
+  return forms.length > 0 ? forms : [fallback];
+};
+
 /**
  * Work out the character groups and what each region writes. Ported from hanji's build: keys come
  * from normalizing every listed form to its orthodox form(s); names the tables call one character are
@@ -451,13 +464,6 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   const generatingRegions = (char: string): number =>
     REGIONS.filter((_, region) => generates(region, char)).length;
 
-  const count = (
-    counts: Map<string, number>,
-    key: string,
-    by: number
-  ): void => {
-    counts.set(key, (counts.get(key) ?? 0) + by);
-  };
   /** How many code points share each Hong Kong index. */
   const hkEntrySize = new Map<string, number>();
   for (const index of lists.hkIndex.values()) count(hkEntrySize, index, 1);
@@ -584,13 +590,6 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
     }
   }
 
-  const choices = (
-    fallback: string,
-    ...groups: Array<string[] | undefined>
-  ): string[] => {
-    const forms = [...new Set(groups.flatMap((group) => group ?? []))];
-    return forms.length > 0 ? forms : [fallback];
-  };
   const mainlandCandidates = (key: string): string[] => {
     const direct = opencc.ts.get(key);
     const reversed = standardToCn.get(key);
@@ -926,6 +925,9 @@ const unihanStrokes = (
   return region === CN ? values[0] : (values[1] ?? values[0]);
 };
 
+const list = (values: readonly string[] | undefined): string | null =>
+  values === undefined || values.length === 0 ? null : values.join(", ");
+
 /**
  * Each region's stroke count, plus the old form's. Taiwan's comes from Taiwan's own data first: it
  * disagrees with Unihan's single count for 15% of Taiwan's forms, by regional convention (返 is 8
@@ -943,8 +945,6 @@ export const regionalReadings = (
   group: RegionalGroup,
   unihan: Map<string, UnihanEntry>
 ): Tuple<string | null> => {
-  const list = (values: readonly string[] | undefined): string | null =>
-    values === undefined || values.length === 0 ? null : values.join(", ");
   const china = unihan.get(group.chars[CN]);
   const chinaReadings =
     china?.mandarin === undefined

@@ -4,6 +4,14 @@ import { userEvent } from "@testing-library/user-event";
 import { setHostSettings } from "../../__tests__/hostSettingsHarness";
 import { ExampleSentence } from "../ExampleSentence";
 
+// `Ruby` wraps its content in its own span, so getByText returns the INNER element — walk up to
+// the one carrying the attribute.
+const carrier = (text: string): Element => {
+  const el = screen.getByText(text).closest("[data-pos]");
+  if (el === null) throw new Error(`no [data-pos] ancestor for ${text}`);
+  return el;
+};
+
 describe("example sentence", () => {
   // The settings store is module scope, so a case that turns colouring off would leak into the next.
   afterEach(async () => {
@@ -54,13 +62,6 @@ describe("example sentence", () => {
         onOpenWord={vi.fn<(id: string) => void>()}
       />
     );
-    // `Ruby` wraps its content in its own span, so getByText returns the INNER element — walk up to
-    // the one carrying the attribute.
-    const carrier = (text: string): Element => {
-      const el = screen.getByText(text).closest("[data-pos]");
-      if (el === null) throw new Error(`no [data-pos] ancestor for ${text}`);
-      return el;
-    };
     const wa = carrier("は");
     expect(wa).toHaveAttribute("data-pos", "particle");
     expect(wa.tagName).toBe("SPAN"); // not a BUTTON: coloured, but nothing to open

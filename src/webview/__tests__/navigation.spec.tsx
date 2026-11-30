@@ -63,13 +63,19 @@ describe("makeNavigation", () => {
   });
 });
 
+const Deep = (): React.ReactElement => {
+  const nav = useNavigate();
+  return <button onClick={() => nav.openKanji("水")}>go</button>;
+};
+
+const Orphan = (): React.ReactElement => {
+  useNavigate();
+  return <p>unreachable</p>;
+};
+
 describe("useNavigate", () => {
   it("reaches the provider from a nested component", async () => {
     const send = vi.fn<(event: NavEvent) => void>();
-    const Deep = (): React.ReactElement => {
-      const nav = useNavigate();
-      return <button onClick={() => nav.openKanji("水")}>go</button>;
-    };
     render(
       <NavigationProvider send={send} canGoHome={false}>
         <div>
@@ -84,10 +90,6 @@ describe("useNavigate", () => {
   it("throws outside a provider rather than silently not navigating", () => {
     // WHY: a no-op default would make a view a dead end the user has to restart the panel to escape,
     // and it would pass any test that never clicks. Failing at render is louder and cheaper.
-    const Orphan = (): React.ReactElement => {
-      useNavigate();
-      return <p>unreachable</p>;
-    };
     expect(() => render(<Orphan />)).toThrow(/NavigationProvider/);
   });
 });

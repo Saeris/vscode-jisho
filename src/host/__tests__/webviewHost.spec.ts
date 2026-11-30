@@ -80,6 +80,9 @@ vi.mock("../remote", () => ({
 
 const { JishoViewProvider } = await import("../webviewHost");
 
+/** Stands in for a callback until the code under test registers its own. */
+const unset = (): void => undefined;
+
 /** A WebviewView whose visibility, messages and disposal the test controls. */
 const fakeView = (): {
   view: never;
@@ -89,9 +92,9 @@ const fakeView = (): {
   dispose: () => void;
 } => {
   const posted: { type: string; [key: string]: unknown }[] = [];
-  let receive: (message: unknown) => void = () => undefined;
-  let onVisibility: () => void = () => undefined;
-  let onDispose: () => void = () => undefined;
+  let receive: (message: unknown) => void = unset;
+  let onVisibility: () => void = unset;
+  let onDispose: () => void = unset;
   const view = {
     visible: true,
     webview: {

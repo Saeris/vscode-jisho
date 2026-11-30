@@ -1054,6 +1054,9 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
 
 const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
 
+const stripRuby = (s: string): string =>
+  s.replaceAll(/\{(?<base>[^|{}]+)\|[^{}]+\}/gu, "$<base>");
+
 /**
  * Accuracy guard for the example-sentence annotation (#38).
  *
@@ -1068,8 +1071,6 @@ const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
  */
 describeIfDbForLinks("example annotation accuracy", () => {
   const TOKEN = /\[(?<text>[^\]]+)\]\((?<code>[a-z]+):(?<id>\d*)\)/gu;
-  const stripRuby = (s: string): string =>
-    s.replaceAll(/\{(?<base>[^|{}]+)\|[^{}]+\}/gu, "$<base>");
 
   /** Every annotated token in the corpus: surface, POS code, and entry id (empty when unlinked). */
   const tokens = async (): Promise<
@@ -1201,32 +1202,32 @@ describeIfDbForLinks("example annotation accuracy", () => {
 
 const describeIfDbForVersion = existsSync(DB_PATH) ? describe : describe.skip;
 
+/**
+ * Run `mutate` against a throwaway copy of the fixture (so its version can be corrupted without
+ * touching the fixture), then return the copy's path. Cleaned up before returning is not possible
+ * — the caller opens it — so each caller removes it; a `finally` keeps that reliable.
+ */
+const withCorruptedCopy = (mutate: (db: DatabaseSync) => void): string => {
+  const tmp = join(
+    tmpdir(),
+    `jisho-schema-${process.pid}-${Math.random().toString(36).slice(2)}.db`
+  );
+  copyFileSync(DB_PATH, tmp);
+  // `using` so a throwing `mutate` still releases the handle: on Windows an open connection makes
+  // the temp file undeletable, and `cleanup` would then fail with EPERM, masking the real
+  // assertion failure.
+  using db = new DatabaseSync(tmp);
+  mutate(db);
+  return tmp;
+};
+
+const cleanup = (tmp: string): void => {
+  for (const suffix of ["", "-wal", "-shm"]) {
+    rmSync(`${tmp}${suffix}`, { force: true });
+  }
+};
+
 describeIfDbForVersion("schema version guard", () => {
-  /**
-   * Run `mutate` against a throwaway copy of the fixture (so its version can be corrupted without
-   * touching the fixture), then return the copy's path. Cleaned up before returning is not possible
-   * — the caller opens it — so each caller removes it; a `finally` keeps that reliable.
-   */
-  const withCorruptedCopy = (mutate: (db: DatabaseSync) => void): string => {
-    const tmp = join(
-      tmpdir(),
-      `jisho-schema-${process.pid}-${Math.random().toString(36).slice(2)}.db`
-    );
-    copyFileSync(DB_PATH, tmp);
-    // `using` so a throwing `mutate` still releases the handle: on Windows an open connection makes
-    // the temp file undeletable, and `cleanup` would then fail with EPERM, masking the real
-    // assertion failure.
-    using db = new DatabaseSync(tmp);
-    mutate(db);
-    return tmp;
-  };
-
-  const cleanup = (tmp: string): void => {
-    for (const suffix of ["", "-wal", "-shm"]) {
-      rmSync(`${tmp}${suffix}`, { force: true });
-    }
-  };
-
   test("opens a matching-version database", async () => {
     // The real fixture carries the current version, so it opens cleanly and is usable — the happy
     // path the whole delivery pipeline depends on.

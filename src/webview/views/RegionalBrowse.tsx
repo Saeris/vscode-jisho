@@ -343,6 +343,9 @@ const sortedBy = (
     : `${value} strokes`;
 };
 
+// ListBox opens on Enter via onAction; selection stays uncontrolled like the other lists.
+const noop = (_: Selection): void => {};
+
 const Results = ({
   rows,
   filters
@@ -351,8 +354,6 @@ const Results = ({
   filters: RegionalFilters;
 }): React.ReactElement => {
   const { openRegionalForms } = useNavigate();
-  // ListBox opens on Enter via onAction; selection stays uncontrolled like the other lists.
-  const noop = (_: Selection): void => {};
   return (
     <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: ROW_HEIGHT }}>
       <ListBox

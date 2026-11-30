@@ -33,6 +33,8 @@ const tatoeba: string[] = JSON.parse(fixture("tatoeba-sample.json"));
 /** Every line/sentence across both corpora, for the property checks. */
 const allText = [...rashomonLines, ...tatoeba];
 
+const noSpace = (s: string): string => s.replaceAll(/\s+/gu, "");
+
 describe("tokenizer over a real corpus — invariants", () => {
   it("covers every non-space character: joined surfaces reproduce the input", async () => {
     // The load-bearing invariant. If concatenated segment surfaces drop or duplicate CONTENT, the
@@ -44,7 +46,6 @@ describe("tokenizer over a real corpus — invariants", () => {
     // surfaced by this very corpus — but it only affects mixed-script prose with foreign words, and
     // no Japanese character is lost. We assert the Japanese content is intact; the space handling is
     // recorded in docs/specs/08 as a known gap rather than pinned as correct.
-    const noSpace = (s: string): string => s.replaceAll(/\s+/gu, "");
     const segmented = await Promise.all(
       allText.map(async (line) => segment(line))
     );

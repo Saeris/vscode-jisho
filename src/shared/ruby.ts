@@ -102,10 +102,11 @@ export const stripRubyText = (text: string): string =>
       base.includes("\\") ? base.replaceAll(/\\(?<char>.)/g, "$<char>") : base
   );
 
+const ruby = (text: string, rt: string): string =>
+  `<ruby>${text}<rt>${rt}</rt></ruby>`;
+
 /** HTML ruby: `<ruby>食<rt>た</rt></ruby>べる`, same fallback behaviour. */
 export const toRubyHtml = (surface: string, reading: string): string => {
-  const ruby = (text: string, rt: string): string =>
-    `<ruby>${text}<rt>${rt}</rt></ruby>`;
   const spans = alignReading(surface, reading);
   if (spans === null) {
     return reading === "" || surface === reading

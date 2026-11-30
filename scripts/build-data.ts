@@ -279,13 +279,13 @@ const writeReleaseAsset = async (
  */
 const FETCH_ATTEMPTS = 5;
 
+const retriable = (status: number): boolean => status >= 500 || status === 429;
+
 const fetchRetrying = async (
   url: string,
   init?: RequestInit
 ): Promise<Response> => {
   for (let attempt = 1; ; attempt++) {
-    const retriable = (status: number): boolean =>
-      status >= 500 || status === 429;
     try {
       // oxlint-disable-next-line no-await-in-loop -- a retry loop
       const res = await fetch(url, init);
@@ -584,6 +584,19 @@ interface TatoebaExample {
   tokens: Array<{ headword: string; reading?: string; sense?: number }>;
 }
 
+// id → text maps for the two sentence exports (`id ⇥ lang ⇥ text`).
+const textById = (buf: Buffer): Map<string, string> => {
+  const map = new Map<string, string>();
+  for (const line of buf.toString("utf8").split("\n")) {
+    if (line === "") continue;
+    const tab1 = line.indexOf("\t");
+    const tab2 = line.indexOf("\t", tab1 + 1);
+    if (tab1 === -1 || tab2 === -1) continue;
+    map.set(line.slice(0, tab1), line.slice(tab2 + 1));
+  }
+  return map;
+};
+
 /**
  * Download and join the three Tatoeba exports into example rows. Each row is a Japanese sentence with
  * its English translation and the list of head-word tokens (from the B-line) it contains — the raw
@@ -601,18 +614,6 @@ const fetchTatoeba = async (): Promise<{
     fetchBz2(TATOEBA_ENG_SENTENCES_URL)
   ]);
 
-  // id → text maps for the two sentence exports (`id ⇥ lang ⇥ text`).
-  const textById = (buf: Buffer): Map<string, string> => {
-    const map = new Map<string, string>();
-    for (const line of buf.toString("utf8").split("\n")) {
-      if (line === "") continue;
-      const tab1 = line.indexOf("\t");
-      const tab2 = line.indexOf("\t", tab1 + 1);
-      if (tab1 === -1 || tab2 === -1) continue;
-      map.set(line.slice(0, tab1), line.slice(tab2 + 1));
-    }
-    return map;
-  };
   const jaById = textById(jpn.data);
   const enById = textById(eng.data);
 
@@ -2202,6 +2203,15 @@ interface PoolStmts {
   insSentence: Statement;
 }
 
+// The native binding types query rows as `any`; read the one column back through Number() rather
+// than asserting a row shape (which the linter rightly flags as unsafe).
+const readTatoebaId = (row: unknown): number => {
+  if (typeof row === "object" && row !== null && "tatoeba_id" in row) {
+    return Number(row.tatoeba_id);
+  }
+  return NaN;
+};
+
 /**
  * Resolve every Tatoeba example's B-line tokens to entries and insert the results as the word-level
  * "more examples" pool. Per word we keep up to MAX_POOL_SENTENCES_PER_WORD sentences, deduped against
@@ -2286,14 +2296,6 @@ const importTatoebaPool = async (
   const inlineIds = db.prepare(
     "SELECT tatoeba_id FROM sentences WHERE word_id = ? AND source = 'tanaka' AND tatoeba_id IS NOT NULL"
   );
-  // The native binding types query rows as `any`; read the one column back through Number() rather
-  // than asserting a row shape (which the linter rightly flags as unsafe).
-  const readTatoebaId = (row: unknown): number => {
-    if (typeof row === "object" && row !== null && "tatoeba_id" in row) {
-      return Number(row.tatoeba_id);
-    }
-    return NaN;
-  };
   const inlineIdsFor = (wordId: string): Set<number> => {
     const out = new Set<number>();
     const result: unknown = inlineIds.all(wordId);

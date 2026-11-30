@@ -30,6 +30,12 @@ import {
 const DB_PATH = join(process.cwd(), "assets", "jisho.db");
 const describeIfDb = existsSync(DB_PATH) ? describe : describe.skip;
 
+const byId = (id: string): Classifier => {
+  const c = CLASSIFIER_BY_ID.get(id);
+  if (!c) throw new Error(`no classifier "${id}"`);
+  return c;
+};
+
 describeIfDb("browse by classifier", () => {
   let dict: Dictionary;
   beforeAll(async () => {
@@ -315,11 +321,6 @@ describeIfDb("browse by classifier", () => {
       await store?.close();
     });
 
-    const byId = (id: string): Classifier => {
-      const c = CLASSIFIER_BY_ID.get(id);
-      if (!c) throw new Error(`no classifier "${id}"`);
-      return c;
-    };
     const wordClassifiers = [...CLASSIFIER_BY_ID.values()].filter(
       (c) => c.kind !== "result"
     );
