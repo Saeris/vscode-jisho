@@ -21,7 +21,7 @@
  * ±2 candidate window admits 863 of 2,213 patterns), not by how wobbly the strokes are.
  */
 import { benchObserved } from "deoptkit/bench";
-import { it, describe, expect } from "vite-plus/test";
+import { it, describe } from "vite-plus/test";
 import { against, baselineFor } from "./baseline";
 import { recognize } from "../src/webview/recognizer/index";
 import { refPatterns } from "../src/webview/recognizer/patterns";
@@ -58,7 +58,8 @@ describe("recognize", () => {
   // regression here means "drawing a character got slower", which is the claim worth defending.
   const nineStroke = sessionOf("食"); // worst case for the candidate window
   it("session: draw 食 (9 strokes, worst-case candidate set)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,
@@ -131,7 +132,8 @@ describe("recognize", () => {
 
   const twentyStroke = strokesFor("議");
   it("single: 20 strokes (long but narrow candidate set)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,

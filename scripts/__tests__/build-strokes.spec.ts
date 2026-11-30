@@ -313,8 +313,8 @@ describe("shipped stroke SVG filenames", () => {
     // whose codepoint can name it, so this asserts the precondition rather than the output: a
     // drawing that slipped in under a two-character name would silently keep its non-ASCII name in
     // the bundle and reintroduce the collision.
-    for (const dir of ["kanji-svgs", "kana-svgs", "hans-svgs", "hant-svgs"]) {
-      const names = readdirSync(join(process.cwd(), "assets", dir)).filter(
+    for (const set of ["kanji-svgs", "kana-svgs", "hans-svgs", "hant-svgs"]) {
+      const names = readdirSync(join(process.cwd(), "assets", set)).filter(
         (f) => f.endsWith(".svg")
       );
       expect(names.length).toBeGreaterThan(0);

@@ -421,6 +421,7 @@ const codeMatchesCondition = (cond: Condition, code: string): boolean => {
     case "-ば": {
       return false; // intermediate conditions never validate against an entry
     }
+    // no default
   }
 };
 

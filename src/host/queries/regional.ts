@@ -225,7 +225,7 @@ export const getRegionalGroups = async (
                 WHERE literal IN (${named.map(() => "?").join(", ")})`,
               ...named
             )
-          ).map(({ literal }) => literal);
+          ).map((row) => row.literal);
   }
   return groups;
 };

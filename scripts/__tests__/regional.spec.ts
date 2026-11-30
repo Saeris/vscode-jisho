@@ -479,7 +479,7 @@ describe("readings by region", () => {
       "U+4E91\tkMandarin\tyún yūn"
     ].join("\n")
   ]);
-  const group = (chars: [string, string, string, string]): RegionalGroup => ({
+  const groupOf = (chars: [string, string, string, string]): RegionalGroup => ({
     key: chars[2],
     chars,
     glyphSig: "0000",
@@ -490,19 +490,16 @@ describe("readings by region", () => {
   it("gives China every reading of a polyphone, the most frequent first", () => {
     // WHY: 行 is read xíng, háng and héng; the 2013 standard lists them alphabetically, which
     // would lead with háng, the rarest, as if it were the character's main reading.
-    expect(regionalReadings(group(["行", "行", "行", "行"]), unihan)).toEqual([
-      "xíng, háng, héng",
-      "hang4, hong4",
-      "xíng",
-      null
-    ]);
+    expect(regionalReadings(groupOf(["行", "行", "行", "行"]), unihan)).toEqual(
+      ["xíng, háng, héng", "hang4, hong4", "xíng", null]
+    );
   });
 
   it("gives Taiwan its own Mandarin reading where it differs from China's", () => {
     // WHY: Unihan's second kMandarin value is Taiwan's; showing China's for Taiwan would claim
     // they read it alike.
     const [china, , taiwan] = regionalReadings(
-      group(["云", "云", "云", "云"]),
+      groupOf(["云", "云", "云", "云"]),
       unihan
     );
     expect([china, taiwan]).toEqual(["yún", "yūn"]);
@@ -511,12 +508,9 @@ describe("readings by region", () => {
   it("reads each region's own form, not the group's name", () => {
     // WHY: Hong Kong writes 學, so its Cantonese reading is 學's; China's 学 has no Unihan reading
     // in this fixture, and must not borrow 學's.
-    expect(regionalReadings(group(["学", "學", "學", "学"]), unihan)).toEqual([
-      null,
-      "hok6",
-      "xué",
-      null
-    ]);
+    expect(regionalReadings(groupOf(["学", "學", "學", "学"]), unihan)).toEqual(
+      [null, "hok6", "xué", null]
+    );
   });
 });
 

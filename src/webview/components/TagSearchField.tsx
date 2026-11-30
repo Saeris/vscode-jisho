@@ -320,8 +320,8 @@ export const TagSearchField = ({
     // twice, and selecting the same range twice is harmless while inserting twice is the bug.
     if (!once(e)) return true;
     void (async (): Promise<void> => {
-      const text = await readClipboardText();
-      if (text !== undefined) insertAsPaste(el, text);
+      const pasted = await readClipboardText();
+      if (pasted !== undefined) insertAsPaste(el, pasted);
     })();
     return true;
   };

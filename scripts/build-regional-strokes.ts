@@ -173,7 +173,6 @@ const main = async (): Promise<void> => {
     const own = Object.entries(manifest[region])
       .filter(([, drawing]) => drawing === (region === "cn" ? "hans" : "hant"))
       .map(([char]) => char);
-    let written = 0;
     // In batches, gently enough for raw.githubusercontent.com (build-strokes.ts fetches 16 at once).
     for (let at = 0; at < own.length; at += 16) {
       await Promise.all(
@@ -191,13 +190,12 @@ const main = async (): Promise<void> => {
             transform(await res.text(), char, null, "kanji"),
             "utf8"
           );
-          written++;
         })
       );
     }
     const shared = Object.keys(manifest[region]).length - own.length;
     console.log(
-      `${region === "cn" ? "China" : "Taiwan"}: ${written} drawings of their own, ${shared} shared with another region's`
+      `${region === "cn" ? "China" : "Taiwan"}: ${own.length} drawings of their own, ${shared} shared with another region's`
     );
   }
   writeFileSync(

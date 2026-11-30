@@ -19,7 +19,9 @@ const { HEARTBEAT_WINDOW_MS, beginTrace, endTrace, formatTrace, mark, timed } =
 
 /** Resolve after `ms` of real time, so recorded durations are genuine wall clock. */
 const sleep = async (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 describe("startup trace", () => {
   beforeEach(() => {

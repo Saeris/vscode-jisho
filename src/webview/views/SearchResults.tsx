@@ -290,8 +290,8 @@ export const SearchResults = ({
           inputRef={inputRef}
           onKeyDown={onInputKeyDown}
           onOpenTag={openWordList}
-          onChange={(text, tags) => {
-            setTags(tags);
+          onChange={(text, nextTags) => {
+            setTags(nextTags);
             onQueryChange(text);
           }}
         />

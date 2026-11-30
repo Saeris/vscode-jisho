@@ -52,7 +52,7 @@ const play = async (): Promise<void> => {
 };
 
 /**
- * Put the playhead exactly `strokes` in, instead of sleeping for `strokes × 600ms` and sampling
+ * Put the playhead exactly `count` strokes in, instead of sleeping for `count × 600ms` and sampling
  * whatever the clock happened to reach.
  *
  * The sleeping version was a bet on scheduler latency, and it lost: "advances the slider on its own"
@@ -65,14 +65,14 @@ const play = async (): Promise<void> => {
  * read straight after. The SLIDER is downstream of a rAF follower plus a React commit, hence
  * `advanceTo` for assertions about it.
  */
-const seekTo = (strokes: number): void => {
-  clock().currentTime = ms(strokes);
+const seekTo = (count: number): void => {
+  clock().currentTime = ms(count);
 };
 
-const advanceTo = async (strokes: number): Promise<void> => {
-  seekTo(strokes);
+const advanceTo = async (count: number): Promise<void> => {
+  seekTo(count);
   await waitFor(() => {
-    expect(sliderValue()).toBe(Math.min(Math.floor(strokes), 7));
+    expect(sliderValue()).toBe(Math.min(Math.floor(count), 7));
   });
 };
 

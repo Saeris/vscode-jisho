@@ -79,6 +79,7 @@ export const posMatches = (coarse: PartOfSpeech, code: string): boolean => {
       // No constraint — the tokenizer couldn't categorize it, so don't filter on POS.
       return true;
     }
+    // no default
   }
 };
 

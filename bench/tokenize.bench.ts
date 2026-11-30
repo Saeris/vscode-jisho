@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { benchObserved } from "deoptkit/bench";
-import { describe, it, expect } from "vite-plus/test";
+import { describe, it } from "vite-plus/test";
 import { against, baselineFor } from "./baseline";
 import { segment } from "../src/host/tokenizer";
 import { japaneseRuns, stripRuby } from "../src/host/hover";
@@ -53,7 +53,8 @@ describe("tokenize", () => {
 
   // Whole document, tokenized line by line.
   it("tokenize 吾輩は猫である (~2,255 lines, line by line)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,
@@ -74,7 +75,8 @@ describe("tokenize", () => {
   // The full highlighting walk: what provideSemanticTokens does per line — strip ruby/markdown, find
   // Japanese runs, tokenize each. Measures the detection overhead ON TOP of tokenization.
   it("highlight walk 吾輩は猫である (strip + runs + tokenize)", async ({
-    bench
+    bench,
+    expect
   }) => {
     await against(
       bench,

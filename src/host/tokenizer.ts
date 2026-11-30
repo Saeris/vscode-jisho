@@ -96,7 +96,7 @@ export const configureTokenizer = (compiledDictDir: string): void => {
  * (`import defer` would express this better — static syntax, evaluation on first access — but it is
  * TC39 stage 3 and Node 26 does not support it outside a V8 flag. Revisit when it ships.)
  */
-const getTokenizer = async (): Promise<Tokenizer> => tokenizer.get();
+const getTokenizer = async (): Promise<Tokenizer> => lazyTokenizer.get();
 
 const buildTokenizer = async (): Promise<Tokenizer> => {
   const lindera = await import("lindera-nodejs");
@@ -123,7 +123,7 @@ const buildTokenizer = async (): Promise<Tokenizer> => {
  * disable the hover, the colouring, search lemmas and the editor commands until VS Code reloaded
  * (audit SM-5).
  */
-const tokenizer = lazy(buildTokenizer, { onFailure: "retry" });
+const lazyTokenizer = lazy(buildTokenizer, { onFailure: "retry" });
 
 /**
  * Start building the tokenizer without waiting for it.

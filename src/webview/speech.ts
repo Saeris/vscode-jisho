@@ -69,7 +69,7 @@ const voiceListeners = new Set<() => void>();
  * until VS Code restarted (audit SM-7).
  */
 synth?.addEventListener("voiceschanged", () => {
-  voice.reset();
+  lazyVoice.reset();
   for (const listener of voiceListeners) listener();
 });
 
@@ -100,10 +100,10 @@ const findJapaneseVoice = async (): Promise<SpeechSynthesisVoice | null> => {
  * The voice, found once and kept — `null` included — until the OS voices change, when the listener
  * above resets it. Finding it cannot fail, only find nothing, so "keep" only ever keeps an answer.
  */
-const voice = lazy(findJapaneseVoice, { onFailure: "keep" });
+const lazyVoice = lazy(findJapaneseVoice, { onFailure: "keep" });
 
 const japaneseVoice = async (): Promise<SpeechSynthesisVoice | null> =>
-  voice.get();
+  lazyVoice.get();
 
 /** Whether Japanese TTS is usable in this runtime (a ja voice exists). */
 export const isSpeechAvailable = async (): Promise<boolean> =>
@@ -209,4 +209,6 @@ export class SpeechSequence {
 }
 
 const delay = async (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });

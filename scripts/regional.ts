@@ -339,8 +339,12 @@ export const unifiedSignature = (
   codePoints: ReadonlyArray<number | undefined>
 ): string => {
   const parent = sans.map((_, i) => i);
-  const find = (x: number): number =>
-    parent[x] === x ? x : (parent[x] = find(parent[x] ?? x));
+  const find = (x: number): number => {
+    if (parent[x] === x) return x;
+    const root = find(parent[x] ?? x);
+    parent[x] = root;
+    return root;
+  };
   const agree = (
     a: ReadonlyArray<number | undefined>,
     i: number,
@@ -565,15 +569,17 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   const shinjitaiOf = reverseDict(opencc.jpShinjitai);
   for (const table of [opencc.tw, opencc.hk]) {
     for (const [standard, forms] of table) {
-      for (const form of forms)
+      for (const form of forms) {
         if (
           form !== standard &&
           !listedTogether(standard, form) &&
           (shinjitaiOf.get(standard) ?? []).some((shinjitai) =>
             opencc.jpShinjitai.get(shinjitai)?.includes(form)
           )
-        )
+        ) {
           sameName(standard, form);
+        }
+      }
     }
   }
 
@@ -830,12 +836,13 @@ export const buildGroups = (input: GroupingInput): RegionalGroup[] => {
   const extra: Folded[] = [];
   for (const [region, map] of listMaps.entries()) {
     for (const char of map.keys()) {
-      if (generates(region, char) && !accountsFor(region, char))
+      if (generates(region, char) && !accountsFor(region, char)) {
         extra.push({
           key: char,
           chars: [char, char, char, char],
           accounted: [new Set(), new Set(), new Set(), new Set()]
         });
+      }
     }
   }
   rows = [...rows, ...extra];

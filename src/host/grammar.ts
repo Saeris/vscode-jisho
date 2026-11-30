@@ -227,7 +227,7 @@ export class CommentScopes implements vscode.Disposable {
    *
    * The whole block is tokenized in one call because a TextMate grammar is STATEFUL: whether a line
    * sits inside a block comment is carried in the rule stack from the line before it. Handing this
-   * one line at a time would report the interior of every `/* … *​/` as ordinary code.
+   * one line at a time would report the interior of every multi-line block comment as ordinary code.
    *
    * `from` is the document line the block starts at. The state there is recovered from the nearest
    * checkpoint above it — see `LineStates` — since a rule stack cannot be computed mid-document

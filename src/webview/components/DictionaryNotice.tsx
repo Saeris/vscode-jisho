@@ -68,6 +68,7 @@ export const DictionaryNotice = (): React.ReactElement | null => {
     case "swapping": {
       return null;
     }
+    // no default
   }
 };
 
@@ -150,5 +151,6 @@ const FailureNotice = ({
         </div>
       );
     }
+    // no default
   }
 };

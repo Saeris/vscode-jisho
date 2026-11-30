@@ -239,11 +239,8 @@ export const getMapEndPoints = (
   return refineMap(dist, n, m, seedMap(dist, n, m));
 };
 
-const concatStrokes = (pattern: Pattern, from: number, to: number): Stroke => {
-  let out: ReadonlyArray<readonly [number, number]> = pattern[from];
-  for (let t = from + 1; t <= to; t++) out = [...out, ...pattern[t]];
-  return out;
-};
+const concatStrokes = (pattern: Pattern, from: number, to: number): Stroke =>
+  pattern.slice(from, to + 1).flat();
 
 /**
  * Complete a partial N-stroke map into an M–N map: assign every still-`-1` slot by extending

@@ -162,7 +162,9 @@ describe("the kanji page's regional forms", () => {
         <RegionalSummary literal="𠀋" onOpen={() => undefined} />
       </QueryClientProvider>
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(container).toBeEmptyDOMElement();
   });
 });

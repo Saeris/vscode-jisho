@@ -118,7 +118,9 @@ const fakeView = (): {
     // Requests are handled asynchronously; give the host a few turns to answer.
     send: async (message) => {
       receive(message);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
     },
     setVisible: (visible) => {
       view.visible = visible;

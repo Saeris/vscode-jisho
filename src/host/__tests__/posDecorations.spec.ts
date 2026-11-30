@@ -88,7 +88,7 @@ vi.mock("../log", () => ({
 
 const { PosDecorator } = await import("../posDecorations");
 
-const editor = (uri: string): FakeEditor => ({
+const fakeEditor = (uri: string): FakeEditor => ({
   document: {
     uri: { toString: () => uri },
     languageId: "markdown"
@@ -110,7 +110,7 @@ describe("posDecorator debounce", () => {
   it("repaints once for a burst of keystrokes, not once per keystroke", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
-    const doc = editor("file:///a.md");
+    const doc = fakeEditor("file:///a.md");
 
     // Eight keystrokes inside the debounce window — a plausible half-second of typing.
     for (let i = 0; i < 8; i++) {
@@ -131,8 +131,8 @@ describe("posDecorator debounce", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
-    decorator.refreshSoon(editor("file:///a.md") as never);
-    decorator.refreshSoon(editor("file:///b.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///b.md") as never);
     vi.advanceTimersByTime(150);
 
     expect(refresh).toHaveBeenCalledTimes(2);
@@ -145,7 +145,7 @@ describe("posDecorator debounce", () => {
     const decorator = new PosDecorator();
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
-    decorator.refreshSoon(editor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
     decorator.dispose();
     vi.advanceTimersByTime(1000);
 
@@ -157,7 +157,7 @@ describe("posDecorator debounce", () => {
     const refresh = vi.spyOn(decorator, "refresh").mockResolvedValue();
 
     decorator.dispose();
-    decorator.refreshSoon(editor("file:///a.md") as never);
+    decorator.refreshSoon(fakeEditor("file:///a.md") as never);
     vi.advanceTimersByTime(1000);
 
     expect(refresh).not.toHaveBeenCalled();

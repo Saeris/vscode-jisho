@@ -127,7 +127,9 @@ const decodeXml = (text: string): string =>
     };
     if (Object.hasOwn(named, entity)) return named[entity];
     const hex = entity[2]?.toLowerCase() === "x";
-    const value = Number.parseInt(entity.slice(hex ? 3 : 2, -1), hex ? 16 : 10);
+    const value = hex
+      ? Number.parseInt(entity.slice(3, -1), 16)
+      : Number.parseInt(entity.slice(2, -1), 10);
     return Number.isFinite(value) ? String.fromCodePoint(value) : entity;
   });
 

@@ -302,9 +302,9 @@ const fetchRetrying = async (
       );
     }
     // Exponential backoff: 2, 4, 8, then 16 s.
-    await new Promise((resolve) =>
-      setTimeout(resolve, 2000 * 2 ** (attempt - 1))
-    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 2000 * 2 ** (attempt - 1));
+    });
   }
 };
 
@@ -911,8 +911,11 @@ const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
   let buffer = "";
   gunzip.on("data", (chunk: Buffer) => {
     buffer += chunk.toString("utf8");
-    let end: number;
-    while ((end = buffer.indexOf("</entry>")) !== -1) {
+    for (
+      let end = buffer.indexOf("</entry>");
+      end !== -1;
+      end = buffer.indexOf("</entry>")
+    ) {
       const entry = buffer.slice(0, end);
       buffer = buffer.slice(end + 8);
 

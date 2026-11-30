@@ -172,7 +172,9 @@ const main = async (): Promise<void> => {
     const entry = pruneEntry(JSON.parse(line));
     if (entry === null) continue;
     if (!gzip.write(`${JSON.stringify(entry)}\n`)) {
-      await new Promise((resolve) => gzip.once("drain", resolve));
+      await new Promise((resolve) => {
+        gzip.once("drain", resolve);
+      });
     }
     kept++;
     byLang[entry.lang] = (byLang[entry.lang] ?? 0) + 1;
