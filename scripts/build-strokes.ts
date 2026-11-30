@@ -69,9 +69,9 @@ const distance = (a: Point, b: Point): number =>
  * bar over the edge of the canvas.
  */
 const medianPoints = (d: string): Point[] =>
-  [...d.matchAll(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g)].map((m) => ({
-    x: Number(m[1]),
-    y: Number(m[2])
+  [...d.matchAll(/(?<x>-?\d*\.?\d+)[ ,](?<y>-?\d*\.?\d+)/g)].map((m) => ({
+    x: Number(m.groups?.x),
+    y: Number(m.groups?.y)
   }));
 
 /**
@@ -465,12 +465,14 @@ const pathsMatching = (
   svg: string,
   filter: (attrs: string) => boolean
 ): string[] =>
-  [...svg.matchAll(/<path\s([^>]*?)\/?>/g)]
-    .filter((m) => filter(m[1]))
-    .map((m) => `<path ${m[1].trim()}/>`);
+  [...svg.matchAll(/<path\s(?<attributes>[^>]*?)\/?>/g)]
+    .map((m) => m.groups?.attributes ?? "")
+    .filter((attributes) => filter(attributes))
+    .map((attributes) => `<path ${attributes.trim()}/>`);
 
 /** The `d` attribute of a path tag. */
-const dOf = (tag: string): string => /\sd="([^"]*)"/.exec(tag)?.[1] ?? "";
+const dOf = (tag: string): string =>
+  /\sd="(?<d>[^"]*)"/.exec(tag)?.groups?.d ?? "";
 
 /**
  * The arrowhead the guide paths point with. Lives in <defs> and is referenced by `marker-end`;
@@ -528,8 +530,10 @@ export const transform = (
    */
   kind: "kanji" | "kana" = "kanji"
 ): string => {
-  const viewBox = /viewBox="([^"]*)"/.exec(source)?.[1] ?? "0 0 1024 1024";
-  const id = /<svg id="([^"]*)"/.exec(source)?.[1] ?? "";
+  const viewBox =
+    /viewBox="(?<viewBox>[^"]*)"/.exec(source)?.groups?.viewBox ??
+    "0 0 1024 1024";
+  const id = /<svg id="(?<id>[^"]*)"/.exec(source)?.groups?.id ?? "";
 
   // The filled glyph shapes carry an id; the animated medians carry a clip-path.
   const glyph = pathsMatching(
@@ -537,7 +541,8 @@ export const transform = (
     (a) => a.includes("id=") && !a.includes("clip-path")
   );
   const allStrokes = pathsMatching(source, (a) => a.includes("clip-path"));
-  const defs = /<defs>([\s\S]*?)<\/defs>/.exec(source)?.[1] ?? "";
+  const defs =
+    /<defs>(?<defs>[\s\S]*?)<\/defs>/.exec(source)?.groups?.defs ?? "";
 
   if (allStrokes.length === 0) {
     throw new Error(`No animated strokes found for ${literal}`);
@@ -560,7 +565,8 @@ export const transform = (
    * off-canvas at x = -170, which is exactly why it must not drive the start marker).
    */
   const strokeNumber = (path: string, index: number): string =>
-    /clip-path="url\(#\w*?c(\d+)[a-z]?\)"/.exec(path)?.[1] ?? String(index);
+    /clip-path="url\(#\w*?c(?<stroke>\d+)[a-z]?\)"/.exec(path)?.groups
+      ?.stroke ?? String(index);
   const groups: string[][] = [];
   const groupIndex = new Map<string, number>();
   allStrokes.forEach((path, i) => {

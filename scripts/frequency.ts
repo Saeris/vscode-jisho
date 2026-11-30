@@ -168,10 +168,16 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
     throw new Error(`NAER's workbook has no sheet named ${NAER_SHEET}`);
   }
   const shared = [
-    ...read("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/gu)
+    ...read("xl/sharedStrings.xml").matchAll(
+      /<si\b[^>]*>(?<item>[\s\S]*?)<\/si>/gu
+    )
   ].map((match) =>
-    [...match[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gu)]
-      .map((part) => decodeXml(part[1]))
+    [
+      ...(match.groups?.item ?? "").matchAll(
+        /<t\b[^>]*>(?<text>[\s\S]*?)<\/t>/gu
+      )
+    ]
+      .map((part) => decodeXml(part.groups?.text ?? ""))
       .join("")
   );
   const counts: Array<[string, number]> = [];
@@ -179,15 +185,18 @@ export const parseNaerWorkbook = (bytes: Uint8Array): Map<string, number> => {
     ? path.slice(1)
     : `xl/${path.replace(/^\.\//u, "")}`;
   for (const row of read(sheetPath).matchAll(
-    /<row\b[^>]*>([\s\S]*?)<\/row>/gu
+    /<row\b[^>]*>(?<cells>[\s\S]*?)<\/row>/gu
   )) {
     const values: Record<string, string> = {};
-    for (const cell of row[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/gu)) {
-      const column = /^[A-Z]+/u.exec(attribute(cell[1], "r") ?? "")?.[0];
-      const raw = /<v>([\s\S]*?)<\/v>/u.exec(cell[2])?.[1];
+    for (const cell of (row.groups?.cells ?? "").matchAll(
+      /<c\b(?<attributes>[^>]*)>(?<content>[\s\S]*?)<\/c>/gu
+    )) {
+      const { attributes = "", content = "" } = cell.groups ?? {};
+      const column = /^[A-Z]+/u.exec(attribute(attributes, "r") ?? "")?.[0];
+      const raw = /<v>(?<value>[\s\S]*?)<\/v>/u.exec(content)?.groups?.value;
       if (column === undefined || raw === undefined) continue;
       values[column] =
-        attribute(cell[1], "t") === "s"
+        attribute(attributes, "t") === "s"
           ? (shared[Number(raw)] ?? "")
           : decodeXml(raw);
     }

@@ -22,7 +22,11 @@ import styles from "./StrokeOrder.module.css";
  * identical to the third.
  */
 const countStrokes = (svg: string): number =>
-  new Set([...svg.matchAll(/--stroke:(\d+)/g)].map((match) => match[1])).size;
+  new Set(
+    [...svg.matchAll(/--stroke:(?<stroke>\d+)/g)].map(
+      (match) => match.groups?.stroke
+    )
+  ).size;
 
 interface StrokeOrderProps {
   literal: string;

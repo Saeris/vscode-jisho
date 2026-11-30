@@ -231,7 +231,7 @@ const GroupSection = ({
 const Jyutping = ({ reading }: { reading: string }): React.ReactElement => (
   <>
     {reading
-      .split(/([1-6])/u)
+      .split(/(?<tone>[1-6])/u)
       .map((part, index) =>
         index % 2 === 1 ? <sup key={index}>{part}</sup> : part
       )}

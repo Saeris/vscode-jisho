@@ -96,9 +96,9 @@ export type ExamplePart =
 // `]` (Japanese sentences never contain one), so nested ruby braces don't confuse it.
 //
 // One pattern for both forms is the point: `exampleText` strips markup with a single
-// `replace(LINK, "$1")`, and a second grammar would be a second thing every consumer has to know
+// `replace(LINK, "$<text>")`, and a second grammar would be a second thing every consumer has to know
 // about — exactly how `[もっと](adv:1012620)` once leaked into the word page.
-const LINK = /\[([^\]]+)\]\(([a-z]+):(\d*)\)/gu;
+const LINK = /\[(?<text>[^\]]+)\]\((?<code>[a-z]+):(?<id>\d*)\)/gu;
 
 /**
  * Split linkified example markup into render parts, in order.
@@ -139,4 +139,4 @@ export const parseExampleMarkup = (markup: string): ExamplePart[] => {
  * consumer that only knows about ruby prints half the markup and looks like it worked.
  */
 export const exampleText = (markup: string): string =>
-  stripRubyText(markup.replaceAll(LINK, "$1"));
+  stripRubyText(markup.replaceAll(LINK, "$<text>"));

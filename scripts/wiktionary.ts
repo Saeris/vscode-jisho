@@ -324,7 +324,8 @@ export const parseWiktionary = (
 };
 
 /** Kana in brackets, as a Japanese headword line gives its reading: "国(くに) • (kuni)". */
-const KANA_READING = /\(([\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
+const KANA_READING =
+  /\((?<kana>[\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
 
 /** The readings a Japanese entry is of, from its headword lines: 国's two nouns give くに and こく. */
 export const japaneseReadings = (entry: WiktionaryEntry): string[] => [

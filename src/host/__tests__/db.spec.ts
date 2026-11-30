@@ -1067,9 +1067,9 @@ const describeIfDbForLinks = existsSync(DB_PATH) ? describe : describe.skip;
  * pinning specific sentences would break on a data refresh for no good reason.
  */
 describeIfDbForLinks("example annotation accuracy", () => {
-  const TOKEN = /\[([^\]]+)\]\(([a-z]+):(\d*)\)/gu;
+  const TOKEN = /\[(?<text>[^\]]+)\]\((?<code>[a-z]+):(?<id>\d*)\)/gu;
   const stripRuby = (s: string): string =>
-    s.replaceAll(/\{([^|{}]+)\|[^{}]+\}/gu, "$1");
+    s.replaceAll(/\{(?<base>[^|{}]+)\|[^{}]+\}/gu, "$<base>");
 
   /** Every annotated token in the corpus: surface, POS code, and entry id (empty when unlinked). */
   const tokens = async (): Promise<
@@ -1082,7 +1082,8 @@ describeIfDbForLinks("example annotation accuracy", () => {
     const out: { surface: string; code: string; id: string }[] = [];
     for (const r of rows) {
       for (const m of r.ja_furigana.matchAll(TOKEN)) {
-        out.push({ surface: stripRuby(m[1]), code: m[2], id: m[3] });
+        const { text = "", code = "", id = "" } = m.groups ?? {};
+        out.push({ surface: stripRuby(text), code, id });
       }
     }
     return out;
@@ -1188,9 +1189,9 @@ describeIfDbForLinks("example annotation accuracy", () => {
     let annotated = 0;
     let total = 0;
     for (const r of rows) {
-      total += stripRuby(r.ja_furigana.replaceAll(TOKEN, "$1")).length;
+      total += stripRuby(r.ja_furigana.replaceAll(TOKEN, "$<text>")).length;
       for (const m of r.ja_furigana.matchAll(TOKEN)) {
-        annotated += stripRuby(m[1]).length;
+        annotated += stripRuby(m.groups?.text ?? "").length;
       }
     }
     // Measured at 93.4%; the remainder is punctuation and `other`, which carry no claim.

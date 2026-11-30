@@ -60,7 +60,7 @@ export const posLabel = (code: string): string | null => {
   if (code.startsWith("v4")) return "四段動詞"; // classical yodan
   if (code.startsWith("v2")) return "二段動詞"; // classical nidan
   if (code.startsWith("vs")) return "する動詞";
-  if (/^adj-i(x)?$/u.test(code)) return "い形容詞";
+  if (/^adj-ix?$/u.test(code)) return "い形容詞";
   if (code === "adj-na" || code === "adj-nari") return "な形容詞";
   if (code === "adj-no") return "の形容詞";
   if (code === "adj-pn") return "連体詞";
@@ -119,7 +119,7 @@ const posLabelEn = (code: string): string | null => {
   if (code.startsWith("v4")) return "yodan verb"; // classical
   if (code.startsWith("v2")) return "nidan verb"; // classical
   if (code.startsWith("vs")) return "suru verb";
-  if (/^adj-i(x)?$/u.test(code)) return "い adjective";
+  if (/^adj-ix?$/u.test(code)) return "い adjective";
   if (code === "adj-na" || code === "adj-nari") return "な adjective";
   if (code === "adj-no") return "の adjective";
   if (code === "adj-pn") return "prenominal";

@@ -445,7 +445,7 @@ test("claim: an unfinished drawing still returns candidates", async () => {
   await stroke(0.2, 0.62, 0.8, 0.62);
   // A candidate's accessible name is "<character>: <meaning>" now that the tiles carry meanings.
   await expect(
-    jisho.getByRole("button", { name: /^[一-鿿](:|$)/u }).first()
+    jisho.getByRole("button", { name: /^[一-鿿](?::|$)/u }).first()
   ).toBeVisible({ timeout: 30_000 });
   await jisho.getByRole("button", { name: /back/i }).first().click();
 });

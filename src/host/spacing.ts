@@ -72,7 +72,7 @@ const perLine = async (
   text: string,
   transform: (line: string) => Promise<string> | string
 ): Promise<string> => {
-  const parts = text.split(/(\r?\n)/);
+  const parts = text.split(/(?<eol>\r?\n)/);
   const out = await Promise.all(
     parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
   );

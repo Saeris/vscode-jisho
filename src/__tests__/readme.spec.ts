@@ -40,8 +40,10 @@ const UNDOCUMENTED_COMMANDS = new Set([
 const settingRows = (): Map<string, string> =>
   new Map(
     [
-      ...readme.matchAll(/^\|\s*`(vscode-jisho\.[\w.]+)`\s*\|\s*`([^`]*)`/gm)
-    ].map((m) => [m[1], m[2]])
+      ...readme.matchAll(
+        /^\|\s*`(?<setting>vscode-jisho\.[\w.]+)`\s*\|\s*`(?<value>[^`]*)`/gm
+      )
+    ].map((m) => [m.groups?.setting ?? "", m.groups?.value ?? ""])
   );
 
 /**
@@ -53,8 +55,8 @@ const settingRows = (): Map<string, string> =>
  */
 const documentedCommands = (): Set<string> =>
   new Set(
-    [...readme.matchAll(/\*\*(Jisho: [^*]+)\*\*/g)]
-      .map((m) => m[1].trim())
+    [...readme.matchAll(/\*\*(?<title>Jisho: [^*]+)\*\*/g)]
+      .map((m) => (m.groups?.title ?? "").trim())
       .filter((t) => !t.startsWith("Jisho: Offline"))
   );
 
@@ -127,9 +129,11 @@ describe("rEADME commands table", () => {
 describe("rEADME screenshots", () => {
   const referenced = (): string[] => [
     ...new Set(
-      [...readme.matchAll(/(?:src|srcset)="(docs\/images\/[\w-]+\.png)"/g)].map(
-        (m) => m[1]
-      )
+      [
+        ...readme.matchAll(
+          /(?:src|srcset)="(?<path>docs\/images\/[\w-]+\.png)"/g
+        )
+      ].map((m) => m.groups?.path ?? "")
     )
   ];
 
@@ -147,9 +151,9 @@ describe("rEADME screenshots", () => {
   it("gives every <picture> block a dark source", () => {
     // WHY: a `<picture>` that lost its `<source>` serves the LIGHT image to a dark-theme reader. It
     // still displays, so nothing looks broken and the regression survives review.
-    const blocks = [...readme.matchAll(/<picture>([\s\S]*?)<\/picture>/g)].map(
-      (m) => m[1]
-    );
+    const blocks = [
+      ...readme.matchAll(/<picture>(?<block>[\s\S]*?)<\/picture>/g)
+    ].map((m) => m.groups?.block ?? "");
     expect(blocks.length).toBeGreaterThan(0);
     const missing = blocks.filter(
       (b) =>
@@ -180,9 +184,11 @@ describe("rEADME screenshots", () => {
     // Scoped to multi-image blocks rather than to every centred image: a lone landscape crop (the
     // 835px editor shots) fits the column on its own and needs no width.
     const rows = [
-      ...readme.matchAll(/<(?:div|p) align="center">([\s\S]*?)<\/(?:div|p)>/g)
+      ...readme.matchAll(
+        /<(?:div|p) align="center">(?<block>[\s\S]*?)<\/(?:div|p)>/g
+      )
     ]
-      .map((m) => m[1])
+      .map((m) => m.groups?.block ?? "")
       .filter((block) => (block.match(/<img /g) ?? []).length > 1);
     for (const row of rows) {
       const imgs = [...row.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
@@ -207,11 +213,11 @@ describe("rEADME screenshots", () => {
     // nowhere near the markup that caused it. Walked in document order so a clear only closes a
     // float that is actually open.
     const events = [
-      ...[...readme.matchAll(/<img[^>]*align="(left|right)"/g)].map(
-        (m) => [m.index, "float", m[1]] as const
+      ...[...readme.matchAll(/<img[^>]*align="(?<side>left|right)"/g)].map(
+        (m) => [m.index, "float", m.groups?.side ?? ""] as const
       ),
-      ...[...readme.matchAll(/<br clear="(left|right|both)" ?\/>/g)].map(
-        (m) => [m.index, "clear", m[1]] as const
+      ...[...readme.matchAll(/<br clear="(?<side>left|right|both)" ?\/>/g)].map(
+        (m) => [m.index, "clear", m.groups?.side ?? ""] as const
       )
     ].toSorted((a, b) => a[0] - b[0]);
 
@@ -231,7 +237,7 @@ describe("rEADME screenshots", () => {
     const onDisk = new Set(readdirSync(join(root, "docs", "images")));
     const scenarios = new Set(
       referenced().map((p) =>
-        p.replace("docs/images/", "").replace(/-(light|dark)\.png$/, "")
+        p.replace("docs/images/", "").replace(/-(?:light|dark)\.png$/, "")
       )
     );
     const incomplete = [...scenarios].filter(
@@ -247,11 +253,11 @@ describe("rEADME screenshots", () => {
     const generated = new Set(
       readdirSync(join(root, "docs", "images"))
         .filter((f) => f.endsWith(".png"))
-        .map((f) => f.replace(/-(light|dark)\.png$/, ""))
+        .map((f) => f.replace(/-(?:light|dark)\.png$/, ""))
     );
     const used = new Set(
       referenced().map((p) =>
-        p.replace("docs/images/", "").replace(/-(light|dark)\.png$/, "")
+        p.replace("docs/images/", "").replace(/-(?:light|dark)\.png$/, "")
       )
     );
     const unused = [...generated].filter((s) => !used.has(s));

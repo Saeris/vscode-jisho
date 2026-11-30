@@ -67,17 +67,18 @@ export interface RubyStripped {
  * way of putting a literal pipe inside either side), so a `\|` no longer prematurely ends the base.
  * `(?:\\.|[^…])` = an escaped anything, or a normal char.
  */
-const RUBY = /\{((?:\\.|[^|{}\n])+)\|((?:\\.|[^{}\n])*)\}/g;
+const RUBY = /\{(?<base>(?:\\.|[^|{}\n])+)\|(?:\\.|[^{}\n])*\}/g;
 
 /** Undo mirrordown's `\x` escapes (`\|` → `|`, `\\` → `\`) in an extracted base/reading. */
-const unescape = (s: string): string => s.replaceAll(/\\(.)/g, "$1");
+const unescape = (s: string): string =>
+  s.replaceAll(/\\(?<char>.)/g, "$<char>");
 
 /**
  * Inline markdown emphasis/marker runs that wrap Japanese but are not part of it. Order matters: the
  * longer `**`/`__` before the single `*`/`_`. Backtick (code) and `==` (highlight) too. NOT a markdown
  * parser — just the inline markers that fragment a Japanese run.
  */
-const EMPHASIS = /(\*\*|__|~~|==|\*|_|`)/g;
+const EMPHASIS = /\*\*|__|~~|==|\*|_|`/g;
 
 /**
  * What to do with those markers — a REQUIRED choice, because the two answers serve opposite purposes
@@ -128,7 +129,7 @@ export const stripRuby = (
     for (let i = cursor; i < match.index; i++) {
       if (!dropped.has(i)) emitPlain(i);
     }
-    const base = unescape(match[1]);
+    const base = unescape(match.groups?.base ?? "");
     const groupEnd = match.index + match[0].length;
     // The whole group maps to the base characters; the first/last widen to cover the braces and
     // reading so a highlight or cursor anywhere in `{…|…}` resolves to the base.

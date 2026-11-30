@@ -46,7 +46,7 @@ describe("startup trace", () => {
     const gaps = formatTrace()
       .split("\n")
       .filter((l) => l.startsWith("first") || l.startsWith("second"))
-      .map((l) => Number(/(\d+)ms\s*$/.exec(l)?.[1] ?? -1));
+      .map((l) => Number(/(?<ms>\d+)ms\s*$/.exec(l)?.groups?.ms ?? -1));
 
     // first runs immediately (no meaningful gap); second is separated by the ~60ms stall.
     expect(gaps[0]).toBeLessThan(40);

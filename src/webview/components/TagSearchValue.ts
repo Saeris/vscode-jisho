@@ -21,7 +21,7 @@ import { findClassifier, type Classifier } from "../../shared/classifiers";
  * inside a word (or a lone `#` mid-thought) is left alone, and allows the kebab-case ids the
  * classifier table uses.
  */
-const TAG = /(^|\s)(#[a-z0-9-]+)/giu;
+const TAG = /(?<lead>^|\s)(?<tag>#[a-z0-9-]+)/giu;
 
 export class TagSearchValue extends TokenFieldValue<Classifier> {
   /**
@@ -82,6 +82,5 @@ export const partialTag = (value: TagSearchValue): string | undefined => {
   const segment = value.segments.at(index);
   if (segment?.type !== "text") return undefined;
   const before = segment.text.slice(0, offset);
-  const match = /(?:^|\s)#([a-z0-9-]*)$/iu.exec(before);
-  return match?.[1];
+  return /(?:^|\s)#(?<fragment>[a-z0-9-]*)$/iu.exec(before)?.groups?.fragment;
 };

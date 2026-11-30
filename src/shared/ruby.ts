@@ -94,12 +94,12 @@ export const toRubyMarkdown = (surface: string, reading: string): string => {
  */
 export const stripRubyText = (text: string): string =>
   text.replaceAll(
-    /\{((?:\\.|[^|{}\n])+)\|(?:\\.|[^{}\n])*\}/g,
+    /\{(?<base>(?:\\.|[^|{}\n])+)\|(?:\\.|[^{}\n])*\}/g,
     // The unescape only has work to do when the base actually carries a `\`, and it ran per match
     // regardless — 1.2% of profile ticks in the example path for a case that occurs in 0 of 133,570
     // corpus sentences. Guarding it keeps the mirrordown contract and skips the pass.
     (_, base: string) =>
-      base.includes("\\") ? base.replaceAll(/\\(.)/g, "$1") : base
+      base.includes("\\") ? base.replaceAll(/\\(?<char>.)/g, "$<char>") : base
   );
 
 /** HTML ruby: `<ruby>食<rt>た</rt></ruby>べる`, same fallback behaviour. */

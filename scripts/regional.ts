@@ -98,10 +98,10 @@ export const reverseDict = (
   return reversed;
 };
 
-const RANGE_BLOCK = /begincidrange([\s\S]*?)endcidrange/g;
-const RANGE_ENTRY = /<([\da-f]+)>\s*<([\da-f]+)>\s*(\d+)/gi;
-const CHAR_BLOCK = /begincidchar([\s\S]*?)endcidchar/g;
-const CHAR_ENTRY = /<([\da-f]+)>\s*(\d+)/gi;
+const RANGE_BLOCK = /begincidrange(?<body>[\s\S]*?)endcidrange/g;
+const RANGE_ENTRY = /<(?<lo>[\da-f]+)>\s*<(?<hi>[\da-f]+)>\s*(?<cid>\d+)/gi;
+const CHAR_BLOCK = /begincidchar(?<body>[\s\S]*?)endcidchar/g;
+const CHAR_ENTRY = /<(?<cp>[\da-f]+)>\s*(?<cid>\d+)/gi;
 
 /**
  * An Adobe CMap: code point → glyph ID (CID). Source Han draws all its regions from one shared pool of
@@ -149,15 +149,16 @@ export interface UnihanEntry {
   cantonese?: string[];
 }
 
-const ADOBE_ENTRY = /^C\+\d{1,5}\+\d{1,3}\.(\d{1,2})\.(\d{1,2})$/;
+const ADOBE_ENTRY =
+  /^C\+\d{1,5}\+\d{1,3}\.(?<radicalStrokes>\d{1,2})\.(?<otherStrokes>\d{1,2})$/;
 
 /** `C+3237+37.3.5`: radical drawn in 3 strokes, 5 more besides. Only `C` entries count, and must agree. */
 const adobeJapanStrokes = (value: string): number | undefined => {
   let total: number | undefined;
   for (const entry of value.trim().split(" ")) {
-    const match = ADOBE_ENTRY.exec(entry);
+    const match = ADOBE_ENTRY.exec(entry)?.groups;
     if (!match) continue;
-    const count = Number(match[1]) + Number(match[2]);
+    const count = Number(match.radicalStrokes) + Number(match.otherStrokes);
     if (total !== undefined && total !== count) return undefined;
     total = count;
   }

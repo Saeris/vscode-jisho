@@ -62,8 +62,8 @@ const sanitizeLine = (line: string): string => {
   // 1. Any script URL down to its bundle-relative path. Both the encoded (`c%3A/`) and decoded
   //    (`c:/`) forms appear depending on how the runtime rendered the frame.
   out = out.replaceAll(
-    /(?:https?:\/\/[^\s)]*?vscode-(?:resource|cdn)[^\s)]*?|file:\/\/\/[^\s)]*?)\/(dist\/)?((?:webview|host)\/[\w.-]+(?::\d+:\d+)?)/gu,
-    "$2"
+    /(?:https?:\/\/[^\s)]*?vscode-(?:resource|cdn)[^\s)]*?|file:\/\/\/[^\s)]*?)\/(?:dist\/)?(?<path>(?:webview|host)\/[\w.-]+(?::\d+:\d+)?)/gu,
+    "$<path>"
   );
   // 2. A home directory anywhere else in the line — an error message quoting a path, a frame the
   //    rule above did not match. Windows, macOS and Linux shapes.
@@ -129,7 +129,7 @@ const collapseRuns = (frames: string[]): string[] => {
 
 /** The function name in an `at name (file:line:col)` frame, or undefined when it has none. */
 const frameFunction = (frame: string): string | undefined =>
-  /^\s*at\s+([^\s(]+)/u.exec(frame)?.[1];
+  /^\s*at\s+(?<name>[^\s(]+)/u.exec(frame)?.groups?.name;
 
 /** Render a section as a Markdown table, or nothing when it has no rows. */
 const table = (title: string, fields: DiagnosticField[]): string => {

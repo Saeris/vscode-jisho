@@ -483,9 +483,9 @@ const fetchDecomposition = async (): Promise<Map<string, string[]>> => {
   const text = await res.text();
   const map = new Map<string, string[]>();
   for (const line of text.split(/\r?\n/)) {
-    const m = /^(.+?):[a-z0-9]+\((.*)\)/.exec(line);
+    const m = /^(?<char>.+?):[a-z0-9]+\((?<parts>.*)\)/.exec(line)?.groups;
     if (!m) continue;
-    map.set(m[1], m[2] === "" ? [] : m[2].split(","));
+    map.set(m.char, m.parts === "" ? [] : m.parts.split(","));
   }
   console.log(`  ${map.size} decomposition records`);
   return map;
@@ -921,13 +921,13 @@ const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
       const entry = buffer.slice(0, end);
       buffer = buffer.slice(end + 8);
 
-      const seq = /<ent_seq>(\d+)<\/ent_seq>/.exec(entry)?.[1];
+      const seq = /<ent_seq>(?<seq>\d+)<\/ent_seq>/.exec(entry)?.groups?.seq;
       if (seq === undefined) continue;
 
       const tags = [
-        ...entry.matchAll(/<(?:ke|re)_pri>([^<]+)<\/(?:ke|re)_pri>/g)
+        ...entry.matchAll(/<(?:ke|re)_pri>(?<tag>[^<]+)<\/(?:ke|re)_pri>/g)
       ]
-        .map((m) => m[1])
+        .map((m) => m.groups?.tag ?? "")
         .filter((t) => t !== "");
       if (tags.length === 0) continue;
 
@@ -935,9 +935,9 @@ const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
       let freqRank: number | null = null;
       const named: string[] = [];
       for (const tag of tags) {
-        const nf = /^nf(\d+)$/.exec(tag);
+        const nf = /^nf(?<rank>\d+)$/.exec(tag)?.groups;
         if (nf) {
-          const rank = Number(nf[1]);
+          const rank = Number(nf.rank);
           if (freqRank === null || rank < freqRank) freqRank = rank;
         } else if (!named.includes(tag)) {
           named.push(tag);

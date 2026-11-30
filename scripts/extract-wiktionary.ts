@@ -61,7 +61,7 @@ const HAN = /^\p{Script=Han}$/u;
  * `word` and `lang` keys too, so a match only says the line may qualify; the parsed entry's own
  * top-level fields decide (phase 0 lost 2,700 Japanese entries to a filter that trusted the first).
  */
-const WORD = /"word": "([^"\\]{1,2})"/g;
+const WORD = /"word": "(?<word>[^"\\]{1,2})"/g;
 const mayQualify = (line: string): boolean => {
   for (const [, word] of line.matchAll(WORD)) if (HAN.test(word)) return true;
   return false;

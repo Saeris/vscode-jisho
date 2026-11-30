@@ -75,8 +75,9 @@ export const dataBuilds = (
 
 /** The `SCHEMA_VERSION` a copy of `src/shared/schema.ts` declares. */
 export const schemaOfSource = (source: string): number | undefined => {
-  const match = /export const SCHEMA_VERSION = (\d+);/u.exec(source);
-  return match ? Number(match[1]) : undefined;
+  const schema = /export const SCHEMA_VERSION = (?<schema>\d+);/u.exec(source)
+    ?.groups?.schema;
+  return schema === undefined ? undefined : Number(schema);
 };
 
 /**
