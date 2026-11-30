@@ -64,6 +64,17 @@ export interface HoverSense {
 }
 
 /**
+ * The headword as a ruby heading. Whole-word furigana (`<ruby>注意<rt>ちゅうい</rt></ruby>`) rather
+ * than the per-kanji alignment `toRubyHtml` does: a heading is a single visual unit and the
+ * reading sits over the whole word, which is how a dictionary headword is furigana'd. No reading
+ * (kana-only word) → just the headword.
+ */
+const rubyHeading = (headword: string, reading: string): string => {
+  if (reading === "" || reading === headword) return headword;
+  return `<ruby>${headword}<rt>${reading}</rt></ruby>`;
+};
+
+/**
  * Compose the word/kanji hover body, following the layout settled on with the user (variant A):
  *
  *   # 〈ruby headword〉      ← h1 so the reading renders as legible furigana, not 7px <rt>
@@ -108,15 +119,4 @@ export const wordHoverMarkdown = (word: WordHover): string => {
   }
 
   return parts.join("\n\n");
-};
-
-/**
- * The headword as a ruby heading. Whole-word furigana (`<ruby>注意<rt>ちゅうい</rt></ruby>`) rather
- * than the per-kanji alignment `toRubyHtml` does: a heading is a single visual unit and the
- * reading sits over the whole word, which is how a dictionary headword is furigana'd. No reading
- * (kana-only word) → just the headword.
- */
-const rubyHeading = (headword: string, reading: string): string => {
-  if (reading === "" || reading === headword) return headword;
-  return `<ruby>${headword}<rt>${reading}</rt></ruby>`;
 };

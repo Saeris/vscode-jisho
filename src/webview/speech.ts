@@ -61,6 +61,27 @@ const loadVoices = async (): Promise<SpeechSynthesisVoice[]> => {
 /** Told when the voices change, so a play control hidden for want of a voice can reappear. */
 const voiceListeners = new Set<() => void>();
 
+/** The preferred Japanese voice, or null if none exists. */
+const findJapaneseVoice = async (): Promise<SpeechSynthesisVoice | null> => {
+  const voices = await loadVoices();
+  const ja = voices.filter((v) => v.lang.toLowerCase().startsWith("ja"));
+  // Walk the preference hints in order; the first hint that matches a voice name wins. Falls back
+  // to the first available Japanese voice. (`localService` is not a useful quality signal in
+  // Chromium/Electron — all OS voices report true — so we go by name.)
+  let preferred: SpeechSynthesisVoice | undefined;
+  for (const hint of PREFERRED_VOICE_HINTS) {
+    preferred = ja.find((v) => v.name.includes(hint));
+    if (preferred) break;
+  }
+  return preferred ?? (ja.length > 0 ? ja[0] : null);
+};
+
+/**
+ * The voice, found once and kept — `null` included — until the OS voices change, when the listener
+ * below resets it. Finding it cannot fail, only find nothing, so "keep" only ever keeps an answer.
+ */
+const lazyVoice = lazy(findJapaneseVoice, { onFailure: "keep" });
+
 /**
  * Read the voices again whenever the OS list changes.
  *
@@ -80,27 +101,6 @@ export const onVoicesChanged = (listener: () => void): (() => void) => {
     voiceListeners.delete(listener);
   };
 };
-
-/** The preferred Japanese voice, or null if none exists. */
-const findJapaneseVoice = async (): Promise<SpeechSynthesisVoice | null> => {
-  const voices = await loadVoices();
-  const ja = voices.filter((v) => v.lang.toLowerCase().startsWith("ja"));
-  // Walk the preference hints in order; the first hint that matches a voice name wins. Falls back
-  // to the first available Japanese voice. (`localService` is not a useful quality signal in
-  // Chromium/Electron — all OS voices report true — so we go by name.)
-  let preferred: SpeechSynthesisVoice | undefined;
-  for (const hint of PREFERRED_VOICE_HINTS) {
-    preferred = ja.find((v) => v.name.includes(hint));
-    if (preferred) break;
-  }
-  return preferred ?? (ja.length > 0 ? ja[0] : null);
-};
-
-/**
- * The voice, found once and kept — `null` included — until the OS voices change, when the listener
- * above resets it. Finding it cannot fail, only find nothing, so "keep" only ever keeps an answer.
- */
-const lazyVoice = lazy(findJapaneseVoice, { onFailure: "keep" });
 
 const japaneseVoice = async (): Promise<SpeechSynthesisVoice | null> =>
   lazyVoice.get();
@@ -151,6 +151,11 @@ export const speak = async (text: string): Promise<void> => {
  */
 const readingLimitMs = (text: string): number => 2000 + text.length * 500;
 
+const delay = async (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
 /**
  * A cancellable player for a list of readings (kanji on/kun/nanori). Reads each in turn with a
  * short gap; `cancel()` stops immediately. `onStateChange` reports playing/idle so the UI can
@@ -194,11 +199,13 @@ export class SpeechSequence {
 
   async #speakOne(u: SpeechSynthesisUtterance, token: number): Promise<void> {
     return new Promise((resolve) => {
+      // Set just below: `done` and the timer each need the other.
+      let limit: ReturnType<typeof setTimeout> | undefined;
       const done = (): void => {
         clearTimeout(limit);
         resolve();
       };
-      const limit = setTimeout(done, readingLimitMs(u.text));
+      limit = setTimeout(done, readingLimitMs(u.text));
       u.onend = done;
       u.onerror = done;
       if (token !== this.#token) {
@@ -209,8 +216,3 @@ export class SpeechSequence {
     });
   }
 }
-
-const delay = async (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });

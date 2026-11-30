@@ -3,75 +3,6 @@ import { dictionaryAction, reportCrash } from "../bridge";
 import { useDictionaryStatus } from "../useDictionaryStatus";
 import styles from "./DictionaryNotice.module.css";
 
-/**
- * Where the word dictionary is, when that is not simply "ready" — with the recovery each state needs.
- *
- * The panel used to know nothing of this. On first run it showed "Searching…" for the whole 119 MB
- * download, and every failure looked like a bug to report: a user who was offline, or whose
- * dictionary needed updating, was asked to file an issue (audit SM-10, I-2). Each failure now says
- * what happened and offers the one action that fixes it.
- *
- * Renders nothing while the dictionary is ready, or not yet asked for.
- */
-export const DictionaryNotice = (): React.ReactElement | null => {
-  const { words } = useDictionaryStatus();
-
-  switch (words.state) {
-    case "downloading": {
-      return (
-        <div className={styles.notice} role="status">
-          <ProgressBar
-            className={styles.progress}
-            value={words.percent}
-            aria-label="Dictionary download"
-          >
-            {({ percentage = 0 }) => (
-              <>
-                <p className={styles.title}>
-                  Downloading the dictionary — {Math.round(percentage)}%
-                </p>
-                <div className={styles.track}>
-                  <div
-                    className={styles.fill}
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-              </>
-            )}
-          </ProgressBar>
-          <p className={styles.detail}>
-            This happens once. After it, everything works offline.
-          </p>
-        </div>
-      );
-    }
-    case "opening": {
-      return (
-        <p className={styles.notice} role="status">
-          Opening the dictionary…
-        </p>
-      );
-    }
-    case "ready": {
-      // An update downloads behind a dictionary that keeps working, so this is a footnote, not a
-      // blocker — and VS Code's own notification shows it too.
-      return words.updating === undefined ? null : (
-        <p className={styles.detail} role="status">
-          Updating the dictionary — {words.updating}%. You can keep searching.
-        </p>
-      );
-    }
-    case "failed": {
-      return <FailureNotice reason={words.reason} message={words.message} />;
-    }
-    case "absent":
-    case "swapping": {
-      return null;
-    }
-    // no default
-  }
-};
-
 const FailureNotice = ({
   reason,
   message
@@ -150,6 +81,75 @@ const FailureNotice = ({
           </div>
         </div>
       );
+    }
+    // no default
+  }
+};
+
+/**
+ * Where the word dictionary is, when that is not simply "ready" — with the recovery each state needs.
+ *
+ * The panel used to know nothing of this. On first run it showed "Searching…" for the whole 119 MB
+ * download, and every failure looked like a bug to report: a user who was offline, or whose
+ * dictionary needed updating, was asked to file an issue (audit SM-10, I-2). Each failure now says
+ * what happened and offers the one action that fixes it.
+ *
+ * Renders nothing while the dictionary is ready, or not yet asked for.
+ */
+export const DictionaryNotice = (): React.ReactElement | null => {
+  const { words } = useDictionaryStatus();
+
+  switch (words.state) {
+    case "downloading": {
+      return (
+        <div className={styles.notice} role="status">
+          <ProgressBar
+            className={styles.progress}
+            value={words.percent}
+            aria-label="Dictionary download"
+          >
+            {({ percentage = 0 }) => (
+              <>
+                <p className={styles.title}>
+                  Downloading the dictionary — {Math.round(percentage)}%
+                </p>
+                <div className={styles.track}>
+                  <div
+                    className={styles.fill}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </>
+            )}
+          </ProgressBar>
+          <p className={styles.detail}>
+            This happens once. After it, everything works offline.
+          </p>
+        </div>
+      );
+    }
+    case "opening": {
+      return (
+        <p className={styles.notice} role="status">
+          Opening the dictionary…
+        </p>
+      );
+    }
+    case "ready": {
+      // An update downloads behind a dictionary that keeps working, so this is a footnote, not a
+      // blocker — and VS Code's own notification shows it too.
+      return words.updating === undefined ? null : (
+        <p className={styles.detail} role="status">
+          Updating the dictionary — {words.updating}%. You can keep searching.
+        </p>
+      );
+    }
+    case "failed": {
+      return <FailureNotice reason={words.reason} message={words.message} />;
+    }
+    case "absent":
+    case "swapping": {
+      return null;
     }
     // no default
   }

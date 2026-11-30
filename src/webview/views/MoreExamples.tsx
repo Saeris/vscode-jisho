@@ -10,6 +10,38 @@ interface MoreExamplesProps {
   id: string;
 }
 
+const SentenceList = ({
+  sentences
+}: {
+  sentences: SentenceDto[];
+}): React.ReactElement => {
+  const { openWord } = useNavigate();
+  return (
+    <ul className={styles.list}>
+      {sentences.map((s, i) => (
+        // eslint-disable-next-line react/no-array-index-key -- sentences are positional within a group
+        <li key={i} className={styles.item}>
+          <span className={styles.ja} lang="ja">
+            <ExampleSentence markup={s.jaFurigana} onOpenWord={openWord} />
+          </span>
+          <span className={styles.en}>{s.en}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const SenseGroup = ({
+  group
+}: {
+  group: ExampleGroupDto;
+}): React.ReactElement => (
+  <section className={styles.group}>
+    {group.gloss ? <h2 className={styles.groupHead}>{group.gloss}</h2> : null}
+    <SentenceList sentences={group.sentences} />
+  </section>
+);
+
 /**
  * The "more examples" page (F1): the fuller Tatoeba example pool for a word. Sentences the source
  * tagged to a specific sense are grouped under that sense's gloss; the rest fall under a general
@@ -44,35 +76,3 @@ export const MoreExamples = ({ id }: MoreExamplesProps): React.ReactElement => (
     )}
   </DetailView>
 );
-
-const SenseGroup = ({
-  group
-}: {
-  group: ExampleGroupDto;
-}): React.ReactElement => (
-  <section className={styles.group}>
-    {group.gloss ? <h2 className={styles.groupHead}>{group.gloss}</h2> : null}
-    <SentenceList sentences={group.sentences} />
-  </section>
-);
-
-const SentenceList = ({
-  sentences
-}: {
-  sentences: SentenceDto[];
-}): React.ReactElement => {
-  const { openWord } = useNavigate();
-  return (
-    <ul className={styles.list}>
-      {sentences.map((s, i) => (
-        // eslint-disable-next-line react/no-array-index-key -- sentences are positional within a group
-        <li key={i} className={styles.item}>
-          <span className={styles.ja} lang="ja">
-            <ExampleSentence markup={s.jaFurigana} onOpenWord={openWord} />
-          </span>
-          <span className={styles.en}>{s.en}</span>
-        </li>
-      ))}
-    </ul>
-  );
-};

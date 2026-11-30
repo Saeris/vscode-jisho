@@ -69,6 +69,25 @@ const linkOrCopy = async (from: vscode.Uri, to: vscode.Uri): Promise<void> => {
   }
 };
 
+const exists = async (uri: vscode.Uri): Promise<boolean> => {
+  try {
+    await vscode.workspace.fs.stat(uri);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const readText = async (uri: vscode.Uri): Promise<string | undefined> => {
+  try {
+    return Buffer.from(await vscode.workspace.fs.readFile(uri)).toString(
+      "utf8"
+    );
+  } catch {
+    return undefined;
+  }
+};
+
 export const ensureDatabase = async (
   context: vscode.ExtensionContext,
   /** Download progress, 0-100, for the panel — VS Code's notification gets it too. */
@@ -253,23 +272,4 @@ export const ensureNamesDatabase = async (
     }
   );
   return target.fsPath;
-};
-
-const exists = async (uri: vscode.Uri): Promise<boolean> => {
-  try {
-    await vscode.workspace.fs.stat(uri);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const readText = async (uri: vscode.Uri): Promise<string | undefined> => {
-  try {
-    return Buffer.from(await vscode.workspace.fs.readFile(uri)).toString(
-      "utf8"
-    );
-  } catch {
-    return undefined;
-  }
 };

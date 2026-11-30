@@ -75,6 +75,12 @@ export const HEARTBEAT_WINDOW_MS = 10 * 60 * 1000;
 const lagSamples: LagSample[] = [];
 let heartbeat: ReturnType<typeof setInterval> | undefined;
 
+/** Stop the heartbeat (extension deactivation). */
+export const endTrace = (): void => {
+  if (heartbeat) clearInterval(heartbeat);
+  heartbeat = undefined;
+};
+
 const startHeartbeat = (): void => {
   let previous = Date.now();
   heartbeat = setInterval(() => {
@@ -94,12 +100,6 @@ const startHeartbeat = (): void => {
   }, LAG_INTERVAL);
   // Never keep the host alive for diagnostics.
   heartbeat.unref();
-};
-
-/** Stop the heartbeat (extension deactivation). */
-export const endTrace = (): void => {
-  if (heartbeat) clearInterval(heartbeat);
-  heartbeat = undefined;
 };
 
 export const beginTrace = (): void => {

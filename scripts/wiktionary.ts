@@ -236,6 +236,19 @@ const addLink = (
   links.set(from, held);
 };
 
+/** Kana in brackets, as a Japanese headword line gives its reading: "国(くに) • (kuni)". */
+const KANA_READING =
+  /\((?<kana>[\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
+
+/** The readings a Japanese entry is of, from its headword lines: 国's two nouns give くに and こく. */
+export const japaneseReadings = (entry: WiktionaryEntry): string[] => [
+  ...new Set(
+    (entry.head_templates ?? []).flatMap(({ expansion }) =>
+      Array.from(expansion.matchAll(KANA_READING), ([, kana]) => kana)
+    )
+  )
+];
+
 /**
  * Read the extraction's entries into notes, meanings, Japan's reform pairs and the links between
  * pages.
@@ -322,19 +335,6 @@ export const parseWiktionary = (
   }
   return { notes, meanings, reformPairs, links };
 };
-
-/** Kana in brackets, as a Japanese headword line gives its reading: "国(くに) • (kuni)". */
-const KANA_READING =
-  /\((?<kana>[\p{Script=Hiragana}\p{Script=Katakana}ー]+)\)/gu;
-
-/** The readings a Japanese entry is of, from its headword lines: 国's two nouns give くに and こく. */
-export const japaneseReadings = (entry: WiktionaryEntry): string[] => [
-  ...new Set(
-    (entry.head_templates ?? []).flatMap(({ expansion }) =>
-      Array.from(expansion.matchAll(KANA_READING), ([, kana]) => kana)
-    )
-  )
-];
 
 /** What the cross-check found, in a stable order. */
 export interface CrossCheck {

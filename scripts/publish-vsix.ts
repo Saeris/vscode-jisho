@@ -147,28 +147,6 @@ const targetOf = (file: string, version: string): string | undefined => {
   return match?.[1];
 };
 
-const run = (cmd: string, args: string[]): string => {
-  console.log(`$ ${cmd} ${args.join(" ")}`);
-  if (DRY_RUN) return "";
-  // `pipe`, not `inherit`: the output has to be READ to tell an "already exists" rejection from a
-  // transport failure, and vsce writes that to stderr. Echoed so the log still shows everything.
-  try {
-    const out = execFileSync("vp", ["exec", cmd, ...args], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      shell: process.platform === "win32"
-    });
-    process.stdout.write(out);
-    return out;
-  } catch (error) {
-    const e = error as { stdout?: string; stderr?: string };
-    const text = `${e.stdout ?? ""}${e.stderr ?? ""}`;
-    process.stdout.write(text);
-    throw new PublishError(text);
-  }
-};
-
 /** The last non-empty line of vsce output, which is where it puts the reason. */
 const lastLine = (text: string): string => {
   const parts = text.trim().split(NEWLINE).filter(Boolean);
@@ -193,6 +171,28 @@ class PublishError extends Error {
     this.output = output;
   }
 }
+
+const run = (cmd: string, args: string[]): string => {
+  console.log(`$ ${cmd} ${args.join(" ")}`);
+  if (DRY_RUN) return "";
+  // `pipe`, not `inherit`: the output has to be READ to tell an "already exists" rejection from a
+  // transport failure, and vsce writes that to stderr. Echoed so the log still shows everything.
+  try {
+    const out = execFileSync("vp", ["exec", cmd, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32"
+    });
+    process.stdout.write(out);
+    return out;
+  } catch (error) {
+    const e = error as { stdout?: string; stderr?: string };
+    const text = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+    process.stdout.write(text);
+    throw new PublishError(text);
+  }
+};
 
 /** A version the Marketplace already has. Not a failure to recover from — the work is done. */
 /**

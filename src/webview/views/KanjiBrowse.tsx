@@ -24,33 +24,6 @@ import kanjiStyles from "./KanjiBrowse.module.css";
 /** The "Regional differences" list (spec 22, phase 7), opened beside the lists. */
 const REGIONAL = "regional";
 
-export const KanjiBrowse = (): React.ReactElement => {
-  const [list, setList] = useState<KanjiListId | typeof REGIONAL | undefined>(
-    undefined
-  );
-  const active =
-    list === undefined || list === REGIONAL
-      ? undefined
-      : KANJI_LIST_BY_ID.get(list);
-  return (
-    <div className={styles.container}>
-      {list === REGIONAL ? (
-        <RegionalBrowse onRoot={() => setList(undefined)} />
-      ) : active === undefined || list === undefined ? (
-        <GroupList onOpen={setList} onOpenRegional={() => setList(REGIONAL)} />
-      ) : (
-        // The trail replaces this level's heading and carries the count — same row, same component
-        // as the Vocab tab and the word list, so the header's height never changes between them.
-        <KanjiList
-          id={list}
-          label={active.label}
-          onRoot={() => setList(undefined)}
-        />
-      )}
-    </div>
-  );
-};
-
 /** The top level: the groups, each with its lists. */
 const GroupList = ({
   onOpen,
@@ -173,5 +146,32 @@ const KanjiList = ({
         </ListBox>
       </div>
     </>
+  );
+};
+
+export const KanjiBrowse = (): React.ReactElement => {
+  const [list, setList] = useState<KanjiListId | typeof REGIONAL | undefined>(
+    undefined
+  );
+  const active =
+    list === undefined || list === REGIONAL
+      ? undefined
+      : KANJI_LIST_BY_ID.get(list);
+  return (
+    <div className={styles.container}>
+      {list === REGIONAL ? (
+        <RegionalBrowse onRoot={() => setList(undefined)} />
+      ) : active === undefined || list === undefined ? (
+        <GroupList onOpen={setList} onOpenRegional={() => setList(REGIONAL)} />
+      ) : (
+        // The trail replaces this level's heading and carries the count — same row, same component
+        // as the Vocab tab and the word list, so the header's height never changes between them.
+        <KanjiList
+          id={list}
+          label={active.label}
+          onRoot={() => setList(undefined)}
+        />
+      )}
+    </div>
   );
 };

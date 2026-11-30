@@ -197,6 +197,13 @@ const FULL = process.argv.includes("--full");
 const VARIANT = FULL ? "full" : "common";
 const ASSET_PATTERN = /^jmdict-examples-eng-\d.*\.json\.tgz$/;
 
+const decodeCString = (bytes: Uint8Array): string => {
+  const nul = bytes.indexOf(0);
+  return Buffer.from(bytes.subarray(0, nul === -1 ? bytes.length : nul))
+    .toString("utf8")
+    .trim();
+};
+
 /** Extract the single JSON file from a gzipped tar (one-member archive). */
 const extractSingleJsonFromTgz = (tgz: Uint8Array): string => {
   const tar = gunzipSync(tgz);
@@ -220,13 +227,6 @@ const extractSingleJsonFromTgz = (tgz: Uint8Array): string => {
     offset = contentStart + Math.ceil(size / 512) * 512;
   }
   throw new Error("No .json file found inside the .tgz archive");
-};
-
-const decodeCString = (bytes: Uint8Array): string => {
-  const nul = bytes.indexOf(0);
-  return Buffer.from(bytes.subarray(0, nul === -1 ? bytes.length : nul))
-    .toString("utf8")
-    .trim();
 };
 
 // Release assets are zstd-compressed (measured ~29% smaller than gzip -9, and faster to decompress).
@@ -1054,6 +1054,33 @@ interface Sources {
   release: string;
 }
 
+/** Fetch + parse a Yencken CSV (`pivot n1 score1 n2 score2 …`), returning pivot → scored neighbours. */
+const fetchYencken = async (
+  url: string
+): Promise<{ rows: YenckenRow; lastModified: string }> => {
+  const res = await fetchRetrying(url, {
+    headers: { "User-Agent": "vscode-jisho-build" }
+  });
+  if (!res.ok) {
+    throw new Error(`Yencken ${url} → ${res.status} ${res.statusText}`);
+  }
+  const lastModified = res.headers.get("last-modified") ?? "";
+  const rows: YenckenRow = new Map();
+  for (const line of (await res.text()).split("\n")) {
+    const parts = line.split(" ").filter((p) => p !== "");
+    if (parts.length < 3) continue;
+    const [pivot, ...rest] = parts;
+    const neighbours: Array<{ kanji: string; score: number }> = [];
+    // rest is [kanji, score, kanji, score, …].
+    for (let i = 0; i + 1 < rest.length; i += 2) {
+      const score = Number(rest[i + 1]);
+      if (Number.isFinite(score)) neighbours.push({ kanji: rest[i], score });
+    }
+    if (neighbours.length > 0) rows.set(pivot, neighbours);
+  }
+  return { rows, lastModified };
+};
+
 const downloadSources = async (): Promise<Sources> => {
   console.log(
     JMDICT_RELEASE === undefined || JMDICT_RELEASE === ""
@@ -1124,6 +1151,748 @@ const downloadSources = async (): Promise<Sources> => {
     wiktionary,
     release: release.tag_name
   };
+};
+
+/**
+ * JMdict POS codes that confirm an entry really is the category the tokenizer said.
+ *
+ * Only the categories that need confirming are listed. Nouns and verbs are left unconstrained
+ * because their surfaces are overwhelmingly unambiguous and JMdict's noun tagging is broad enough
+ * (`n`, `n-adv`, `n-t`, `vs`…) that a strict list would reject good matches — the closed-class
+ * words below are the ones where a wrong first candidate is both likely and obvious to a reader.
+ */
+const POS_CONFIRM: Partial<Record<PartOfSpeech, readonly string[]>> = {
+  pronoun: ["pn"],
+  adnominal: ["adj-pn"],
+  adjective: ["adj-i", "adj-na", "adj-no", "adj-t", "adj-f", "adj-ix"],
+  adverb: ["adv", "adv-to"]
+};
+
+/**
+ * Categories that NEVER inflect, so the linked surface must equal a dictionary form exactly.
+ *
+ * Verbs and adjectives conjugate — 食べました legitimately links to 食べる, and that longer span is
+ * the whole point of the word-boundary work — so an exactness rule would be wrong for them. But a
+ * pronoun or adnominal is invariant: if the segment is longer than every form the entry has, the
+ * tokenizer merged in trailing material, and linking it points the reader at a word they did not
+ * tap. Measured before this check: そのこと → その, この時 → この, あの方たち → あの — 8.9% of
+ * adnominal links and 5.7% of pronoun links.
+ */
+const INVARIANT_POS = new Set<PartOfSpeech>(["pronoun", "adnominal"]);
+
+/**
+ * A resolver from a tokenized example word to its entry id, for the linkified annotation.
+ *
+ * Prefers an exact (dictionary-form, reading) match, then the dictionary form as a kanji writing,
+ * then as a kana reading — the same most-specific-first order as the pool's B-line join.
+ *
+ * Among the candidates for a surface it prefers one whose JMdict POS tags AGREE with the category
+ * the tokenizer assigned. A surface routinely belongs to several entries, and the old
+ * take-the-first rule picked wrongly in exactly the cases a reader would notice: 彼 resolved to the
+ * あれ "that" entry rather than "he", and 君 to the honorific suffix "Mr". For categories in
+ * `POS_CONFIRM` the agreement is REQUIRED — if no candidate carries the tag, the word stays
+ * unlinked (still coloured) rather than linking somewhere wrong, because for a closed class a
+ * missing link is much cheaper than a misleading one.
+ */
+const makeResolver =
+  (index: WordIndex): WordResolver =>
+  (lemma, reading, pos, surface) => {
+    const exact =
+      reading === ""
+        ? undefined
+        : index.byKanjiReading.get(`${lemma}\t${reading}`);
+    const refs =
+      exact ?? index.byKanji.get(lemma) ?? index.byReading.get(lemma);
+    if (refs === undefined || refs.length === 0) return undefined;
+
+    const confirm = pos === undefined ? undefined : POS_CONFIRM[pos];
+    if (confirm === undefined) return refs[0].id;
+
+    const agreed = refs.filter((r) => confirm.some((code) => r.pos.has(code)));
+    // No agreement means this surface's entries are all some OTHER part of speech, so linking any
+    // of them would send the reader to a word they did not tap.
+    if (agreed.length === 0) return undefined;
+
+    // For a class that never inflects, the segment must BE the word — see `INVARIANT_POS`.
+    if (pos !== undefined && INVARIANT_POS.has(pos) && surface !== undefined) {
+      return agreed.find((r) => r.forms.has(surface))?.id;
+    }
+    return agreed[0].id;
+  };
+
+/**
+ * Build the head-word → entry lookup the Tatoeba pool resolves against. Keyed three ways so a B-line
+ * token can be matched most-specific-first:
+ *   `${kanji}\t${reading}` — an exact (writing, reading) pair (disambiguates homographs like 二十歳/はたち)
+ *   `${kanji}`             — a kanji writing alone (when the token carries no reading)
+ *   `${reading}`           — a kana reading alone (kana-only words, or reading-only tokens)
+ * Each key maps to ALL entries that expose it (a surface can belong to several entries); the pool
+ * sentence is attached to each, since it genuinely contains that word.
+ */
+const buildWordIndex = (
+  dict: JMdict
+): {
+  byKanjiReading: Map<string, WordRef[]>;
+  byKanji: Map<string, WordRef[]>;
+  byReading: Map<string, WordRef[]>;
+} => {
+  const byKanjiReading = new Map<string, WordRef[]>();
+  const byKanji = new Map<string, WordRef[]>();
+  const byReading = new Map<string, WordRef[]>();
+  const push = (
+    map: Map<string, WordRef[]>,
+    key: string,
+    ref: WordRef
+  ): void => {
+    const list = map.get(key);
+    if (list) list.push(ref);
+    else map.set(key, [ref]);
+  };
+  for (const word of dict.words) {
+    const ref: WordRef = {
+      id: word.id,
+      senseCount: word.sense.length,
+      pos: new Set(word.sense.flatMap((s) => s.partOfSpeech)),
+      forms: new Set([
+        ...word.kanji.map((k) => k.text),
+        ...word.kana.map((k) => k.text)
+      ])
+    };
+    const readings = word.kana.map((k) => k.text);
+    for (const reading of readings) push(byReading, reading, ref);
+    for (const k of word.kanji) {
+      push(byKanji, k.text, ref);
+      for (const reading of readings) {
+        push(byKanjiReading, `${k.text}\t${reading}`, ref);
+      }
+    }
+  }
+  return { byKanjiReading, byKanji, byReading };
+};
+
+/** Cap on inline (Tanaka) example sentences kept per sense — the source averages ~1, bound defensively. */
+const MAX_SENTENCES_PER_SENSE = 3;
+
+/** Imports one word; returns the number of example sentences inserted for it. */
+const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
+  const wordCommon =
+    word.kanji.some((k) => k.common) || word.kana.some((k) => k.common) ? 1 : 0;
+  // JMdict's own priority data, joined by entry id. Absent for most entries (nfXX only covers the
+  // top ~24k words), which is why freq_rank is nullable and ranking must not assume it.
+  const pri = s.priority.get(word.id);
+  // `uk` ("usually written using kana alone") is asked of the WORD by every query that wants it, so
+  // it is resolved once here instead of re-scanning misc_json per sense at query time.
+  const isUk = word.sense.some((sense) => sense.misc.includes("uk")) ? 1 : 0;
+  // The word's own gojūon key, denormalized from its FIRST kana reading (the same value that row
+  // stores). Computed here rather than reached through a correlated subquery at query time, which
+  // is what made browsing a broad category cost ~2s on the full dictionary — see `words.sort_key`
+  // in schema.sql. Empty when a word has no kana at all, so it sorts last.
+  const wordSortKey = word.kana.length > 0 ? sortKey(word.kana[0].text) : "";
+  s.insWord.run(word.id, wordCommon, pri?.freqRank ?? null, isUk, wordSortKey);
+  for (const code of new Set(pri?.tags)) {
+    s.insWordTag.run(word.id, code);
+  }
+  let sentenceCount = 0;
+
+  for (let i = 0; i < word.kanji.length; i++) {
+    const k = word.kanji[i];
+    s.insKanji.run(
+      word.id,
+      i,
+      k.text,
+      k.common ? 1 : 0,
+      JSON.stringify(k.tags)
+    );
+    s.insTerm.run(
+      word.id,
+      "kanji",
+      k.text,
+      k.text.toLowerCase(),
+      k.common ? 1 : 0,
+      i === 0 ? 1 : 0,
+      1 // a writing stands alone; sense_breadth only means anything for gloss rows
+    );
+    // Index each distinct CJK character of the writing so a single-kanji query (強) finds words
+    // containing it (勉強) via an *exact* char-row match — substring LIKE scans are too slow at
+    // full-dictionary scale, so containment is precomputed here instead.
+    for (const char of new Set(k.text)) {
+      if (/[㐀-鿿豈-﫿]/.test(char)) {
+        s.insTerm.run(
+          word.id,
+          "char",
+          char,
+          char,
+          k.common ? 1 : 0,
+          0,
+          1,
+          null // not a kana row — no fold
+        );
+      }
+    }
+  }
+  for (let i = 0; i < word.kana.length; i++) {
+    const k = word.kana[i];
+    s.insKana.run(
+      word.id,
+      i,
+      k.text,
+      k.common ? 1 : 0,
+      JSON.stringify(k.tags),
+      JSON.stringify(k.appliesToKanji),
+      sortKey(k.text)
+    );
+    s.insTerm.run(
+      word.id,
+      "kana",
+      k.text,
+      k.text.toLowerCase(),
+      k.common ? 1 : 0,
+      i === 0 ? 1 : 0,
+      1,
+      // Only kana rows carry a fold: kanji "typos" are a visual-similarity problem and romaji is
+      // edit-distance, so neither belongs in this index.
+      searchFold(k.text)
+    );
+    // Hepburn romaji of the reading, so learners can search by transliteration ("taberu").
+    // Romaji is latin, so it matches via the query layer's case-insensitive `term_lower` path.
+    const romaji = toRomaji(k.text);
+    if (romaji !== "" && romaji !== k.text) {
+      s.insTerm.run(
+        word.id,
+        "romaji",
+        romaji,
+        romaji.toLowerCase(),
+        k.common ? 1 : 0,
+        i === 0 ? 1 : 0,
+        1,
+        null // not a kana row — no fold
+      );
+    }
+  }
+  for (let i = 0; i < word.sense.length; i++) {
+    const sense = word.sense[i];
+    const { lastInsertRowid: senseId } = s.insSense.run(
+      word.id,
+      i,
+      JSON.stringify(sense.info),
+      JSON.stringify(sense.appliesToKanji),
+      JSON.stringify(sense.appliesToKana),
+      JSON.stringify(sense.related),
+      JSON.stringify(sense.antonym)
+    );
+    // Tag codes as rows (spec 15). De-duplicated per (kind, code) because the PK forbids repeats and
+    // JMdict does occasionally list one twice on a sense.
+    for (const [kind, codes] of [
+      ["pos", sense.partOfSpeech],
+      ["misc", sense.misc],
+      ["field", sense.field],
+      ["dialect", sense.dialect]
+    ] as const) {
+      for (const code of new Set(codes)) {
+        s.insSenseTag.run(senseId, kind, code);
+      }
+    }
+    // How many glosses this sense carries — a specificity signal for ranking. "to eat" alone
+    // (食べる) is a much stronger match for "eat" than "to eat, to drink, to smoke, to take"
+    // (喫する), where it's one of four near-synonyms. See schema.sql's sense_breadth.
+    const breadth = sense.gloss.length;
+    for (let g = 0; g < sense.gloss.length; g++) {
+      const gloss = sense.gloss[g];
+      const isPrimary = i === 0 && g === 0 ? 1 : 0;
+      s.insGloss.run(senseId, g, gloss.text);
+      s.insTerm.run(
+        word.id,
+        "gloss",
+        gloss.text,
+        gloss.text.toLowerCase(),
+        wordCommon,
+        isPrimary,
+        breadth,
+        null // not a kana row — no fold
+      );
+      // Many JMdict glosses carry parenthetical clarifications — "water (esp. cool or cold)" —
+      // which block exact/whole-word matching on the bare word. Index a stripped variant too so
+      // "water" matches 水 exactly.
+      const stripped = gloss.text
+        .replaceAll(/\s*\([^)]*\)/g, "")
+        .replaceAll(/\s+/g, " ")
+        .trim();
+      if (stripped !== "" && stripped !== gloss.text) {
+        s.insTerm.run(
+          word.id,
+          "gloss",
+          stripped,
+          stripped.toLowerCase(),
+          wordCommon,
+          isPrimary,
+          breadth,
+          null // not a kana row — no fold
+        );
+      }
+      // Index each word of the gloss so "eat" finds "to eat" via an *exact* word-row match —
+      // the index-friendly replacement for word-boundary LIKE scans over whole glosses.
+      const words = new Set(
+        (stripped === "" ? gloss.text : stripped)
+          .toLowerCase()
+          .split(/[^a-z0-9']+/)
+          .filter((w) => w.length > 1)
+      );
+      for (const w of words) {
+        s.insTerm.run(
+          word.id,
+          "word",
+          w,
+          w,
+          wordCommon,
+          isPrimary,
+          breadth,
+          null // not a kana row — no fold
+        );
+      }
+    }
+
+    // Inline example sentences (source='tanaka', from jmdict-examples-eng): the curated per-sense
+    // set, ~1/sense. Keep up to MAX per sense, each a ja/en pair; skip any missing either language
+    // (the source is occasionally one-sided). `source.value` is the Tatoeba sentence id, kept so the
+    // later Tatoeba-pool pass can dedup a pool sentence against the one already shown for this sense.
+    const examples = (sense as SenseWithExamples).examples ?? [];
+    let kept = 0;
+    for (const ex of examples) {
+      if (kept >= MAX_SENTENCES_PER_SENSE) break;
+      const ja = ex.sentences.find((se) => se.lang === "jpn")?.text;
+      const en = ex.sentences.find((se) => se.lang === "eng")?.text;
+      if (ja === undefined || en === undefined) continue;
+      const tatoebaId = Number(ex.source.value);
+      s.insSentence.run(
+        word.id,
+        i,
+        kept,
+        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `kept` numbers the rows
+        await annotateExample(ja, s.resolve),
+        en,
+        Number.isFinite(tatoebaId) ? tatoebaId : null,
+        "tanaka"
+      );
+      kept++;
+    }
+    sentenceCount += kept;
+  }
+  return sentenceCount;
+};
+
+const BATCH = 5000;
+
+/**
+ * One batched-commit checkpoint. Call it after each item; it commits, truncates the WAL and reopens
+ * a transaction every `BATCH` items.
+ *
+ * This exists because the three lines it replaces were hand-copied at six loop sites, and they are
+ * not optional: one giant transaction ballooned the WAL past 5GB (CONVENTIONS.md). A new import loop
+ * that forgets them does not fail a test — it fails as a multi-gigabyte file — so the discipline
+ * belongs in one place that every loop calls rather than in a pattern each loop remembers.
+ *
+ * Callers still own the surrounding BEGIN and the final COMMIT + checkpoint before close(), because
+ * those bracket a whole pass rather than pacing one.
+ */
+const checkpointEvery = (db: DatabaseSync, done: number): void => {
+  if (done % BATCH !== 0) return;
+  db.exec("COMMIT");
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  db.exec("BEGIN");
+};
+
+const importKanji = (char: Kanjidic2Character, s: KanjiStmts): void => {
+  const groups = char.readingMeaning?.groups ?? [];
+  const on: string[] = [];
+  const kun: string[] = [];
+  const meanings: string[] = [];
+  for (const group of groups) {
+    for (const r of group.readings) {
+      if (r.type === "ja_on") on.push(r.value);
+      else if (r.type === "ja_kun") kun.push(r.value);
+    }
+    for (const m of group.meanings) {
+      if (m.lang === "en") meanings.push(m.value);
+    }
+  }
+  const nanori = char.readingMeaning?.nanori ?? [];
+  const isCommon = char.misc.frequency === null ? 0 : 1;
+
+  s.insKanjiChar.run(
+    char.literal,
+    char.misc.grade,
+    char.misc.strokeCounts[0] ?? null,
+    char.misc.frequency,
+    char.misc.jlptLevel,
+    s.jlptN.get(char.literal) ?? null,
+    JSON.stringify(on),
+    JSON.stringify(kun),
+    JSON.stringify(meanings),
+    JSON.stringify(nanori)
+  );
+
+  // The literal itself, matched exactly for a single-character CJK query.
+  s.insKanjiTerm.run(
+    char.literal,
+    "kanji_literal",
+    char.literal,
+    char.literal,
+    isCommon,
+    1
+  );
+  // Each meaning word, so an English query ("eat") surfaces the character. Mirrors how word
+  // glosses are tokenized into `word` rows — exact/prefix index hits, no LIKE scan.
+  const words = new Set(
+    meanings
+      .join(" ")
+      .toLowerCase()
+      .split(/[^a-z0-9']+/)
+      .filter((w) => w.length > 1)
+  );
+  for (const w of words) {
+    s.insKanjiTerm.run(char.literal, "kanji_meaning", w, w, isCommon, 0);
+  }
+};
+
+/** How many similar kanji to keep per character (F3). */
+const MAX_SIMILAR_KANJI = 6;
+
+/**
+ * Blend the two Yencken tables into a single ranked look-alike list per kanji. A neighbour's blended
+ * score is the AVERAGE of its stroke-edit and radical scores where both tables list it, otherwise the
+ * single score it has (already in [0,1]) — so a pair both metrics agree on outranks one only one saw.
+ * Only neighbours that are kanji we actually have a character row for are kept (FK safety).
+ */
+const blendYencken = (
+  stroke: YenckenRow,
+  radical: YenckenRow,
+  kanjiSet: Set<string>
+): Map<string, string[]> => {
+  const pivots = new Set([...stroke.keys(), ...radical.keys()]);
+  const result = new Map<string, string[]>();
+  for (const pivot of pivots) {
+    if (!kanjiSet.has(pivot)) continue;
+    const scores = new Map<string, { sum: number; count: number }>();
+    for (const table of [stroke, radical]) {
+      for (const { kanji, score } of table.get(pivot) ?? []) {
+        if (!kanjiSet.has(kanji) || kanji === pivot) continue;
+        const acc = scores.get(kanji) ?? { sum: 0, count: 0 };
+        acc.sum += score;
+        acc.count += 1;
+        scores.set(kanji, acc);
+      }
+    }
+    const ranked = [...scores.entries()]
+      .map(([kanji, { sum, count }]) => ({ kanji, score: sum / count }))
+      .toSorted((a, b) => b.score - a.score)
+      .slice(0, MAX_SIMILAR_KANJI)
+      .map((r) => r.kanji);
+    if (ranked.length > 0) result.set(pivot, ranked);
+  }
+  return result;
+};
+
+/** A candidate must clear this weighted-similarity floor to be kept (suppresses weak overlaps). */
+const SIMILAR_KANJI_MIN_SCORE = 0.35;
+
+/**
+ * Compute visually-similar kanji from shared Kradfile components (F3). Returns each kanji → its top
+ * `MAX_SIMILAR_KANJI` look-alikes, ranked.
+ *
+ * Raw component overlap is noisy: 未 shares 木 with hundreds of kanji, most of which (魅, 藻…) look
+ * nothing like it. Three signals cut that noise:
+ *   1. IDF-weighted overlap — a shared component counts by its rarity (`log(N / df)`), so sharing a
+ *      distinctive part matters far more than sharing 木/口/人. The overlap is normalised to a
+ *      weighted Jaccard in [0,1] over the union of both kanji's components.
+ *   2. Part-count closeness — look-alikes have a similar NUMBER of parts (未/末 differ by none; 未/魅
+ *      differ by several). A growing gap multiplies the score down.
+ *   3. Stroke-count closeness — genuine confusables are within a stroke or two (未 6 / 末 5).
+ * A minimum-score floor drops candidates that merely brush the target. This is a deterministic,
+ * offline approximation of curated confusable data, not a replacement for it.
+ */
+const computeSimilarKanji = (
+  features: Map<string, KanjiFeatures>
+): Map<string, string[]> => {
+  const n = features.size;
+  // Document frequency of each component across all kanji → its IDF weight.
+  const df = new Map<string, number>();
+  for (const { components } of features.values()) {
+    for (const c of components) df.set(c, (df.get(c) ?? 0) + 1);
+  }
+  const idf = (c: string): number => Math.log(n / (df.get(c) ?? 1));
+
+  // Inverted index component → kanji, so candidates are only those sharing ≥1 component.
+  const kanjiWith = new Map<string, string[]>();
+  for (const [literal, { components }] of features) {
+    for (const c of components) {
+      const list = kanjiWith.get(c);
+      if (list) list.push(literal);
+      else kanjiWith.set(c, [literal]);
+    }
+  }
+
+  const result = new Map<string, string[]>();
+  for (const [literal, feat] of features) {
+    if (feat.components.size === 0) continue;
+    const idfSelf = new Map<string, number>();
+    let selfWeight = 0;
+    for (const c of feat.components) {
+      const w = idf(c);
+      idfSelf.set(c, w);
+      selfWeight += w;
+    }
+
+    // Gather candidates sharing any component (deduped), skipping the kanji itself.
+    const candidates = new Set<string>();
+    for (const c of feat.components) {
+      for (const other of kanjiWith.get(c) ?? []) {
+        if (other !== literal) candidates.add(other);
+      }
+    }
+
+    const scored: Array<{ literal: string; score: number }> = [];
+    for (const cand of candidates) {
+      const cf = features.get(cand);
+      if (!cf) continue;
+      // IDF-weighted Jaccard: shared weight / union weight.
+      let sharedWeight = 0;
+      let unionWeight = selfWeight;
+      for (const c of cf.components) {
+        const w = idf(c);
+        if (idfSelf.has(c)) sharedWeight += w;
+        else unionWeight += w;
+      }
+      const jaccard = unionWeight > 0 ? sharedWeight / unionWeight : 0;
+
+      // Part-count closeness: 1 when equal, decaying with the gap.
+      const partGap = Math.abs(feat.components.size - cf.components.size);
+      const partFactor = 1 / (1 + partGap);
+
+      // Stroke closeness: 1 when equal, decaying; neutral (0.5) when either count is unknown.
+      let strokeFactor = 0.5;
+      if (feat.strokes !== null && cf.strokes !== null) {
+        strokeFactor = 1 / (1 + Math.abs(feat.strokes - cf.strokes));
+      }
+
+      const score = jaccard * partFactor * strokeFactor;
+      if (score >= SIMILAR_KANJI_MIN_SCORE) {
+        scored.push({ literal: cand, score });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const top = scored.slice(0, MAX_SIMILAR_KANJI).map((s) => s.literal);
+    if (top.length > 0) result.set(literal, top);
+  }
+  return result;
+};
+
+// The native binding types query rows as `any`; read the one column back through Number() rather
+// than asserting a row shape (which the linter rightly flags as unsafe).
+const readTatoebaId = (row: unknown): number => {
+  if (typeof row === "object" && row !== null && "tatoeba_id" in row) {
+    return Number(row.tatoeba_id);
+  }
+  return NaN;
+};
+
+/**
+ * Position offset for Tatoeba POOL rows that attach to a real sense. The sentences PK is
+ * (word_id, sense_position, position) and does not include `source`, so a pool row landing on the
+ * same sense as an inline Tanaka row must not reuse its low positions (0..MAX_SENTENCES_PER_SENSE-1).
+ * Starting pool positions here keeps the two sources' rows in the same sense from colliding; the
+ * word-level bucket (sense_position = -1) never collides because inline rows never use it.
+ */
+const POOL_POSITION_BASE = MAX_SENTENCES_PER_SENSE;
+
+/**
+ * Resolve every Tatoeba example's B-line tokens to entries and insert the results as the word-level
+ * "more examples" pool. Per word we keep up to MAX_POOL_SENTENCES_PER_WORD sentences, deduped against
+ * the inline Tanaka examples already stored for it (by Tatoeba id) so a sentence never shows twice.
+ * Each stored sentence is furigana-annotated at build time. Returns the number of pool rows inserted.
+ */
+const importTatoebaPool = async (
+  db: DatabaseSync,
+  dict: JMdict,
+  examples: TatoebaExample[],
+  s: PoolStmts
+): Promise<number> => {
+  const index = buildWordIndex(dict);
+  // Linkified-annotation resolver, from the same index the B-line join uses.
+  const resolveWord = makeResolver(index);
+
+  // A pending pool sentence for one word: which sense (or -1), its Tatoeba id, and text.
+  interface Pending {
+    sensePosition: number;
+    tatoebaId: number;
+    ja: string;
+    en: string;
+  }
+  // word_id → its candidate pool sentences (capped as we go). A Set of Tatoeba ids per word keeps the
+  // pool internally unique (the same sentence can list a word twice, or two tokens hit one entry).
+  const pending = new Map<string, Pending[]>();
+  const seenIds = new Map<string, Set<number>>();
+
+  const resolve = (token: TatoebaExample["tokens"][number]): WordRef[] => {
+    if (token.reading !== undefined) {
+      const exact = index.byKanjiReading.get(
+        `${token.headword}\t${token.reading}`
+      );
+      if (exact) return exact;
+    }
+    return (
+      index.byKanji.get(token.headword) ??
+      index.byReading.get(token.headword) ??
+      []
+    );
+  };
+
+  for (const ex of examples) {
+    // A sentence may list a word more than once (repeated token, or kanji+reading both resolving);
+    // attach it at most once per word, at the most specific sense we saw for it.
+    const targets = new Map<string, number>(); // word_id → chosen sense_position
+    for (const token of ex.tokens) {
+      for (const ref of resolve(token)) {
+        const inRange =
+          token.sense !== undefined &&
+          token.sense >= 1 &&
+          token.sense <= ref.senseCount;
+        const sensePosition = inRange ? token.sense! - 1 : WORD_LEVEL_SENSE;
+        // Keep the most specific (a real sense beats the word-level sentinel).
+        const existing = targets.get(ref.id);
+        if (existing === undefined || existing === WORD_LEVEL_SENSE) {
+          targets.set(ref.id, sensePosition);
+        }
+      }
+    }
+    for (const [wordId, sensePosition] of targets) {
+      let ids = seenIds.get(wordId);
+      if (!ids) {
+        ids = new Set();
+        seenIds.set(wordId, ids);
+      }
+      if (ids.has(ex.tatoebaId)) continue;
+      const list = pending.get(wordId) ?? [];
+      if (list.length >= MAX_POOL_SENTENCES_PER_WORD) continue;
+      ids.add(ex.tatoebaId);
+      list.push({
+        sensePosition,
+        tatoebaId: ex.tatoebaId,
+        ja: ex.ja,
+        en: ex.en
+      });
+      pending.set(wordId, list);
+    }
+  }
+
+  // Which inline (Tanaka) Tatoeba ids are already stored per word, so the pool doesn't repeat them.
+  const inlineIds = db.prepare(
+    "SELECT tatoeba_id FROM sentences WHERE word_id = ? AND source = 'tanaka' AND tatoeba_id IS NOT NULL"
+  );
+  const inlineIdsFor = (wordId: string): Set<number> => {
+    const out = new Set<number>();
+    const result: unknown = inlineIds.all(wordId);
+    if (Array.isArray(result)) {
+      for (const row of result as unknown[]) {
+        const id = readTatoebaId(row);
+        if (Number.isFinite(id)) out.add(id);
+      }
+    }
+    return out;
+  };
+
+  db.exec("BEGIN");
+  let rows = 0;
+  let done = 0;
+  for (const [wordId, list] of pending) {
+    const already = inlineIdsFor(wordId);
+    // Stable position per (word, sense_position) group; the reader orders by it. Pool rows on a REAL
+    // sense start at POOL_POSITION_BASE so they never reuse an inline Tanaka row's position (shared
+    // PK, no `source` column in it); the word-level bucket (-1) has no inline rows to avoid.
+    const positionBySense = new Map<number, number>();
+    for (const p of list) {
+      if (already.has(p.tatoebaId)) continue;
+      const base =
+        p.sensePosition === WORD_LEVEL_SENSE ? 0 : POOL_POSITION_BASE;
+      const nth = positionBySense.get(p.sensePosition) ?? 0;
+      positionBySense.set(p.sensePosition, nth + 1);
+      s.insSentence.run(
+        wordId,
+        p.sensePosition,
+        base + nth,
+        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `nth` numbers the rows
+        await annotateExample(p.ja, resolveWord),
+        p.en,
+        p.tatoebaId,
+        "tatoeba"
+      );
+      rows++;
+    }
+    checkpointEvery(db, ++done);
+  }
+  db.exec("COMMIT");
+  return rows;
+};
+
+const atLeast = (label: string, actual: number, floor: number): void => {
+  if (actual >= floor) return;
+  throw new Error(
+    `build produced ${label} = ${actual}, below the floor of ${floor}. ` +
+      `Either an upstream source changed shape or a join broke — investigate before shipping. ` +
+      `If the drop is legitimate, lower the floor in FLOORS and record why.`
+  );
+};
+
+/** Commit + WAL-checkpoint every N rows so the write-ahead log can't balloon during the bulk build. */
+/**
+ * Floors for the figures the build already computes, so a collapsed join FAILS instead of shipping.
+ *
+ * Every number below was previously printed to the console and read by nobody: the build's only
+ * `throw`s were about INPUTS (a failed fetch, a malformed archive), so if a join silently stopped
+ * matching, the build succeeded, verify-db passed — it checks liveness, the schema version and one
+ * known word id, not coverage — and the release gate published it.
+ *
+ * These are EMPIRICAL, taken from the 2026-07-29 common build with a wide margin, not specified
+ * minimums. They are deliberately far below current values: the job is catching a collapse (a join
+ * matching 3% instead of 93%), not policing normal upstream drift. Calibrating on the COMMON subset
+ * makes them valid for `--full` too, which only ever has more of everything.
+ *
+ * When a figure legitimately falls — an upstream source shrinks — move the floor and say why.
+ */
+const FLOORS = {
+  /** 22,624 common / ~218k full. */
+  entries: 18_000,
+  /** 10,384 — Kanjidic, variant-independent. */
+  kanjiCharacters: 9000,
+  /** 22,429 (word, reading) rows. */
+  pitchRows: 18_000,
+  /** 24,207 rows, 1,945 of them Yencken-derived. */
+  similarRows: 20_000,
+  /** 251 of 253 radicals classified (spec 04). */
+  radicalPositions: 220,
+  /** 65,903 tag rows over 173 codes (spec 15). */
+  senseTags: 55_000,
+  /** 17,301 inline Tanaka + 116,269 Tatoeba pool. */
+  inlineSentences: 14_000,
+  poolSentences: 90_000,
+  /** 8,418 groups, 378 with an old form (2026-11-10) — variant-independent (spec 22). */
+  regionalGroups: 7500,
+  regionalOldForms: 320,
+  /**
+   * 8,027 Wiktionary notes on the groups' characters (2026-11-13): 111 Translingual, 1,569 Japanese
+   * and 6,347 Chinese.
+   */
+  regionalNotes: 7500,
+  /** 6,801 of the groups' characters with meanings in Chinese (2026-11-13). */
+  regionalMeanings: 6300,
+  /** 743,538 names — the separate JMnedict build. */
+  names: 600_000
+};
+
+/** Rate floors, where a ratio is the meaningful signal rather than a count. */
+const RATE_FLOORS = {
+  /** 93.0% of the JLPT word list matched a JMdict id. */
+  jlptMatch: 0.8
 };
 
 const buildDatabase = async (sources: Sources): Promise<void> => {
@@ -1758,307 +2527,6 @@ interface Stmts {
   resolve: WordResolver;
 }
 
-/** Cap on inline (Tanaka) example sentences kept per sense — the source averages ~1, bound defensively. */
-const MAX_SENTENCES_PER_SENSE = 3;
-
-/**
- * Position offset for Tatoeba POOL rows that attach to a real sense. The sentences PK is
- * (word_id, sense_position, position) and does not include `source`, so a pool row landing on the
- * same sense as an inline Tanaka row must not reuse its low positions (0..MAX_SENTENCES_PER_SENSE-1).
- * Starting pool positions here keeps the two sources' rows in the same sense from colliding; the
- * word-level bucket (sense_position = -1) never collides because inline rows never use it.
- */
-const POOL_POSITION_BASE = MAX_SENTENCES_PER_SENSE;
-
-/** Commit + WAL-checkpoint every N rows so the write-ahead log can't balloon during the bulk build. */
-/**
- * Floors for the figures the build already computes, so a collapsed join FAILS instead of shipping.
- *
- * Every number below was previously printed to the console and read by nobody: the build's only
- * `throw`s were about INPUTS (a failed fetch, a malformed archive), so if a join silently stopped
- * matching, the build succeeded, verify-db passed — it checks liveness, the schema version and one
- * known word id, not coverage — and the release gate published it.
- *
- * These are EMPIRICAL, taken from the 2026-07-29 common build with a wide margin, not specified
- * minimums. They are deliberately far below current values: the job is catching a collapse (a join
- * matching 3% instead of 93%), not policing normal upstream drift. Calibrating on the COMMON subset
- * makes them valid for `--full` too, which only ever has more of everything.
- *
- * When a figure legitimately falls — an upstream source shrinks — move the floor and say why.
- */
-const FLOORS = {
-  /** 22,624 common / ~218k full. */
-  entries: 18_000,
-  /** 10,384 — Kanjidic, variant-independent. */
-  kanjiCharacters: 9000,
-  /** 22,429 (word, reading) rows. */
-  pitchRows: 18_000,
-  /** 24,207 rows, 1,945 of them Yencken-derived. */
-  similarRows: 20_000,
-  /** 251 of 253 radicals classified (spec 04). */
-  radicalPositions: 220,
-  /** 65,903 tag rows over 173 codes (spec 15). */
-  senseTags: 55_000,
-  /** 17,301 inline Tanaka + 116,269 Tatoeba pool. */
-  inlineSentences: 14_000,
-  poolSentences: 90_000,
-  /** 8,418 groups, 378 with an old form (2026-11-10) — variant-independent (spec 22). */
-  regionalGroups: 7500,
-  regionalOldForms: 320,
-  /**
-   * 8,027 Wiktionary notes on the groups' characters (2026-11-13): 111 Translingual, 1,569 Japanese
-   * and 6,347 Chinese.
-   */
-  regionalNotes: 7500,
-  /** 6,801 of the groups' characters with meanings in Chinese (2026-11-13). */
-  regionalMeanings: 6300,
-  /** 743,538 names — the separate JMnedict build. */
-  names: 600_000
-};
-
-/** Rate floors, where a ratio is the meaningful signal rather than a count. */
-const RATE_FLOORS = {
-  /** 93.0% of the JLPT word list matched a JMdict id. */
-  jlptMatch: 0.8
-};
-
-const atLeast = (label: string, actual: number, floor: number): void => {
-  if (actual >= floor) return;
-  throw new Error(
-    `build produced ${label} = ${actual}, below the floor of ${floor}. ` +
-      `Either an upstream source changed shape or a join broke — investigate before shipping. ` +
-      `If the drop is legitimate, lower the floor in FLOORS and record why.`
-  );
-};
-
-const BATCH = 5000;
-
-/**
- * One batched-commit checkpoint. Call it after each item; it commits, truncates the WAL and reopens
- * a transaction every `BATCH` items.
- *
- * This exists because the three lines it replaces were hand-copied at six loop sites, and they are
- * not optional: one giant transaction ballooned the WAL past 5GB (CONVENTIONS.md). A new import loop
- * that forgets them does not fail a test — it fails as a multi-gigabyte file — so the discipline
- * belongs in one place that every loop calls rather than in a pattern each loop remembers.
- *
- * Callers still own the surrounding BEGIN and the final COMMIT + checkpoint before close(), because
- * those bracket a whole pass rather than pacing one.
- */
-const checkpointEvery = (db: DatabaseSync, done: number): void => {
-  if (done % BATCH !== 0) return;
-  db.exec("COMMIT");
-  db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-  db.exec("BEGIN");
-};
-
-/** Imports one word; returns the number of example sentences inserted for it. */
-const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
-  const wordCommon =
-    word.kanji.some((k) => k.common) || word.kana.some((k) => k.common) ? 1 : 0;
-  // JMdict's own priority data, joined by entry id. Absent for most entries (nfXX only covers the
-  // top ~24k words), which is why freq_rank is nullable and ranking must not assume it.
-  const pri = s.priority.get(word.id);
-  // `uk` ("usually written using kana alone") is asked of the WORD by every query that wants it, so
-  // it is resolved once here instead of re-scanning misc_json per sense at query time.
-  const isUk = word.sense.some((sense) => sense.misc.includes("uk")) ? 1 : 0;
-  // The word's own gojūon key, denormalized from its FIRST kana reading (the same value that row
-  // stores). Computed here rather than reached through a correlated subquery at query time, which
-  // is what made browsing a broad category cost ~2s on the full dictionary — see `words.sort_key`
-  // in schema.sql. Empty when a word has no kana at all, so it sorts last.
-  const wordSortKey = word.kana.length > 0 ? sortKey(word.kana[0].text) : "";
-  s.insWord.run(word.id, wordCommon, pri?.freqRank ?? null, isUk, wordSortKey);
-  for (const code of new Set(pri?.tags)) {
-    s.insWordTag.run(word.id, code);
-  }
-  let sentenceCount = 0;
-
-  for (let i = 0; i < word.kanji.length; i++) {
-    const k = word.kanji[i];
-    s.insKanji.run(
-      word.id,
-      i,
-      k.text,
-      k.common ? 1 : 0,
-      JSON.stringify(k.tags)
-    );
-    s.insTerm.run(
-      word.id,
-      "kanji",
-      k.text,
-      k.text.toLowerCase(),
-      k.common ? 1 : 0,
-      i === 0 ? 1 : 0,
-      1 // a writing stands alone; sense_breadth only means anything for gloss rows
-    );
-    // Index each distinct CJK character of the writing so a single-kanji query (強) finds words
-    // containing it (勉強) via an *exact* char-row match — substring LIKE scans are too slow at
-    // full-dictionary scale, so containment is precomputed here instead.
-    for (const char of new Set(k.text)) {
-      if (/[㐀-鿿豈-﫿]/.test(char)) {
-        s.insTerm.run(
-          word.id,
-          "char",
-          char,
-          char,
-          k.common ? 1 : 0,
-          0,
-          1,
-          null // not a kana row — no fold
-        );
-      }
-    }
-  }
-  for (let i = 0; i < word.kana.length; i++) {
-    const k = word.kana[i];
-    s.insKana.run(
-      word.id,
-      i,
-      k.text,
-      k.common ? 1 : 0,
-      JSON.stringify(k.tags),
-      JSON.stringify(k.appliesToKanji),
-      sortKey(k.text)
-    );
-    s.insTerm.run(
-      word.id,
-      "kana",
-      k.text,
-      k.text.toLowerCase(),
-      k.common ? 1 : 0,
-      i === 0 ? 1 : 0,
-      1,
-      // Only kana rows carry a fold: kanji "typos" are a visual-similarity problem and romaji is
-      // edit-distance, so neither belongs in this index.
-      searchFold(k.text)
-    );
-    // Hepburn romaji of the reading, so learners can search by transliteration ("taberu").
-    // Romaji is latin, so it matches via the query layer's case-insensitive `term_lower` path.
-    const romaji = toRomaji(k.text);
-    if (romaji !== "" && romaji !== k.text) {
-      s.insTerm.run(
-        word.id,
-        "romaji",
-        romaji,
-        romaji.toLowerCase(),
-        k.common ? 1 : 0,
-        i === 0 ? 1 : 0,
-        1,
-        null // not a kana row — no fold
-      );
-    }
-  }
-  for (let i = 0; i < word.sense.length; i++) {
-    const sense = word.sense[i];
-    const { lastInsertRowid: senseId } = s.insSense.run(
-      word.id,
-      i,
-      JSON.stringify(sense.info),
-      JSON.stringify(sense.appliesToKanji),
-      JSON.stringify(sense.appliesToKana),
-      JSON.stringify(sense.related),
-      JSON.stringify(sense.antonym)
-    );
-    // Tag codes as rows (spec 15). De-duplicated per (kind, code) because the PK forbids repeats and
-    // JMdict does occasionally list one twice on a sense.
-    for (const [kind, codes] of [
-      ["pos", sense.partOfSpeech],
-      ["misc", sense.misc],
-      ["field", sense.field],
-      ["dialect", sense.dialect]
-    ] as const) {
-      for (const code of new Set(codes)) {
-        s.insSenseTag.run(senseId, kind, code);
-      }
-    }
-    // How many glosses this sense carries — a specificity signal for ranking. "to eat" alone
-    // (食べる) is a much stronger match for "eat" than "to eat, to drink, to smoke, to take"
-    // (喫する), where it's one of four near-synonyms. See schema.sql's sense_breadth.
-    const breadth = sense.gloss.length;
-    for (let g = 0; g < sense.gloss.length; g++) {
-      const gloss = sense.gloss[g];
-      const isPrimary = i === 0 && g === 0 ? 1 : 0;
-      s.insGloss.run(senseId, g, gloss.text);
-      s.insTerm.run(
-        word.id,
-        "gloss",
-        gloss.text,
-        gloss.text.toLowerCase(),
-        wordCommon,
-        isPrimary,
-        breadth,
-        null // not a kana row — no fold
-      );
-      // Many JMdict glosses carry parenthetical clarifications — "water (esp. cool or cold)" —
-      // which block exact/whole-word matching on the bare word. Index a stripped variant too so
-      // "water" matches 水 exactly.
-      const stripped = gloss.text
-        .replaceAll(/\s*\([^)]*\)/g, "")
-        .replaceAll(/\s+/g, " ")
-        .trim();
-      if (stripped !== "" && stripped !== gloss.text) {
-        s.insTerm.run(
-          word.id,
-          "gloss",
-          stripped,
-          stripped.toLowerCase(),
-          wordCommon,
-          isPrimary,
-          breadth,
-          null // not a kana row — no fold
-        );
-      }
-      // Index each word of the gloss so "eat" finds "to eat" via an *exact* word-row match —
-      // the index-friendly replacement for word-boundary LIKE scans over whole glosses.
-      const words = new Set(
-        (stripped === "" ? gloss.text : stripped)
-          .toLowerCase()
-          .split(/[^a-z0-9']+/)
-          .filter((w) => w.length > 1)
-      );
-      for (const w of words) {
-        s.insTerm.run(
-          word.id,
-          "word",
-          w,
-          w,
-          wordCommon,
-          isPrimary,
-          breadth,
-          null // not a kana row — no fold
-        );
-      }
-    }
-
-    // Inline example sentences (source='tanaka', from jmdict-examples-eng): the curated per-sense
-    // set, ~1/sense. Keep up to MAX per sense, each a ja/en pair; skip any missing either language
-    // (the source is occasionally one-sided). `source.value` is the Tatoeba sentence id, kept so the
-    // later Tatoeba-pool pass can dedup a pool sentence against the one already shown for this sense.
-    const examples = (sense as SenseWithExamples).examples ?? [];
-    let kept = 0;
-    for (const ex of examples) {
-      if (kept >= MAX_SENTENCES_PER_SENSE) break;
-      const ja = ex.sentences.find((se) => se.lang === "jpn")?.text;
-      const en = ex.sentences.find((se) => se.lang === "eng")?.text;
-      if (ja === undefined || en === undefined) continue;
-      const tatoebaId = Number(ex.source.value);
-      s.insSentence.run(
-        word.id,
-        i,
-        kept,
-        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `kept` numbers the rows
-        await annotateExample(ja, s.resolve),
-        en,
-        Number.isFinite(tatoebaId) ? tatoebaId : null,
-        "tanaka"
-      );
-      kept++;
-    }
-    sentenceCount += kept;
-  }
-  return sentenceCount;
-};
-
 /** A resolvable JMdict entry: its id and how many senses it has (to range-check a B-line [NN] tag). */
 interface WordRef {
   id: string;
@@ -2080,266 +2548,11 @@ interface WordRef {
   forms: Set<string>;
 }
 
-/**
- * Build the head-word → entry lookup the Tatoeba pool resolves against. Keyed three ways so a B-line
- * token can be matched most-specific-first:
- *   `${kanji}\t${reading}` — an exact (writing, reading) pair (disambiguates homographs like 二十歳/はたち)
- *   `${kanji}`             — a kanji writing alone (when the token carries no reading)
- *   `${reading}`           — a kana reading alone (kana-only words, or reading-only tokens)
- * Each key maps to ALL entries that expose it (a surface can belong to several entries); the pool
- * sentence is attached to each, since it genuinely contains that word.
- */
-const buildWordIndex = (
-  dict: JMdict
-): {
-  byKanjiReading: Map<string, WordRef[]>;
-  byKanji: Map<string, WordRef[]>;
-  byReading: Map<string, WordRef[]>;
-} => {
-  const byKanjiReading = new Map<string, WordRef[]>();
-  const byKanji = new Map<string, WordRef[]>();
-  const byReading = new Map<string, WordRef[]>();
-  const push = (
-    map: Map<string, WordRef[]>,
-    key: string,
-    ref: WordRef
-  ): void => {
-    const list = map.get(key);
-    if (list) list.push(ref);
-    else map.set(key, [ref]);
-  };
-  for (const word of dict.words) {
-    const ref: WordRef = {
-      id: word.id,
-      senseCount: word.sense.length,
-      pos: new Set(word.sense.flatMap((s) => s.partOfSpeech)),
-      forms: new Set([
-        ...word.kanji.map((k) => k.text),
-        ...word.kana.map((k) => k.text)
-      ])
-    };
-    const readings = word.kana.map((k) => k.text);
-    for (const reading of readings) push(byReading, reading, ref);
-    for (const k of word.kanji) {
-      push(byKanji, k.text, ref);
-      for (const reading of readings) {
-        push(byKanjiReading, `${k.text}\t${reading}`, ref);
-      }
-    }
-  }
-  return { byKanjiReading, byKanji, byReading };
-};
-
 type WordIndex = ReturnType<typeof buildWordIndex>;
-
-/**
- * JMdict POS codes that confirm an entry really is the category the tokenizer said.
- *
- * Only the categories that need confirming are listed. Nouns and verbs are left unconstrained
- * because their surfaces are overwhelmingly unambiguous and JMdict's noun tagging is broad enough
- * (`n`, `n-adv`, `n-t`, `vs`…) that a strict list would reject good matches — the closed-class
- * words below are the ones where a wrong first candidate is both likely and obvious to a reader.
- */
-const POS_CONFIRM: Partial<Record<PartOfSpeech, readonly string[]>> = {
-  pronoun: ["pn"],
-  adnominal: ["adj-pn"],
-  adjective: ["adj-i", "adj-na", "adj-no", "adj-t", "adj-f", "adj-ix"],
-  adverb: ["adv", "adv-to"]
-};
-
-/**
- * Categories that NEVER inflect, so the linked surface must equal a dictionary form exactly.
- *
- * Verbs and adjectives conjugate — 食べました legitimately links to 食べる, and that longer span is
- * the whole point of the word-boundary work — so an exactness rule would be wrong for them. But a
- * pronoun or adnominal is invariant: if the segment is longer than every form the entry has, the
- * tokenizer merged in trailing material, and linking it points the reader at a word they did not
- * tap. Measured before this check: そのこと → その, この時 → この, あの方たち → あの — 8.9% of
- * adnominal links and 5.7% of pronoun links.
- */
-const INVARIANT_POS = new Set<PartOfSpeech>(["pronoun", "adnominal"]);
-
-/**
- * A resolver from a tokenized example word to its entry id, for the linkified annotation.
- *
- * Prefers an exact (dictionary-form, reading) match, then the dictionary form as a kanji writing,
- * then as a kana reading — the same most-specific-first order as the pool's B-line join.
- *
- * Among the candidates for a surface it prefers one whose JMdict POS tags AGREE with the category
- * the tokenizer assigned. A surface routinely belongs to several entries, and the old
- * take-the-first rule picked wrongly in exactly the cases a reader would notice: 彼 resolved to the
- * あれ "that" entry rather than "he", and 君 to the honorific suffix "Mr". For categories in
- * `POS_CONFIRM` the agreement is REQUIRED — if no candidate carries the tag, the word stays
- * unlinked (still coloured) rather than linking somewhere wrong, because for a closed class a
- * missing link is much cheaper than a misleading one.
- */
-const makeResolver =
-  (index: WordIndex): WordResolver =>
-  (lemma, reading, pos, surface) => {
-    const exact =
-      reading === ""
-        ? undefined
-        : index.byKanjiReading.get(`${lemma}\t${reading}`);
-    const refs =
-      exact ?? index.byKanji.get(lemma) ?? index.byReading.get(lemma);
-    if (refs === undefined || refs.length === 0) return undefined;
-
-    const confirm = pos === undefined ? undefined : POS_CONFIRM[pos];
-    if (confirm === undefined) return refs[0].id;
-
-    const agreed = refs.filter((r) => confirm.some((code) => r.pos.has(code)));
-    // No agreement means this surface's entries are all some OTHER part of speech, so linking any
-    // of them would send the reader to a word they did not tap.
-    if (agreed.length === 0) return undefined;
-
-    // For a class that never inflects, the segment must BE the word — see `INVARIANT_POS`.
-    if (pos !== undefined && INVARIANT_POS.has(pos) && surface !== undefined) {
-      return agreed.find((r) => r.forms.has(surface))?.id;
-    }
-    return agreed[0].id;
-  };
 
 interface PoolStmts {
   insSentence: Statement;
 }
-
-// The native binding types query rows as `any`; read the one column back through Number() rather
-// than asserting a row shape (which the linter rightly flags as unsafe).
-const readTatoebaId = (row: unknown): number => {
-  if (typeof row === "object" && row !== null && "tatoeba_id" in row) {
-    return Number(row.tatoeba_id);
-  }
-  return NaN;
-};
-
-/**
- * Resolve every Tatoeba example's B-line tokens to entries and insert the results as the word-level
- * "more examples" pool. Per word we keep up to MAX_POOL_SENTENCES_PER_WORD sentences, deduped against
- * the inline Tanaka examples already stored for it (by Tatoeba id) so a sentence never shows twice.
- * Each stored sentence is furigana-annotated at build time. Returns the number of pool rows inserted.
- */
-const importTatoebaPool = async (
-  db: DatabaseSync,
-  dict: JMdict,
-  examples: TatoebaExample[],
-  s: PoolStmts
-): Promise<number> => {
-  const index = buildWordIndex(dict);
-  // Linkified-annotation resolver, from the same index the B-line join uses.
-  const resolveWord = makeResolver(index);
-
-  // A pending pool sentence for one word: which sense (or -1), its Tatoeba id, and text.
-  interface Pending {
-    sensePosition: number;
-    tatoebaId: number;
-    ja: string;
-    en: string;
-  }
-  // word_id → its candidate pool sentences (capped as we go). A Set of Tatoeba ids per word keeps the
-  // pool internally unique (the same sentence can list a word twice, or two tokens hit one entry).
-  const pending = new Map<string, Pending[]>();
-  const seenIds = new Map<string, Set<number>>();
-
-  const resolve = (token: TatoebaExample["tokens"][number]): WordRef[] => {
-    if (token.reading !== undefined) {
-      const exact = index.byKanjiReading.get(
-        `${token.headword}\t${token.reading}`
-      );
-      if (exact) return exact;
-    }
-    return (
-      index.byKanji.get(token.headword) ??
-      index.byReading.get(token.headword) ??
-      []
-    );
-  };
-
-  for (const ex of examples) {
-    // A sentence may list a word more than once (repeated token, or kanji+reading both resolving);
-    // attach it at most once per word, at the most specific sense we saw for it.
-    const targets = new Map<string, number>(); // word_id → chosen sense_position
-    for (const token of ex.tokens) {
-      for (const ref of resolve(token)) {
-        const inRange =
-          token.sense !== undefined &&
-          token.sense >= 1 &&
-          token.sense <= ref.senseCount;
-        const sensePosition = inRange ? token.sense! - 1 : WORD_LEVEL_SENSE;
-        // Keep the most specific (a real sense beats the word-level sentinel).
-        const existing = targets.get(ref.id);
-        if (existing === undefined || existing === WORD_LEVEL_SENSE) {
-          targets.set(ref.id, sensePosition);
-        }
-      }
-    }
-    for (const [wordId, sensePosition] of targets) {
-      let ids = seenIds.get(wordId);
-      if (!ids) {
-        ids = new Set();
-        seenIds.set(wordId, ids);
-      }
-      if (ids.has(ex.tatoebaId)) continue;
-      const list = pending.get(wordId) ?? [];
-      if (list.length >= MAX_POOL_SENTENCES_PER_WORD) continue;
-      ids.add(ex.tatoebaId);
-      list.push({
-        sensePosition,
-        tatoebaId: ex.tatoebaId,
-        ja: ex.ja,
-        en: ex.en
-      });
-      pending.set(wordId, list);
-    }
-  }
-
-  // Which inline (Tanaka) Tatoeba ids are already stored per word, so the pool doesn't repeat them.
-  const inlineIds = db.prepare(
-    "SELECT tatoeba_id FROM sentences WHERE word_id = ? AND source = 'tanaka' AND tatoeba_id IS NOT NULL"
-  );
-  const inlineIdsFor = (wordId: string): Set<number> => {
-    const out = new Set<number>();
-    const result: unknown = inlineIds.all(wordId);
-    if (Array.isArray(result)) {
-      for (const row of result as unknown[]) {
-        const id = readTatoebaId(row);
-        if (Number.isFinite(id)) out.add(id);
-      }
-    }
-    return out;
-  };
-
-  db.exec("BEGIN");
-  let rows = 0;
-  let done = 0;
-  for (const [wordId, list] of pending) {
-    const already = inlineIdsFor(wordId);
-    // Stable position per (word, sense_position) group; the reader orders by it. Pool rows on a REAL
-    // sense start at POOL_POSITION_BASE so they never reuse an inline Tanaka row's position (shared
-    // PK, no `source` column in it); the word-level bucket (-1) has no inline rows to avoid.
-    const positionBySense = new Map<number, number>();
-    for (const p of list) {
-      if (already.has(p.tatoebaId)) continue;
-      const base =
-        p.sensePosition === WORD_LEVEL_SENSE ? 0 : POOL_POSITION_BASE;
-      const nth = positionBySense.get(p.sensePosition) ?? 0;
-      positionBySense.set(p.sensePosition, nth + 1);
-      s.insSentence.run(
-        wordId,
-        p.sensePosition,
-        base + nth,
-        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `nth` numbers the rows
-        await annotateExample(p.ja, resolveWord),
-        p.en,
-        p.tatoebaId,
-        "tatoeba"
-      );
-      rows++;
-    }
-    checkpointEvery(db, ++done);
-  }
-  db.exec("COMMIT");
-  return rows;
-};
 
 interface KanjiStmts {
   insKanjiChar: Statement;
@@ -2348,225 +2561,60 @@ interface KanjiStmts {
   jlptN: Map<string, number>;
 }
 
-const importKanji = (char: Kanjidic2Character, s: KanjiStmts): void => {
-  const groups = char.readingMeaning?.groups ?? [];
-  const on: string[] = [];
-  const kun: string[] = [];
-  const meanings: string[] = [];
-  for (const group of groups) {
-    for (const r of group.readings) {
-      if (r.type === "ja_on") on.push(r.value);
-      else if (r.type === "ja_kun") kun.push(r.value);
-    }
-    for (const m of group.meanings) {
-      if (m.lang === "en") meanings.push(m.value);
-    }
-  }
-  const nanori = char.readingMeaning?.nanori ?? [];
-  const isCommon = char.misc.frequency === null ? 0 : 1;
-
-  s.insKanjiChar.run(
-    char.literal,
-    char.misc.grade,
-    char.misc.strokeCounts[0] ?? null,
-    char.misc.frequency,
-    char.misc.jlptLevel,
-    s.jlptN.get(char.literal) ?? null,
-    JSON.stringify(on),
-    JSON.stringify(kun),
-    JSON.stringify(meanings),
-    JSON.stringify(nanori)
-  );
-
-  // The literal itself, matched exactly for a single-character CJK query.
-  s.insKanjiTerm.run(
-    char.literal,
-    "kanji_literal",
-    char.literal,
-    char.literal,
-    isCommon,
-    1
-  );
-  // Each meaning word, so an English query ("eat") surfaces the character. Mirrors how word
-  // glosses are tokenized into `word` rows — exact/prefix index hits, no LIKE scan.
-  const words = new Set(
-    meanings
-      .join(" ")
-      .toLowerCase()
-      .split(/[^a-z0-9']+/)
-      .filter((w) => w.length > 1)
-  );
-  for (const w of words) {
-    s.insKanjiTerm.run(char.literal, "kanji_meaning", w, w, isCommon, 0);
-  }
-};
-
-/** How many similar kanji to keep per character (F3). */
-const MAX_SIMILAR_KANJI = 6;
-/** A candidate must clear this weighted-similarity floor to be kept (suppresses weak overlaps). */
-const SIMILAR_KANJI_MIN_SCORE = 0.35;
-
 /** Per-kanji features the similarity heuristic scores over. */
 interface KanjiFeatures {
   components: Set<string>;
   strokes: number | null;
 }
 
-/**
- * Compute visually-similar kanji from shared Kradfile components (F3). Returns each kanji → its top
- * `MAX_SIMILAR_KANJI` look-alikes, ranked.
- *
- * Raw component overlap is noisy: 未 shares 木 with hundreds of kanji, most of which (魅, 藻…) look
- * nothing like it. Three signals cut that noise:
- *   1. IDF-weighted overlap — a shared component counts by its rarity (`log(N / df)`), so sharing a
- *      distinctive part matters far more than sharing 木/口/人. The overlap is normalised to a
- *      weighted Jaccard in [0,1] over the union of both kanji's components.
- *   2. Part-count closeness — look-alikes have a similar NUMBER of parts (未/末 differ by none; 未/魅
- *      differ by several). A growing gap multiplies the score down.
- *   3. Stroke-count closeness — genuine confusables are within a stroke or two (未 6 / 末 5).
- * A minimum-score floor drops candidates that merely brush the target. This is a deterministic,
- * offline approximation of curated confusable data, not a replacement for it.
- */
-const computeSimilarKanji = (
-  features: Map<string, KanjiFeatures>
-): Map<string, string[]> => {
-  const n = features.size;
-  // Document frequency of each component across all kanji → its IDF weight.
-  const df = new Map<string, number>();
-  for (const { components } of features.values()) {
-    for (const c of components) df.set(c, (df.get(c) ?? 0) + 1);
-  }
-  const idf = (c: string): number => Math.log(n / (df.get(c) ?? 1));
-
-  // Inverted index component → kanji, so candidates are only those sharing ≥1 component.
-  const kanjiWith = new Map<string, string[]>();
-  for (const [literal, { components }] of features) {
-    for (const c of components) {
-      const list = kanjiWith.get(c);
-      if (list) list.push(literal);
-      else kanjiWith.set(c, [literal]);
-    }
-  }
-
-  const result = new Map<string, string[]>();
-  for (const [literal, feat] of features) {
-    if (feat.components.size === 0) continue;
-    const idfSelf = new Map<string, number>();
-    let selfWeight = 0;
-    for (const c of feat.components) {
-      const w = idf(c);
-      idfSelf.set(c, w);
-      selfWeight += w;
-    }
-
-    // Gather candidates sharing any component (deduped), skipping the kanji itself.
-    const candidates = new Set<string>();
-    for (const c of feat.components) {
-      for (const other of kanjiWith.get(c) ?? []) {
-        if (other !== literal) candidates.add(other);
-      }
-    }
-
-    const scored: Array<{ literal: string; score: number }> = [];
-    for (const cand of candidates) {
-      const cf = features.get(cand);
-      if (!cf) continue;
-      // IDF-weighted Jaccard: shared weight / union weight.
-      let sharedWeight = 0;
-      let unionWeight = selfWeight;
-      for (const c of cf.components) {
-        const w = idf(c);
-        if (idfSelf.has(c)) sharedWeight += w;
-        else unionWeight += w;
-      }
-      const jaccard = unionWeight > 0 ? sharedWeight / unionWeight : 0;
-
-      // Part-count closeness: 1 when equal, decaying with the gap.
-      const partGap = Math.abs(feat.components.size - cf.components.size);
-      const partFactor = 1 / (1 + partGap);
-
-      // Stroke closeness: 1 when equal, decaying; neutral (0.5) when either count is unknown.
-      let strokeFactor = 0.5;
-      if (feat.strokes !== null && cf.strokes !== null) {
-        strokeFactor = 1 / (1 + Math.abs(feat.strokes - cf.strokes));
-      }
-
-      const score = jaccard * partFactor * strokeFactor;
-      if (score >= SIMILAR_KANJI_MIN_SCORE) {
-        scored.push({ literal: cand, score });
-      }
-    }
-
-    scored.sort((a, b) => b.score - a.score);
-    const top = scored.slice(0, MAX_SIMILAR_KANJI).map((s) => s.literal);
-    if (top.length > 0) result.set(literal, top);
-  }
-  return result;
-};
-
 /** One Yencken neighbour row parsed: the pivot kanji and its scored look-alikes. */
 type YenckenRow = Map<string, Array<{ kanji: string; score: number }>>;
 
-/** Fetch + parse a Yencken CSV (`pivot n1 score1 n2 score2 …`), returning pivot → scored neighbours. */
-const fetchYencken = async (
-  url: string
-): Promise<{ rows: YenckenRow; lastModified: string }> => {
-  const res = await fetchRetrying(url, {
-    headers: { "User-Agent": "vscode-jisho-build" }
-  });
-  if (!res.ok) {
-    throw new Error(`Yencken ${url} → ${res.status} ${res.statusText}`);
-  }
-  const lastModified = res.headers.get("last-modified") ?? "";
-  const rows: YenckenRow = new Map();
-  for (const line of (await res.text()).split("\n")) {
-    const parts = line.split(" ").filter((p) => p !== "");
-    if (parts.length < 3) continue;
-    const [pivot, ...rest] = parts;
-    const neighbours: Array<{ kanji: string; score: number }> = [];
-    // rest is [kanji, score, kanji, score, …].
-    for (let i = 0; i + 1 < rest.length; i += 2) {
-      const score = Number(rest[i + 1]);
-      if (Number.isFinite(score)) neighbours.push({ kanji: rest[i], score });
-    }
-    if (neighbours.length > 0) rows.set(pivot, neighbours);
-  }
-  return { rows, lastModified };
-};
+const importName = (name: JMnedictWord, s: NameStmts): void => {
+  s.insWord.run(name.id);
 
-/**
- * Blend the two Yencken tables into a single ranked look-alike list per kanji. A neighbour's blended
- * score is the AVERAGE of its stroke-edit and radical scores where both tables list it, otherwise the
- * single score it has (already in [0,1]) — so a pair both metrics agree on outranks one only one saw.
- * Only neighbours that are kanji we actually have a character row for are kept (FK safety).
- */
-const blendYencken = (
-  stroke: YenckenRow,
-  radical: YenckenRow,
-  kanjiSet: Set<string>
-): Map<string, string[]> => {
-  const pivots = new Set([...stroke.keys(), ...radical.keys()]);
-  const result = new Map<string, string[]>();
-  for (const pivot of pivots) {
-    if (!kanjiSet.has(pivot)) continue;
-    const scores = new Map<string, { sum: number; count: number }>();
-    for (const table of [stroke, radical]) {
-      for (const { kanji, score } of table.get(pivot) ?? []) {
-        if (!kanjiSet.has(kanji) || kanji === pivot) continue;
-        const acc = scores.get(kanji) ?? { sum: 0, count: 0 };
-        acc.sum += score;
-        acc.count += 1;
-        scores.set(kanji, acc);
-      }
-    }
-    const ranked = [...scores.entries()]
-      .map(([kanji, { sum, count }]) => ({ kanji, score: sum / count }))
-      .toSorted((a, b) => b.score - a.score)
-      .slice(0, MAX_SIMILAR_KANJI)
-      .map((r) => r.kanji);
-    if (ranked.length > 0) result.set(pivot, ranked);
+  for (let i = 0; i < name.kanji.length; i++) {
+    const k = name.kanji[i];
+    s.insKanji.run(name.id, i, k.text);
+    s.insTerm.run(
+      name.id,
+      "kanji",
+      k.text,
+      k.text.toLowerCase(),
+      i === 0 ? 1 : 0
+    );
   }
-  return result;
+  for (let i = 0; i < name.kana.length; i++) {
+    const k = name.kana[i];
+    s.insKana.run(name.id, i, k.text, JSON.stringify(k.appliesToKanji));
+    s.insTerm.run(
+      name.id,
+      "kana",
+      k.text,
+      k.text.toLowerCase(),
+      i === 0 ? 1 : 0
+    );
+    const romaji = toRomaji(k.text);
+    if (romaji !== "" && romaji !== k.text) {
+      s.insTerm.run(name.id, "romaji", romaji, romaji.toLowerCase(), 0);
+    }
+  }
+  for (let i = 0; i < name.translation.length; i++) {
+    const t = name.translation[i];
+    const texts = t.translation.map((tt) => tt.text);
+    s.insTrans.run(name.id, i, JSON.stringify(t.type), JSON.stringify(texts));
+    // Index each word of each translation so an English query ("Tanaka") finds the name.
+    const words = new Set(
+      texts
+        .join(" ")
+        .toLowerCase()
+        .split(/[^a-z0-9']+/)
+        .filter((w) => w.length > 1)
+    );
+    for (const w of words) {
+      s.insTerm.run(name.id, "trans", w, w, 0);
+    }
+  }
 };
 
 /**
@@ -2669,53 +2717,6 @@ interface NameStmts {
   insTrans: Statement;
   insTerm: Statement;
 }
-
-const importName = (name: JMnedictWord, s: NameStmts): void => {
-  s.insWord.run(name.id);
-
-  for (let i = 0; i < name.kanji.length; i++) {
-    const k = name.kanji[i];
-    s.insKanji.run(name.id, i, k.text);
-    s.insTerm.run(
-      name.id,
-      "kanji",
-      k.text,
-      k.text.toLowerCase(),
-      i === 0 ? 1 : 0
-    );
-  }
-  for (let i = 0; i < name.kana.length; i++) {
-    const k = name.kana[i];
-    s.insKana.run(name.id, i, k.text, JSON.stringify(k.appliesToKanji));
-    s.insTerm.run(
-      name.id,
-      "kana",
-      k.text,
-      k.text.toLowerCase(),
-      i === 0 ? 1 : 0
-    );
-    const romaji = toRomaji(k.text);
-    if (romaji !== "" && romaji !== k.text) {
-      s.insTerm.run(name.id, "romaji", romaji, romaji.toLowerCase(), 0);
-    }
-  }
-  for (let i = 0; i < name.translation.length; i++) {
-    const t = name.translation[i];
-    const texts = t.translation.map((tt) => tt.text);
-    s.insTrans.run(name.id, i, JSON.stringify(t.type), JSON.stringify(texts));
-    // Index each word of each translation so an English query ("Tanaka") finds the name.
-    const words = new Set(
-      texts
-        .join(" ")
-        .toLowerCase()
-        .split(/[^a-z0-9']+/)
-        .filter((w) => w.length > 1)
-    );
-    for (const w of words) {
-      s.insTerm.run(name.id, "trans", w, w, 0);
-    }
-  }
-};
 
 /**
  * Remove a half-written database so a failed build leaves nothing that looks usable.

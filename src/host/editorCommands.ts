@@ -45,6 +45,22 @@ export const targetWord = async (): Promise<
   return { surface, lookup };
 };
 
+/** Replace `range` with `text`. False when VS Code refuses — a newer version, or a closed editor. */
+const applied = async (
+  editor: vscode.TextEditor,
+  range: vscode.Range,
+  text: string
+): Promise<boolean> => {
+  try {
+    return await editor.edit((edit) => {
+      edit.replace(range, text);
+    });
+  } catch {
+    // `edit` throws, rather than answering false, on an editor that has been closed.
+    return false;
+  }
+};
+
 /**
  * Apply a text transform to the selection (expanded to whole lines, so a partial-line selection
  * can't cut a word) or, with no selection, the whole document.
@@ -84,20 +100,4 @@ export const transformEditorText = async (
   void vscode.window.showWarningMessage(
     "Jisho: the text changed while it was being rewritten, so it was left as it is. Try the command again."
   );
-};
-
-/** Replace `range` with `text`. False when VS Code refuses — a newer version, or a closed editor. */
-const applied = async (
-  editor: vscode.TextEditor,
-  range: vscode.Range,
-  text: string
-): Promise<boolean> => {
-  try {
-    return await editor.edit((edit) => {
-      edit.replace(range, text);
-    });
-  } catch {
-    // `edit` throws, rather than answering false, on an editor that has been closed.
-    return false;
-  }
 };

@@ -16,34 +16,22 @@ interface KanjiDetailProps {
   literal: string;
 }
 
-export const KanjiDetail = ({
-  literal
-}: KanjiDetailProps): React.ReactElement => {
-  // Navigation arrives from context rather than from App, which used to hand this view five
-  // closures. Passing the actions inward to `KanjiBody` is ordinary local wiring — the win was
-  // removing the thread from App through here, not forbidding props inside one file.
-  const {
-    openKanji,
-    openWord,
-    openStrokeOrder,
-    openComponentTree,
-    openRegionalForms,
-    openRadicals
-  } = useNavigate();
+const ReadingRow = ({
+  label,
+  readings
+}: {
+  label: string;
+  readings: string[];
+}): React.ReactElement | null => {
+  if (readings.length === 0) return null;
   return (
-    <DetailView query={useQuery(kanjiQuery(literal))} empty="Kanji not found.">
-      {(kanji) => (
-        <KanjiBody
-          kanji={kanji}
-          openKanji={openKanji}
-          openWord={openWord}
-          openStrokeOrder={openStrokeOrder}
-          openComponentTree={openComponentTree}
-          openRegionalForms={openRegionalForms}
-          openRadicals={openRadicals}
-        />
-      )}
-    </DetailView>
+    <p className={styles.readingRow}>
+      <span className={styles.readingLabel}>
+        <Term>{label}</Term>
+      </span>
+      <span lang="ja">{readings.join("、")}</span>
+      <SequencePlayButton readings={readings} label={`${label} readings`} />
+    </p>
   );
 };
 
@@ -226,21 +214,33 @@ const KanjiBody = ({
   </>
 );
 
-const ReadingRow = ({
-  label,
-  readings
-}: {
-  label: string;
-  readings: string[];
-}): React.ReactElement | null => {
-  if (readings.length === 0) return null;
+export const KanjiDetail = ({
+  literal
+}: KanjiDetailProps): React.ReactElement => {
+  // Navigation arrives from context rather than from App, which used to hand this view five
+  // closures. Passing the actions inward to `KanjiBody` is ordinary local wiring — the win was
+  // removing the thread from App through here, not forbidding props inside one file.
+  const {
+    openKanji,
+    openWord,
+    openStrokeOrder,
+    openComponentTree,
+    openRegionalForms,
+    openRadicals
+  } = useNavigate();
   return (
-    <p className={styles.readingRow}>
-      <span className={styles.readingLabel}>
-        <Term>{label}</Term>
-      </span>
-      <span lang="ja">{readings.join("、")}</span>
-      <SequencePlayButton readings={readings} label={`${label} readings`} />
-    </p>
+    <DetailView query={useQuery(kanjiQuery(literal))} empty="Kanji not found.">
+      {(kanji) => (
+        <KanjiBody
+          kanji={kanji}
+          openKanji={openKanji}
+          openWord={openWord}
+          openStrokeOrder={openStrokeOrder}
+          openComponentTree={openComponentTree}
+          openRegionalForms={openRegionalForms}
+          openRadicals={openRadicals}
+        />
+      )}
+    </DetailView>
   );
 };

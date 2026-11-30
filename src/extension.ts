@@ -20,23 +20,6 @@ import { configureTokenizer } from "./host/tokenizer";
 import { JishoViewProvider } from "./host/webviewHost";
 import type { HostPush } from "./shared/messages";
 
-/**
- * Activation, wrapped.
- *
- * A throw here leaves VS Code showing its own "cannot activate" notice — generic, and with nothing
- * to click. It is also the worst case to be unreportable from: the extension is completely unusable,
- * there is no panel to report from, and every other pathway spec 20 built is unreachable. So this is
- * the one place a report is worth interrupting for.
- */
-export function activate(context: vscode.ExtensionContext): void {
-  try {
-    activateJisho(context);
-  } catch (err) {
-    log().error(`activation failed: ${String(err)}`);
-    void showReportableError(context, "Jisho failed to start.", err);
-  }
-}
-
 function activateJisho(context: vscode.ExtensionContext): void {
   // The zero point for every duration below. Activation itself is cheap by design — the costly
   // resources load lazily — so this line plus the first "provision"/"open" timings show whether a
@@ -244,6 +227,23 @@ function activateJisho(context: vscode.ExtensionContext): void {
     }),
     provider
   );
+}
+
+/**
+ * Activation, wrapped.
+ *
+ * A throw here leaves VS Code showing its own "cannot activate" notice — generic, and with nothing
+ * to click. It is also the worst case to be unreportable from: the extension is completely unusable,
+ * there is no panel to report from, and every other pathway spec 20 built is unreachable. So this is
+ * the one place a report is worth interrupting for.
+ */
+export function activate(context: vscode.ExtensionContext): void {
+  try {
+    activateJisho(context);
+  } catch (err) {
+    log().error(`activation failed: ${String(err)}`);
+    void showReportableError(context, "Jisho failed to start.", err);
+  }
 }
 
 export function deactivate(): void {

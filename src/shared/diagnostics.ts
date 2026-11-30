@@ -32,6 +32,26 @@ export interface Diagnostics {
   settings: DiagnosticField[];
 }
 
+const sanitizeLine = (line: string): string => {
+  let out = line;
+  // 1. Any script URL down to its bundle-relative path. Both the encoded (`c%3A/`) and decoded
+  //    (`c:/`) forms appear depending on how the runtime rendered the frame.
+  out = out.replaceAll(
+    /(?:https?:\/\/[^\s)]*?vscode-(?:resource|cdn)[^\s)]*?|file:\/\/\/[^\s)]*?)\/(?:dist\/)?(?<path>(?:webview|host)\/[\w.-]+(?::\d+:\d+)?)/gu,
+    "$<path>"
+  );
+  // 2. A home directory anywhere else in the line — an error message quoting a path, a frame the
+  //    rule above did not match. Windows, macOS and Linux shapes.
+  out = out.replaceAll(
+    /(?:[A-Za-z]:\\Users\\[^\\\s)]+|\/(?:Users|home)\/[^/\s)]+)/gu,
+    "~"
+  );
+  // 3. Whatever remains of an absolute extension path, which carries no useful signal once the
+  //    version is already in the environment table.
+  out = out.replaceAll(/[^\s)]*[/\\]extensions[/\\][\w.-]+[/\\]/gu, "");
+  return out;
+};
+
 /**
  * Strip a stack trace of anything that identifies the machine it ran on.
  *
@@ -57,40 +77,9 @@ export interface Diagnostics {
 export const sanitizeText = (text: string): string =>
   text.split("\n").map(sanitizeLine).join("\n");
 
-const sanitizeLine = (line: string): string => {
-  let out = line;
-  // 1. Any script URL down to its bundle-relative path. Both the encoded (`c%3A/`) and decoded
-  //    (`c:/`) forms appear depending on how the runtime rendered the frame.
-  out = out.replaceAll(
-    /(?:https?:\/\/[^\s)]*?vscode-(?:resource|cdn)[^\s)]*?|file:\/\/\/[^\s)]*?)\/(?:dist\/)?(?<path>(?:webview|host)\/[\w.-]+(?::\d+:\d+)?)/gu,
-    "$<path>"
-  );
-  // 2. A home directory anywhere else in the line — an error message quoting a path, a frame the
-  //    rule above did not match. Windows, macOS and Linux shapes.
-  out = out.replaceAll(
-    /(?:[A-Za-z]:\\Users\\[^\\\s)]+|\/(?:Users|home)\/[^/\s)]+)/gu,
-    "~"
-  );
-  // 3. Whatever remains of an absolute extension path, which carries no useful signal once the
-  //    version is already in the environment table.
-  out = out.replaceAll(/[^\s)]*[/\\]extensions[/\\][\w.-]+[/\\]/gu, "");
-  return out;
-};
-
-export const sanitizeStack = (stack: string, maxFrames = 20): string => {
-  const cleaned = sanitizeText(stack).split("\n");
-
-  // The message is line 0 and is never a frame, so the budget applies to what follows it.
-  const [message = "", ...frames] = cleaned;
-  const collapsed = collapseRuns(frames);
-  if (collapsed.length <= maxFrames) return [message, ...collapsed].join("\n");
-  const kept = collapsed.slice(0, maxFrames);
-  return [
-    message,
-    ...kept,
-    `    … ${collapsed.length - maxFrames} more frames`
-  ].join("\n");
-};
+/** The function name in an `at name (file:line:col)` frame, or undefined when it has none. */
+const frameFunction = (frame: string): string | undefined =>
+  /^\s*at\s+(?<name>[^\s(]+)/u.exec(frame)?.groups?.name;
 
 /**
  * Collapse consecutive frames in the same function to one line with a count.
@@ -127,9 +116,20 @@ const collapseRuns = (frames: string[]): string[] => {
   return out;
 };
 
-/** The function name in an `at name (file:line:col)` frame, or undefined when it has none. */
-const frameFunction = (frame: string): string | undefined =>
-  /^\s*at\s+(?<name>[^\s(]+)/u.exec(frame)?.groups?.name;
+export const sanitizeStack = (stack: string, maxFrames = 20): string => {
+  const cleaned = sanitizeText(stack).split("\n");
+
+  // The message is line 0 and is never a frame, so the budget applies to what follows it.
+  const [message = "", ...frames] = cleaned;
+  const collapsed = collapseRuns(frames);
+  if (collapsed.length <= maxFrames) return [message, ...collapsed].join("\n");
+  const kept = collapsed.slice(0, maxFrames);
+  return [
+    message,
+    ...kept,
+    `    … ${collapsed.length - maxFrames} more frames`
+  ].join("\n");
+};
 
 /** Render a section as a Markdown table, or nothing when it has no rows. */
 const table = (title: string, fields: DiagnosticField[]): string => {

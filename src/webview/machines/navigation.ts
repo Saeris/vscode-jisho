@@ -194,6 +194,11 @@ export type NavEvent =
  */
 export type Persist = (context: NavContext) => void;
 
+/** The active (top-of-stack) view for a given context. */
+export const activeView = (context: NavContext): View =>
+  // The stack is never empty: search is its floor (see `NavContext.stack`).
+  context.stack.at(-1)!;
+
 // No explicit return type: XState's machine type is a dozen inferred parameters deep and not
 // practically writable by hand — `NavigationMachine` below names it by inference, which is what every
 // caller actually uses.
@@ -459,18 +464,6 @@ export const navigationMachine: NavigationMachine = define(
   () => {}
 );
 
-/**
- * The same machine seeded from state a previous incarnation of the webview persisted.
- *
- * The document is recreated by a VS Code restart or a window reload, so this is how an open word or a
- * typed query survives one. (Collapsing the sidebar no longer recreates it — the view retains its
- * context.)
- */
-export const navigationMachineFrom = (
-  persisted: unknown,
-  persist: Persist = () => {}
-): NavigationMachine => define(hydrateContext(persisted), persist);
-
 /** A field a view must have, holding a string. */
 const text =
   (key: string) =>
@@ -585,10 +578,17 @@ export const hydrateContext = (persisted: unknown): NavContext => {
   };
 };
 
-/** The active (top-of-stack) view for a given context. */
-export const activeView = (context: NavContext): View =>
-  // The stack is never empty: search is its floor (see `NavContext.stack`).
-  context.stack.at(-1)!;
+/**
+ * The same machine seeded from state a previous incarnation of the webview persisted.
+ *
+ * The document is recreated by a VS Code restart or a window reload, so this is how an open word or a
+ * typed query survives one. (Collapsing the sidebar no longer recreates it — the view retains its
+ * context.)
+ */
+export const navigationMachineFrom = (
+  persisted: unknown,
+  persist: Persist = () => {}
+): NavigationMachine => define(hydrateContext(persisted), persist);
 
 /** Whether a back action is possible (there is something above the base view). */
 export const canGoBack = (context: NavContext): boolean =>

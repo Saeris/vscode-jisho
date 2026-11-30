@@ -60,6 +60,81 @@ export const byRank = (a: RankKeys, b: RankKeys): number =>
   byFrequency(a.freqRank, b.freqRank) ||
   b.common - a.common;
 
+/** The four correlated lookups a result row needs, as columns on `words`. */
+const RESULT_COLUMNS = `w.id AS id, w.jlpt AS jlpt, w.is_uk AS uk,
+    (SELECT text FROM kanji WHERE word_id = w.id ORDER BY position LIMIT 1) AS kanji,
+    (SELECT is_common FROM kanji WHERE word_id = w.id ORDER BY position LIMIT 1) AS kanji_common,
+    (SELECT text FROM kana WHERE word_id = w.id ORDER BY position LIMIT 1) AS kana,
+    (SELECT g.text FROM senses s JOIN glosses g ON g.sense_id = s.id
+      WHERE s.word_id = w.id ORDER BY s.position, g.position LIMIT 1) AS gloss`;
+
+/**
+ * Assemble one result row. Shared by the single-id and batched paths so the heading rules below
+ * cannot drift between "a word you searched" and "a word in a browsed list" — they render through
+ * the same component, so a divergence here would be visible and arbitrary.
+ */
+const toResult = (p: ResultParts): SearchResultDto | null => {
+  const reading = p.kana ?? "";
+  // Show the kana as the heading when the word is `uk` (usually-kana) AND its kanji writing is NOT
+  // common — 此処/一寸/有難う/為る are archaic-kanji, so ここ/ちょっと/ありがとう/する read cleaner. But
+  // `uk` alone is too blunt: 美味しい/犬/来る/置く are `uk` yet routinely written in (common) kanji, so
+  // gating on an uncommon kanji writing keeps their kanji heading. Non-uk words always lead kanji.
+  const kanaCanonical =
+    p.uk === 1 && (p.kanjiCommon ?? 0) === 0 && reading !== "";
+  const headword = kanaCanonical ? reading : (p.kanji ?? reading);
+  if (headword === "") return null;
+  return {
+    id: p.id,
+    headword,
+    // A separate reading line only when the heading is kanji; kana headings already read themselves.
+    reading: headword === reading ? "" : reading,
+    common: p.common,
+    glossPreview: p.gloss ?? "",
+    jlpt: p.jlpt ?? null
+  };
+};
+
+/**
+ * Hydrate a whole page of results in ONE query.
+ *
+ * The per-id version below costs four queries per row, so a 2,000-row browse ran 8,000 of them —
+ * measured at 609ms against 43ms for this, a 14x difference on the same rows. That was always
+ * wasteful, but it became VISIBLE when the engine moved to the synchronous `node:sqlite`: the work
+ * no longer interleaves with the event loop, so it lands as one blocking burst and the webview
+ * cannot paint until it ends.
+ *
+ * Returns rows in the order the ids were given — the caller has already ranked or ordered them, and
+ * SQL would otherwise hand them back in whatever order the index walk produced.
+ */
+export const searchResults = async (
+  store: SqliteStore,
+  ids: Array<{ id: string; common: boolean }>
+): Promise<SearchResultDto[]> => {
+  if (ids.length === 0) return [];
+  const rows = await store.all<ResultRow>(
+    `SELECT ${RESULT_COLUMNS} FROM words w WHERE w.id IN (${ids.map(() => "?").join(",")})`,
+    ...ids.map((r) => r.id)
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out: SearchResultDto[] = [];
+  for (const { id, common } of ids) {
+    const r = byId.get(id);
+    if (r === undefined) continue;
+    const result = toResult({
+      id,
+      common,
+      kanji: r.kanji,
+      kanjiCommon: r.kanji_common,
+      kana: r.kana,
+      gloss: r.gloss,
+      jlpt: r.jlpt,
+      uk: r.uk
+    });
+    if (result !== null) out.push(result);
+  }
+  return out;
+};
+
 export const search = async (
   store: SqliteStore,
   rawQuery: string,
@@ -249,6 +324,28 @@ export const search = async (
   );
 };
 
+export const searchResult = async (
+  store: SqliteStore,
+  id: string,
+  common: boolean
+): Promise<SearchResultDto | null> => {
+  const row = await store.get<ResultRow>(
+    `SELECT ${RESULT_COLUMNS} FROM words w WHERE w.id = ?`,
+    id
+  );
+  if (row === undefined) return null;
+  return toResult({
+    id,
+    common,
+    kanji: row.kanji,
+    kanjiCommon: row.kanji_common,
+    kana: row.kana,
+    gloss: row.gloss,
+    jlpt: row.jlpt,
+    uk: row.uk
+  });
+};
+
 const resolveExact = async (
   store: SqliteStore,
   lemma: string,
@@ -381,53 +478,6 @@ export const resolveByLemma = async (
 };
 
 /**
- * Kanji matching a query, for the search list's separate "Kanji" section. CJK input matches
- * each distinct character exactly (kanji_literal); latin input matches meaning words
- * (kanji_meaning) exactly, then by prefix. Index-friendly throughout (exact + range scan).
- */
-export const searchKanji = async (
-  store: SqliteStore,
-  rawQuery: string,
-  limit = 8
-): Promise<KanjiResultDto[]> => {
-  const query = rawQuery.trim();
-  if (query === "") return [];
-
-  const isLatin = !/[^ -~]/.test(query);
-  let literals: string[];
-  if (isLatin) {
-    const needle = query.toLowerCase();
-    // 1-char latin queries stay exact-only: an "e%" range spans a huge slice of the index and
-    // a 1-letter meaning prefix is meaningless (same guard as `search`).
-    const where = needle.length < 2 ? "term = ?1" : "term >= ?1 AND term < ?2";
-    const rows = await store.all<{ kanji: string; exact: number }>(
-      `SELECT kanji, MAX(CASE WHEN term = ?1 THEN 1 ELSE 0 END) AS exact
-         FROM search_terms
-        WHERE kind = 'kanji_meaning' AND ${where}
-        GROUP BY kanji
-        ORDER BY exact DESC, MAX(is_common) DESC
-        LIMIT ?3`,
-      ...(needle.length < 2
-        ? [needle, needle, limit]
-        : [needle, `${needle}￿`, limit])
-    );
-    literals = rows.map((r) => r.kanji);
-  } else {
-    // Each distinct CJK character of the query, in order. Candidates are passed through unchecked:
-    // `kanjiResults` already drops any literal `kanji_characters` does not have, so a separate
-    // existence query per character only asks the same question twice.
-    // Array.from iterates by code point, so multi-unit characters stay intact.
-    const seen = new Set<string>();
-    literals = Array.from(query)
-      .filter((c) => isKanjiChar(c) && !seen.has(c) && seen.add(c))
-      .slice(0, limit);
-    if (literals.length === 0) return [];
-  }
-
-  return kanjiResults(store, literals);
-};
-
-/**
  * Hydrate kanji literals into result rows.
  *
  * Exported because the browse path (`#kanji`, #27) renders the same row shape from a different
@@ -474,6 +524,53 @@ export const kanjiResults = async (
   return out;
 };
 
+/**
+ * Kanji matching a query, for the search list's separate "Kanji" section. CJK input matches
+ * each distinct character exactly (kanji_literal); latin input matches meaning words
+ * (kanji_meaning) exactly, then by prefix. Index-friendly throughout (exact + range scan).
+ */
+export const searchKanji = async (
+  store: SqliteStore,
+  rawQuery: string,
+  limit = 8
+): Promise<KanjiResultDto[]> => {
+  const query = rawQuery.trim();
+  if (query === "") return [];
+
+  const isLatin = !/[^ -~]/.test(query);
+  let literals: string[];
+  if (isLatin) {
+    const needle = query.toLowerCase();
+    // 1-char latin queries stay exact-only: an "e%" range spans a huge slice of the index and
+    // a 1-letter meaning prefix is meaningless (same guard as `search`).
+    const where = needle.length < 2 ? "term = ?1" : "term >= ?1 AND term < ?2";
+    const rows = await store.all<{ kanji: string; exact: number }>(
+      `SELECT kanji, MAX(CASE WHEN term = ?1 THEN 1 ELSE 0 END) AS exact
+         FROM search_terms
+        WHERE kind = 'kanji_meaning' AND ${where}
+        GROUP BY kanji
+        ORDER BY exact DESC, MAX(is_common) DESC
+        LIMIT ?3`,
+      ...(needle.length < 2
+        ? [needle, needle, limit]
+        : [needle, `${needle}￿`, limit])
+    );
+    literals = rows.map((r) => r.kanji);
+  } else {
+    // Each distinct CJK character of the query, in order. Candidates are passed through unchecked:
+    // `kanjiResults` already drops any literal `kanji_characters` does not have, so a separate
+    // existence query per character only asks the same question twice.
+    // Array.from iterates by code point, so multi-unit characters stay intact.
+    const seen = new Set<string>();
+    literals = Array.from(query)
+      .filter((c) => isKanjiChar(c) && !seen.has(c) && seen.add(c))
+      .slice(0, limit);
+    if (literals.length === 0) return [];
+  }
+
+  return kanjiResults(store, literals);
+};
+
 /** The columns a result row is assembled from, however they were fetched. */
 interface ResultParts {
   readonly id: string;
@@ -486,40 +583,6 @@ interface ResultParts {
   readonly uk: number | null;
 }
 
-/**
- * Assemble one result row. Shared by the single-id and batched paths so the heading rules below
- * cannot drift between "a word you searched" and "a word in a browsed list" — they render through
- * the same component, so a divergence here would be visible and arbitrary.
- */
-const toResult = (p: ResultParts): SearchResultDto | null => {
-  const reading = p.kana ?? "";
-  // Show the kana as the heading when the word is `uk` (usually-kana) AND its kanji writing is NOT
-  // common — 此処/一寸/有難う/為る are archaic-kanji, so ここ/ちょっと/ありがとう/する read cleaner. But
-  // `uk` alone is too blunt: 美味しい/犬/来る/置く are `uk` yet routinely written in (common) kanji, so
-  // gating on an uncommon kanji writing keeps their kanji heading. Non-uk words always lead kanji.
-  const kanaCanonical =
-    p.uk === 1 && (p.kanjiCommon ?? 0) === 0 && reading !== "";
-  const headword = kanaCanonical ? reading : (p.kanji ?? reading);
-  if (headword === "") return null;
-  return {
-    id: p.id,
-    headword,
-    // A separate reading line only when the heading is kanji; kana headings already read themselves.
-    reading: headword === reading ? "" : reading,
-    common: p.common,
-    glossPreview: p.gloss ?? "",
-    jlpt: p.jlpt ?? null
-  };
-};
-
-/** The four correlated lookups a result row needs, as columns on `words`. */
-const RESULT_COLUMNS = `w.id AS id, w.jlpt AS jlpt, w.is_uk AS uk,
-    (SELECT text FROM kanji WHERE word_id = w.id ORDER BY position LIMIT 1) AS kanji,
-    (SELECT is_common FROM kanji WHERE word_id = w.id ORDER BY position LIMIT 1) AS kanji_common,
-    (SELECT text FROM kana WHERE word_id = w.id ORDER BY position LIMIT 1) AS kana,
-    (SELECT g.text FROM senses s JOIN glosses g ON g.sense_id = s.id
-      WHERE s.word_id = w.id ORDER BY s.position, g.position LIMIT 1) AS gloss`;
-
 interface ResultRow {
   id: string;
   jlpt: number | null;
@@ -529,66 +592,3 @@ interface ResultRow {
   kana: string | null;
   gloss: string | null;
 }
-
-/**
- * Hydrate a whole page of results in ONE query.
- *
- * The per-id version below costs four queries per row, so a 2,000-row browse ran 8,000 of them —
- * measured at 609ms against 43ms for this, a 14x difference on the same rows. That was always
- * wasteful, but it became VISIBLE when the engine moved to the synchronous `node:sqlite`: the work
- * no longer interleaves with the event loop, so it lands as one blocking burst and the webview
- * cannot paint until it ends.
- *
- * Returns rows in the order the ids were given — the caller has already ranked or ordered them, and
- * SQL would otherwise hand them back in whatever order the index walk produced.
- */
-export const searchResults = async (
-  store: SqliteStore,
-  ids: Array<{ id: string; common: boolean }>
-): Promise<SearchResultDto[]> => {
-  if (ids.length === 0) return [];
-  const rows = await store.all<ResultRow>(
-    `SELECT ${RESULT_COLUMNS} FROM words w WHERE w.id IN (${ids.map(() => "?").join(",")})`,
-    ...ids.map((r) => r.id)
-  );
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const out: SearchResultDto[] = [];
-  for (const { id, common } of ids) {
-    const r = byId.get(id);
-    if (r === undefined) continue;
-    const result = toResult({
-      id,
-      common,
-      kanji: r.kanji,
-      kanjiCommon: r.kanji_common,
-      kana: r.kana,
-      gloss: r.gloss,
-      jlpt: r.jlpt,
-      uk: r.uk
-    });
-    if (result !== null) out.push(result);
-  }
-  return out;
-};
-
-export const searchResult = async (
-  store: SqliteStore,
-  id: string,
-  common: boolean
-): Promise<SearchResultDto | null> => {
-  const row = await store.get<ResultRow>(
-    `SELECT ${RESULT_COLUMNS} FROM words w WHERE w.id = ?`,
-    id
-  );
-  if (row === undefined) return null;
-  return toResult({
-    id,
-    common,
-    kanji: row.kanji,
-    kanjiCommon: row.kanji_common,
-    kana: row.kana,
-    gloss: row.gloss,
-    jlpt: row.jlpt,
-    uk: row.uk
-  });
-};

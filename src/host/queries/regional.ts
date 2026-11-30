@@ -144,6 +144,22 @@ const parseSenses = (json: string): ChineseSense[] => {
 const FORM_COLUMNS =
   "g.id, g.key, g.glyph_sig, g.cp_sig, f.region, f.char, f.strokes, f.tier, f.reading, f.freq";
 
+/** Every text the view quotes from Wiktionary for a group: its notes, their lists, its meanings. */
+const quotedText = (group: RegionalGroupDto): string => {
+  const items = (list: readonly NoteItem[]): string[] =>
+    list.flatMap((item) => [item.text, ...items(item.items)]);
+  return [
+    ...group.notes.flatMap((note) =>
+      note.blocks.flatMap((block) =>
+        block.kind === "list" ? items(block.items) : [block.text]
+      )
+    ),
+    ...group.meanings.flatMap((m) => m.senses.map((sense) => sense.gloss))
+  ].join("\n");
+};
+
+const HAN = /\p{Script=Han}/gu;
+
 /**
  * The groups in which `literal` is Japan's form or Japan's old form.
  *
@@ -230,22 +246,6 @@ export const getRegionalGroups = async (
     })
   );
   return groups;
-};
-
-const HAN = /\p{Script=Han}/gu;
-
-/** Every text the view quotes from Wiktionary for a group: its notes, their lists, its meanings. */
-const quotedText = (group: RegionalGroupDto): string => {
-  const items = (list: readonly NoteItem[]): string[] =>
-    list.flatMap((item) => [item.text, ...items(item.items)]);
-  return [
-    ...group.notes.flatMap((note) =>
-      note.blocks.flatMap((block) =>
-        block.kind === "list" ? items(block.items) : [block.text]
-      )
-    ),
-    ...group.meanings.flatMap((m) => m.senses.map((sense) => sense.gloss))
-  ].join("\n");
 };
 
 /**

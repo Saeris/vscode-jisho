@@ -9,16 +9,6 @@ interface NameDetailProps {
   id: string;
 }
 
-/**
- * A simplified word-detail variant for a JMnedict name: writing(s), reading(s), and each
- * translation with its name-type badges (surname/place/given/company…). No senses, POS, or pitch.
- */
-export const NameDetail = ({ id }: NameDetailProps): React.ReactElement => (
-  <DetailView query={useQuery(nameQuery(id))} empty="Name not found.">
-    {(name) => <NameBody name={name} />}
-  </DetailView>
-);
-
 const NameBody = ({ name }: { name: NameDetailDto }): React.ReactElement => {
   // Index access is typed non-undefined (noUncheckedIndexedAccess off), so guard on length to get
   // a genuine fallback when a name has no kanji writing.
@@ -60,3 +50,13 @@ const NameBody = ({ name }: { name: NameDetailDto }): React.ReactElement => {
     </>
   );
 };
+
+/**
+ * A simplified word-detail variant for a JMnedict name: writing(s), reading(s), and each
+ * translation with its name-type badges (surname/place/given/company…). No senses, POS, or pitch.
+ */
+export const NameDetail = ({ id }: NameDetailProps): React.ReactElement => (
+  <DetailView query={useQuery(nameQuery(id))} empty="Name not found.">
+    {(name) => <NameBody name={name} />}
+  </DetailView>
+);

@@ -181,6 +181,41 @@ const colourLine = async (text: string): Promise<Colouring[]> => {
 };
 
 /**
+ * The comment spans of the lines about to be coloured, or undefined when the whole line counts.
+ *
+ * Undefined is the PROSE answer, and it is what keeps Markdown and plain text exactly as they were:
+ * no grammar is loaded, no tokenizing happens, and the caller's filter short-circuits. A code file
+ * whose grammar cannot be resolved gets the same treatment as one with no comments — nothing is
+ * coloured — rather than falling back to colouring code.
+ */
+const commentGate = async (
+  document: vscode.TextDocument,
+  lines: ReadonlySet<number>,
+  scopes: CommentScopes | undefined
+): Promise<Map<number, CommentSpan[]> | undefined> => {
+  if (isProse(document.languageId)) return undefined;
+  if (!scopes || lines.size === 0) return new Map();
+
+  // One contiguous block, because a grammar is stateful: a line's meaning depends on every line
+  // above it, so the spans have to be produced in order rather than per visible range.
+  const from = Math.min(...lines);
+  const to = Math.max(...lines);
+  const spans = await scopes.commentSpans(document, from, to);
+  const byLine = new Map<number, CommentSpan[]>();
+  for (const [index, lineSpans] of spans.entries()) {
+    byLine.set(from + index, lineSpans);
+  }
+  return byLine;
+};
+
+/** Whether `[start, end)` falls entirely inside one of the comment spans. */
+const within = (
+  comments: readonly CommentSpan[],
+  start: number,
+  end: number
+): boolean => comments.some((span) => start >= span.start && end <= span.end);
+
+/**
  * Colour one editor's VISIBLE lines.
  *
  * Scoped to `visibleRanges` rather than the whole document because each line costs a tokenizer
@@ -250,40 +285,15 @@ const computeRanges = async (
   return ranges;
 };
 
-/**
- * The comment spans of the lines about to be coloured, or undefined when the whole line counts.
- *
- * Undefined is the PROSE answer, and it is what keeps Markdown and plain text exactly as they were:
- * no grammar is loaded, no tokenizing happens, and the caller's filter short-circuits. A code file
- * whose grammar cannot be resolved gets the same treatment as one with no comments — nothing is
- * coloured — rather than falling back to colouring code.
- */
-const commentGate = async (
-  document: vscode.TextDocument,
-  lines: ReadonlySet<number>,
-  scopes: CommentScopes | undefined
-): Promise<Map<number, CommentSpan[]> | undefined> => {
-  if (isProse(document.languageId)) return undefined;
-  if (!scopes || lines.size === 0) return new Map();
+const readPalette = (): PaletteId =>
+  vscode.workspace
+    .getConfiguration("vscode-jisho")
+    .get<PaletteId>("appearance.palette", "standard");
 
-  // One contiguous block, because a grammar is stateful: a line's meaning depends on every line
-  // above it, so the spans have to be produced in order rather than per visible range.
-  const from = Math.min(...lines);
-  const to = Math.max(...lines);
-  const spans = await scopes.commentSpans(document, from, to);
-  const byLine = new Map<number, CommentSpan[]>();
-  for (const [index, lineSpans] of spans.entries()) {
-    byLine.set(from + index, lineSpans);
-  }
-  return byLine;
-};
-
-/** Whether `[start, end)` falls entirely inside one of the comment spans. */
-const within = (
-  comments: readonly CommentSpan[],
-  start: number,
-  end: number
-): boolean => comments.some((span) => start >= span.start && end <= span.end);
+const readEnabled = (): boolean =>
+  vscode.workspace
+    .getConfiguration("vscode-jisho")
+    .get<boolean>("highlighting.enabled", false);
 
 /**
  * Owns the decoration types and keeps every visible editor coloured.
@@ -460,13 +470,3 @@ export class PosDecorator {
     this.#generation.clear();
   }
 }
-
-const readEnabled = (): boolean =>
-  vscode.workspace
-    .getConfiguration("vscode-jisho")
-    .get<boolean>("highlighting.enabled", false);
-
-const readPalette = (): PaletteId =>
-  vscode.workspace
-    .getConfiguration("vscode-jisho")
-    .get<PaletteId>("appearance.palette", "standard");

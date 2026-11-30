@@ -41,6 +41,47 @@ interface SearchResultsProps {
 // ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
 const noop = (_: Selection): void => {};
 
+const renderStatus = ({
+  query,
+  isFetching,
+  isError,
+  error,
+  onRetry,
+  count
+}: {
+  query: string;
+  isFetching: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  count: number | undefined;
+}): React.ReactElement | null => {
+  // The empty case is NOT handled here: it renders the recent-search history, which needs hooks,
+  // and this is a plain function. `SearchResults` renders <RecentSearches /> instead.
+  if (query.trim() === "") return null;
+  if (isError) {
+    // A failure caused by the dictionary's STATE — still downloading, offline, the wrong schema — is
+    // explained by the notice above the results, with its own recovery. Showing it twice, the second
+    // time as something to report, is what this used to do.
+    if (error instanceof HostError && error.code !== undefined) return null;
+    return (
+      <ErrorState
+        error={error}
+        context="searching"
+        fallback="Search failed."
+        onRetry={onRetry}
+      />
+    );
+  }
+  if (isFetching && count === undefined) {
+    return <p className={styles.status}>Searching…</p>;
+  }
+  if (count === 0) {
+    return <p className={styles.status}>No results for “{query}”.</p>;
+  }
+  return null;
+};
+
 export const SearchResults = ({
   query,
   selectedSegment
@@ -522,45 +563,4 @@ export const SearchResults = ({
       </div>
     </div>
   );
-};
-
-const renderStatus = ({
-  query,
-  isFetching,
-  isError,
-  error,
-  onRetry,
-  count
-}: {
-  query: string;
-  isFetching: boolean;
-  isError: boolean;
-  error: unknown;
-  onRetry: () => void;
-  count: number | undefined;
-}): React.ReactElement | null => {
-  // The empty case is NOT handled here: it renders the recent-search history, which needs hooks,
-  // and this is a plain function. `SearchResults` renders <RecentSearches /> instead.
-  if (query.trim() === "") return null;
-  if (isError) {
-    // A failure caused by the dictionary's STATE — still downloading, offline, the wrong schema — is
-    // explained by the notice above the results, with its own recovery. Showing it twice, the second
-    // time as something to report, is what this used to do.
-    if (error instanceof HostError && error.code !== undefined) return null;
-    return (
-      <ErrorState
-        error={error}
-        context="searching"
-        fallback="Search failed."
-        onRetry={onRetry}
-      />
-    );
-  }
-  if (isFetching && count === undefined) {
-    return <p className={styles.status}>Searching…</p>;
-  }
-  if (count === 0) {
-    return <p className={styles.status}>No results for “{query}”.</p>;
-  }
-  return null;
 };

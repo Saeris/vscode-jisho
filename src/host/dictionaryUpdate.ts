@@ -40,6 +40,111 @@ const hasBundledDb = async (
   }
 };
 
+const uriExists = async (uri: vscode.Uri): Promise<boolean> => {
+  try {
+    await vscode.workspace.fs.stat(uri);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Download one database over the installed copy: through its lifecycle when it is open, so the old
+ * file serves until the swap; with a plain rename when nothing has it open.
+ *
+ * A database that FAILED to open is reopened after the download. That is the upgrade path: a new
+ * version of Jisho needs a new schema, the old file fails with `schema-older`, and the panel offers
+ * this update. Without the reopen the panel kept showing that failure until the next search.
+ */
+const replace = async (
+  lifecycle: Updatable | undefined,
+  dest: string,
+  prefix: string,
+  report: (received: number, total: number) => void
+): Promise<void> => {
+  if (lifecycle?.status.state === "ready") {
+    await lifecycle.update(async (swap, onPercent) => {
+      await downloadDatabase(
+        dest,
+        (received, total) => {
+          report(received, total);
+          if (total > 0) onPercent(Math.floor((received / total) * 100));
+        },
+        DATA_RELEASE_BASE,
+        prefix,
+        swap
+      );
+    });
+    return;
+  }
+  await downloadDatabase(dest, report, DATA_RELEASE_BASE, prefix);
+  if (lifecycle?.status.state === "failed") await lifecycle.acquire();
+};
+
+/**
+ * Download the current dictionary over the installed one. `downloadDatabase` writes to a `.part` temp
+ * file and only renames it into place after its checksum verifies, so a failed or interrupted update
+ * leaves the working DB intact — the swap is atomic. Also refreshes the names DB in place when one is
+ * already provisioned (a schema change affects both), but never PROVISIONS names here (that stays
+ * lazy, on first names search).
+ */
+export const updateDictionary = async (
+  context: vscode.ExtensionContext,
+  /**
+   * The dictionaries' lifecycles, so an OPEN database is swapped in place.
+   *
+   * This used to be a `closeDatabases` callback, run BEFORE the download — which is why the update
+   * failed on Windows (audit SM-4): the download takes minutes, any hover during it reopened the
+   * database, and the final rename then hit an open file. A lifecycle keeps the old file serving
+   * through the download and closes it only at the swap, immediately before the rename.
+   *
+   * Optional so the update path stays callable without a provider (its own tests do exactly that).
+   * A database that is not open is replaced with a plain rename, which is safe.
+   */
+  dictionaries?: { words?: Updatable; names?: Updatable }
+): Promise<void> => {
+  const storageDir = context.globalStorageUri;
+  const target = vscode.Uri.joinPath(storageDir, DB_NAME);
+  const namesTarget = vscode.Uri.joinPath(storageDir, NAMES_DB_NAME);
+  const namesProvisioned = await uriExists(namesTarget);
+
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: "Jisho: updating dictionary…",
+      cancellable: false
+    },
+    async (progress) => {
+      const report = (received: number, total: number): void => {
+        if (total <= 0) return;
+        progress.report({
+          message: `${Math.floor((received / total) * 100)}%`
+        });
+      };
+      await replace(
+        dictionaries?.words,
+        target.fsPath,
+        "jisho-full.db",
+        report
+      );
+      if (namesProvisioned) {
+        await replace(
+          dictionaries?.names,
+          namesTarget.fsPath,
+          "jisho-names.db",
+          report
+        );
+      }
+    }
+  );
+
+  // No reload. The swap reopened the new file in place, and the schema check above guarantees this
+  // build can read it — the reload used to be the "simplest correct reset" for a shape change that
+  // can no longer arrive this way.
+  void vscode.window.showInformationMessage("Jisho: dictionary updated.");
+};
+
 /**
  * Check whether a newer dictionary is available and, if so, offer to update. Automatic on activation
  * (throttled to once per 24h, silent on failure/up-to-date); `manual: true` ignores the throttle and
@@ -134,69 +239,6 @@ export const checkForDictionaryUpdate = async (
   }
 };
 
-/**
- * Download the current dictionary over the installed one. `downloadDatabase` writes to a `.part` temp
- * file and only renames it into place after its checksum verifies, so a failed or interrupted update
- * leaves the working DB intact — the swap is atomic. Also refreshes the names DB in place when one is
- * already provisioned (a schema change affects both), but never PROVISIONS names here (that stays
- * lazy, on first names search).
- */
-export const updateDictionary = async (
-  context: vscode.ExtensionContext,
-  /**
-   * The dictionaries' lifecycles, so an OPEN database is swapped in place.
-   *
-   * This used to be a `closeDatabases` callback, run BEFORE the download — which is why the update
-   * failed on Windows (audit SM-4): the download takes minutes, any hover during it reopened the
-   * database, and the final rename then hit an open file. A lifecycle keeps the old file serving
-   * through the download and closes it only at the swap, immediately before the rename.
-   *
-   * Optional so the update path stays callable without a provider (its own tests do exactly that).
-   * A database that is not open is replaced with a plain rename, which is safe.
-   */
-  dictionaries?: { words?: Updatable; names?: Updatable }
-): Promise<void> => {
-  const storageDir = context.globalStorageUri;
-  const target = vscode.Uri.joinPath(storageDir, DB_NAME);
-  const namesTarget = vscode.Uri.joinPath(storageDir, NAMES_DB_NAME);
-  const namesProvisioned = await uriExists(namesTarget);
-
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: "Jisho: updating dictionary…",
-      cancellable: false
-    },
-    async (progress) => {
-      const report = (received: number, total: number): void => {
-        if (total <= 0) return;
-        progress.report({
-          message: `${Math.floor((received / total) * 100)}%`
-        });
-      };
-      await replace(
-        dictionaries?.words,
-        target.fsPath,
-        "jisho-full.db",
-        report
-      );
-      if (namesProvisioned) {
-        await replace(
-          dictionaries?.names,
-          namesTarget.fsPath,
-          "jisho-names.db",
-          report
-        );
-      }
-    }
-  );
-
-  // No reload. The swap reopened the new file in place, and the schema check above guarantees this
-  // build can read it — the reload used to be the "simplest correct reset" for a shape change that
-  // can no longer arrive this way.
-  void vscode.window.showInformationMessage("Jisho: dictionary updated.");
-};
-
 /** What the update needs from a dictionary's lifecycle. */
 export interface Updatable {
   readonly status: DictionaryStatus;
@@ -204,39 +246,6 @@ export interface Updatable {
   /** Open it — used to reopen one that failed, once the download has fixed it. */
   acquire: () => Promise<unknown>;
 }
-
-/**
- * Download one database over the installed copy: through its lifecycle when it is open, so the old
- * file serves until the swap; with a plain rename when nothing has it open.
- *
- * A database that FAILED to open is reopened after the download. That is the upgrade path: a new
- * version of Jisho needs a new schema, the old file fails with `schema-older`, and the panel offers
- * this update. Without the reopen the panel kept showing that failure until the next search.
- */
-const replace = async (
-  lifecycle: Updatable | undefined,
-  dest: string,
-  prefix: string,
-  report: (received: number, total: number) => void
-): Promise<void> => {
-  if (lifecycle?.status.state === "ready") {
-    await lifecycle.update(async (swap, onPercent) => {
-      await downloadDatabase(
-        dest,
-        (received, total) => {
-          report(received, total);
-          if (total > 0) onPercent(Math.floor((received / total) * 100));
-        },
-        DATA_RELEASE_BASE,
-        prefix,
-        swap
-      );
-    });
-    return;
-  }
-  await downloadDatabase(dest, report, DATA_RELEASE_BASE, prefix);
-  if (lifecycle?.status.state === "failed") await lifecycle.acquire();
-};
 
 /**
  * Sweep `globalStorage` for dead files (spec 05 §5): superseded databases orphaned by an extension
@@ -282,14 +291,5 @@ export const sweepDictionaryStorage = async (
     );
   } catch {
     // No storage dir yet, or it can't be read — nothing to sweep.
-  }
-};
-
-const uriExists = async (uri: vscode.Uri): Promise<boolean> => {
-  try {
-    await vscode.workspace.fs.stat(uri);
-    return true;
-  } catch {
-    return false;
   }
 };
