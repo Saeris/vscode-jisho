@@ -41,6 +41,7 @@ describe("sqliteStore.open", () => {
     using store = await SqliteStore.open(path);
     for (let length = 1; length <= STATEMENT_CACHE_SIZE + 50; length++) {
       const ids = Array.from({ length }, (_, i) => i);
+      // oxlint-disable-next-line no-await-in-loop -- one query after another, as a session meets them
       await store.all(
         `SELECT x FROM t WHERE x IN (${ids.map(() => "?").join(",")})`,
         ...ids

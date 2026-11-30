@@ -161,8 +161,10 @@ describe("tag search field", () => {
     let shown = "";
     for (const draft of [...drafts, committed]) {
       if (shown !== "") {
+        // oxlint-disable-next-line no-await-in-loop -- an IME's drafts arrive one after another
         await userEvent.keyboard(`{Backspace>${shown.length}/}`);
       }
+      // oxlint-disable-next-line no-await-in-loop -- an IME's drafts arrive one after another
       await userEvent.keyboard(draft);
       shown = draft;
       // Mark what was just typed as composing, which is what the gate reads.

@@ -45,9 +45,11 @@ describe("tokenizer over a real corpus — invariants", () => {
     // no Japanese character is lost. We assert the Japanese content is intact; the space handling is
     // recorded in docs/specs/08 as a known gap rather than pinned as correct.
     const noSpace = (s: string): string => s.replaceAll(/\s+/gu, "");
-    for (const line of allText) {
-      const segments = await segment(line);
-      const joined = segments.map((s) => s.surface).join("");
+    const segmented = await Promise.all(
+      allText.map(async (line) => segment(line))
+    );
+    for (const [i, line] of allText.entries()) {
+      const joined = segmented[i].map((s) => s.surface).join("");
       expect(noSpace(joined)).toBe(noSpace(line));
     }
   });
@@ -57,8 +59,11 @@ describe("tokenizer over a real corpus — invariants", () => {
     // silently rather than crashing on. (The `pos` field is a typed enum, so it can't be blank —
     // the type guarantees what a runtime check would.)
     const offenders: string[] = [];
-    for (const line of allText) {
-      for (const seg of await segment(line)) {
+    const segmented = await Promise.all(
+      allText.map(async (line) => segment(line))
+    );
+    for (const [i, line] of allText.entries()) {
+      for (const seg of segmented[i]) {
         for (const part of seg.parts) {
           if (part.surface === "") offenders.push(line);
         }
@@ -75,8 +80,11 @@ describe("tokenizer over a real corpus — invariants", () => {
     let single = 0;
     let total = 0;
     const KANJI = /^[㐀-鿿]$/u;
-    for (const line of rashomonLines) {
-      for (const seg of await segment(line)) {
+    const segmented = await Promise.all(
+      rashomonLines.map(async (line) => segment(line))
+    );
+    for (const segments of segmented) {
+      for (const seg of segments) {
         total++;
         if (KANJI.test(seg.surface) && seg.pos === "noun") single++;
       }

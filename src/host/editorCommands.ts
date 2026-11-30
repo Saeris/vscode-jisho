@@ -72,11 +72,13 @@ export const transformEditorText = async (
           selection.end.line,
           document.lineAt(selection.end.line).text.length
         );
+    // oxlint-disable-next-line no-await-in-loop -- a retry: each attempt reads the text the last one lost to
     const replaced = await transform(document.getText(range));
     // The transform awaits the tokenizer, so the document can change under it — typing, a
     // formatter, another extension. VS Code then rejects the edit, and that rejection used to be
     // ignored: the command did nothing and said nothing (audit I-12). Redo it on the current text.
     if (document.version !== version) continue;
+    // oxlint-disable-next-line no-await-in-loop -- a retry, see above
     if (await applied(editor, range, replaced)) return;
   }
   void vscode.window.showWarningMessage(

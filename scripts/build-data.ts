@@ -287,6 +287,7 @@ const fetchRetrying = async (
     const retriable = (status: number): boolean =>
       status >= 500 || status === 429;
     try {
+      // oxlint-disable-next-line no-await-in-loop -- a retry loop
       const res = await fetch(url, init);
       if (res.ok || attempt === FETCH_ATTEMPTS || !retriable(res.status)) {
         return res;
@@ -302,6 +303,7 @@ const fetchRetrying = async (
       );
     }
     // Exponential backoff: 2, 4, 8, then 16 s.
+    // oxlint-disable-next-line no-await-in-loop -- the backoff between retries
     await new Promise((resolve) => {
       setTimeout(resolve, 2000 * 2 ** (attempt - 1));
     });
@@ -966,12 +968,14 @@ const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
 const fetchJlptLevels = async (): Promise<Map<string, number>> => {
   const byId = new Map<string, number>();
   for (const { file, level } of JLPT_LEVELS) {
+    // oxlint-disable-next-line no-await-in-loop -- in order: the easiest level must be seen first
     const res = await fetchRetrying(`${JLPT_RAW_BASE}/${file}`, {
       headers: { "User-Agent": "vscode-jisho-build" }
     });
     if (!res.ok) {
       throw new Error(`JLPT ${file} → ${res.status} ${res.statusText}`);
     }
+    // oxlint-disable-next-line no-await-in-loop -- in order, see above
     const text = await res.text();
     const lines = text.split(/\r?\n/);
     for (const line of lines.slice(1)) {
@@ -1225,6 +1229,7 @@ const buildDatabase = async (sources: Sources): Promise<void> => {
   let done = 0;
   let sentenceRows = 0;
   for (const word of dict.words) {
+    // oxlint-disable-next-line no-await-in-loop -- inserts in batched transactions, one word at a time
     sentenceRows += await importWord(word, {
       insWord,
       insKanji,
@@ -2040,6 +2045,7 @@ const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
         word.id,
         i,
         kept,
+        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `kept` numbers the rows
         await annotateExample(ja, s.resolve),
         en,
         Number.isFinite(tatoebaId) ? tatoebaId : null,
@@ -2319,6 +2325,7 @@ const importTatoebaPool = async (
         wordId,
         p.sensePosition,
         base + nth,
+        // oxlint-disable-next-line no-await-in-loop -- inserts in order: `nth` numbers the rows
         await annotateExample(p.ja, resolveWord),
         p.en,
         p.tatoebaId,

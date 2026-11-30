@@ -768,6 +768,7 @@ const main = async (): Promise<void> => {
       for (;;) {
         const i = next++;
         if (i >= literals.length) return;
+        // oxlint-disable-next-line no-await-in-loop -- a worker of a bounded pool takes one item at a time
         await process(literals[i]);
         if (done > 0 && done % 500 === 0) {
           console.log(`  …${done}/${literals.length}`);

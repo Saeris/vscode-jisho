@@ -51,6 +51,7 @@ describe("recent searches", () => {
     // WHY: unbounded history turns the empty view into its own list to search, and the Memento is
     // synced across machines — it should not grow without limit.
     for (let i = 0; i < MAX_RECENT + 5; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- in order: the history keeps the most recent
       await recordRecent(context, { query: `q${i}`, headword: `w${i}` });
     }
     const recent = readRecent(context);

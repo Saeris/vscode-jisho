@@ -287,8 +287,10 @@ export default defineConfig({
       },
       {
         // The E2E harness and probes drive a real VS Code from Node and report what they saw on the terminal: the startup-trace probe prints its timings, setup reports the stray VS Code processes it reaps, and the launcher warns when the window manager refuses the window size. Console output is the point here, as in `scripts/`, which the shared config already exempts.
+        //
+        // `no-await-in-loop` for the same reason it exists: every awaited step acts on the one window the step before it left behind. Typing a filename into Quick Open, polling until a hover shows, paging down until a line renders and taking each theme's screenshot in turn are sequences, and running them together would race the UI against itself.
         files: ["e2e/**"],
-        rules: { "no-console": "off" }
+        rules: { "no-console": "off", "no-await-in-loop": "off" }
       }
     ],
     // Generated, and its encoder is not in the tree (BACKLOG #21), so the file opens with a blanket `eslint-disable` that cannot be fixed at the source. It is one base64 string constant, so dropping it from type-aware linting loses no checks worth having.

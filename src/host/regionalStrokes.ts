@@ -106,7 +106,8 @@ export const regionalDrawings = async (
       svg:
         drawing === null
           ? null
-          : await (loaded.get(key) ?? Promise.resolve(null))
+          : // oxlint-disable-next-line no-await-in-loop -- the loads already run together in `loaded`; this collects them in column order
+            await (loaded.get(key) ?? Promise.resolve(null))
     });
   }
   for (const option of options.values()) option.columns.sort((a, b) => a - b);

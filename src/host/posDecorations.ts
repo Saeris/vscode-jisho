@@ -153,11 +153,14 @@ const colourLine = async (text: string): Promise<Colouring[]> => {
   // usually not prose the tokenizer can segment reliably (no script transitions to anchor word
   // boundaries on), and wrong colouring teaches wrong boundaries.
   if (!hasKanji(stripped.text)) return [];
+  const runs = japaneseRuns(stripped.text);
+  const segmented = await Promise.all(
+    runs.map(async (run) => segment(run.text))
+  );
   const colouring: Colouring[] = [];
-  for (const run of japaneseRuns(stripped.text)) {
-    const segments = await segment(run.text);
+  for (const [i, run] of runs.entries()) {
     let offset = run.start;
-    for (const seg of segments) {
+    for (const seg of segmented[i]) {
       // Morphemes, not segments: auxiliaries are folded into their verb for searching
       // (食べ+まし+た → 食べました), but colouring them separately is the point — it shows the
       // internal structure of a conjugation.
@@ -216,6 +219,7 @@ const computeRanges = async (
     // Yield now and then, so a keystroke or a scroll can supersede this pass (see `SLICE_MS`) — and
     // so the check below can ever see one.
     if (performance.now() - slice > SLICE_MS) {
+      // oxlint-disable-next-line no-await-in-loop -- the pass is time-sliced on purpose, see above
       await yieldToHost();
       slice = performance.now();
     }
@@ -229,6 +233,7 @@ const computeRanges = async (
     const { text } = document.lineAt(lineNo);
     let colouring = cache.get(text);
     if (colouring === undefined) {
+      // oxlint-disable-next-line no-await-in-loop -- line by line, so a newer pass can supersede this one between lines
       colouring = await colourLine(text);
       cache.set(text, colouring);
     }

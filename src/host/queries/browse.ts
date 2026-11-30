@@ -246,13 +246,17 @@ export const refineCounts = async (
    */
   const appliedTypes = applied.filter((c) => c.kind === "result");
   const appliedWordFilters = applied.some((c) => c.kind !== "result");
-  for (const c of CLASSIFIER_BY_ID.values()) {
-    if (c.kind !== "result") continue;
-    const clashesWithType = appliedTypes.some((t) => t.id !== c.id);
-    const clashesWithFilter = c.result !== "word" && appliedWordFilters;
-    counts[c.id] =
-      clashesWithType || clashesWithFilter ? 0 : await browseCount(store, c);
-  }
+  const resultTypes = [...CLASSIFIER_BY_ID.values()].filter(
+    (c) => c.kind === "result"
+  );
+  const resultCounts = await Promise.all(
+    resultTypes.map(async (c) => {
+      const clashesWithType = appliedTypes.some((t) => t.id !== c.id);
+      const clashesWithFilter = c.result !== "word" && appliedWordFilters;
+      return clashesWithType || clashesWithFilter ? 0 : browseCount(store, c);
+    })
+  );
+  for (const [i, c] of resultTypes.entries()) counts[c.id] = resultCounts[i];
 
   // The same conflict in the OTHER direction: with a non-word type applied, every WORD filter is
   // meaningless — `#kanji #verb-godan` asks for a kanji that is a godan verb, and none is. Zeroing
@@ -388,11 +392,16 @@ export const liveWordCounts = async (
   }
 
   // JLPT and frequency live on `words`, so they are counted from their own lists.
+  //
+  // One classifier at a time, on purpose: each list can hold a large share of the words, and the
+  // store answers synchronously, so `Promise.all` would build every list before filtering any.
   for (const c of CLASSIFIER_BY_ID.values()) {
     if (c.kind === "tag" || c.kind === "result") continue;
     if (pool === null) {
+      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       counts[c.id] = await browseCount(store, c);
     } else {
+      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       const ids = await idsFor(store, c, "frequency", ALL);
       counts[c.id] = ids.filter((r) => pool.has(r.id)).length;
     }

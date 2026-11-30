@@ -163,12 +163,14 @@ describe("stroke player: seeking", () => {
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
     for (const target of [1, 2, 3, 4, 5, 6, 7]) {
+      // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
       await userEvent.keyboard("{ArrowRight}");
       expect(sliderValue()).toBe(target);
       expect(drawn()).toBe(target);
     }
     // …and back down: seeking must be reversible, not just forward.
     for (const target of [6, 5, 4, 3, 2, 1, 0]) {
+      // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
       await userEvent.keyboard("{ArrowLeft}");
       expect(sliderValue()).toBe(target);
       expect(drawn()).toBe(target);
@@ -193,6 +195,7 @@ describe("stroke player: seeking", () => {
     // restart-on-every-input is exactly what made the player unusable.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     expect(sliderValue()).toBe(5);
     // Immediately — no waiting for an animation to catch up.
@@ -205,6 +208,7 @@ describe("stroke player: seeking", () => {
     // position the user just chose.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     await play();
     expect(Number(clock().currentTime)).toBeGreaterThanOrEqual(ms(5) - 50);
@@ -214,6 +218,7 @@ describe("stroke player: seeking", () => {
     // WHY: replay is the one control that SHOULD rewind — the counterpart to play resuming.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowRight}");
     expect(drawn()).toBe(5);
     await userEvent.click(
@@ -245,6 +250,7 @@ describe("stroke player: guides", () => {
     // stroke 4 — the next one — and stroke 1's is long done.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 3; i++) await userEvent.keyboard("{ArrowRight}");
     expect(guideOpacity(1)).toBe(0); // already drawn
     expect(guideOpacity(3)).toBe(0); // already drawn
@@ -256,6 +262,7 @@ describe("stroke player: guides", () => {
     // WHY: at the end there is no next stroke, so nothing should linger over the completed glyph.
     render(<StrokePlayer svg={svg} strokeCount={7} />);
     slider().focus();
+    // oxlint-disable-next-line no-await-in-loop -- key presses, one after another
     for (let i = 0; i < 7; i++) await userEvent.keyboard("{ArrowRight}");
     expect(drawn()).toBe(7);
     for (let n = 1; n <= 7; n++) expect(guideOpacity(n)).toBe(0);

@@ -65,11 +65,13 @@ describeIfDb("browse by classifier", () => {
     // WHY: the bug that nearly shipped. JMdict has no bare `v5` — godan verbs are one code per
     // ending (v5r, v5k, v5s… 13 of them), so an exact match returns ZERO and "Godan verbs" would
     // have rendered empty. Ichidan and suru have the same shape.
-    for (const id of ["verb-godan", "verb-ichidan", "verb-suru"]) {
-      const c = CLASSIFIER_BY_ID.get(id);
-      expect(c).toBeDefined();
-      await expect(dict.browseCount(c!)).resolves.toBeGreaterThan(100);
-    }
+    await Promise.all(
+      ["verb-godan", "verb-ichidan", "verb-suru"].map(async (id) => {
+        const c = CLASSIFIER_BY_ID.get(id);
+        expect(c).toBeDefined();
+        await expect(dict.browseCount(c!)).resolves.toBeGreaterThan(100);
+      })
+    );
   });
 
   test("returns search-shaped rows, so browse and search cannot drift", async () => {

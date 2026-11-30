@@ -175,6 +175,7 @@ const main = async (): Promise<void> => {
       .map(([char]) => char);
     // In batches, gently enough for raw.githubusercontent.com (build-strokes.ts fetches 16 at once).
     for (let at = 0; at < own.length; at += 16) {
+      // oxlint-disable-next-line no-await-in-loop -- one batch at a time, to stay gentle on the host
       await Promise.all(
         own.slice(at, at + 16).map(async (char) => {
           const res = await fetch(

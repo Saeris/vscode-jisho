@@ -173,8 +173,10 @@ export class SpeechSequence {
     this.#onStateChange(true);
     for (const reading of readings) {
       if (token !== this.#token) return; // superseded/cancelled
+      // oxlint-disable-next-line no-await-in-loop -- readings play one after another
       await this.#speakOne(utter(reading, voice), token);
       if (token !== this.#token) return;
+      // oxlint-disable-next-line no-await-in-loop -- the gap between two readings
       await delay(250);
     }
     if (token === this.#token) {

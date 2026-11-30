@@ -137,11 +137,13 @@ describe("kanji detail parts", () => {
     // character (ノ genuinely is part of 久). Jisho links all parts too — the destination differs,
     // the affordance doesn't.
     renderView();
-    for (const label of ["Find kanji containing ノ", "Open 久", "Open 入"]) {
-      await expect(
-        screen.findByRole("button", { name: label })
-      ).resolves.toBeDefined();
-    }
+    await Promise.all(
+      ["Find kanji containing ノ", "Open 久", "Open 入"].map(async (label) =>
+        expect(
+          screen.findByRole("button", { name: label })
+        ).resolves.toBeDefined()
+      )
+    );
   });
 
   it("renders similar kanji with meanings, each opening its detail (F3)", async () => {

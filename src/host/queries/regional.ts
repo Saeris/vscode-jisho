@@ -168,65 +168,67 @@ export const getRegionalGroups = async (
       literal
     )
   );
-  for (const group of groups) {
-    const kanji = await store.get<{
-      on_json: string;
-      kun_json: string;
-      meanings_json: string;
-    }>(
-      "SELECT on_json, kun_json, meanings_json FROM kanji_characters WHERE literal = ?",
-      group.chars[3] ?? ""
-    );
-    group.readings[3] = japaneseReading(kanji);
-    // Japan's meanings are the kanji page's own, beside Wiktionary's Chinese ones.
-    group.japaneseMeanings =
-      kanji === undefined ? [] : parseStrings(kanji.meanings_json);
-    // Wiktionary's notes on every character the group writes (spec 22, phase 6).
-    const chars = [
-      ...new Set(
-        group.old === undefined ? group.chars : [...group.chars, group.old]
-      )
-    ];
-    const placeholders = chars.map(() => "?").join(", ");
-    group.notes = (
-      await store.all<{
-        char: string;
-        section: RegionalNoteDto["section"];
-        blocks_json: string;
+  await Promise.all(
+    groups.map(async (group) => {
+      const kanji = await store.get<{
+        on_json: string;
+        kun_json: string;
+        meanings_json: string;
       }>(
-        `SELECT char, section, blocks_json FROM regional_notes
+        "SELECT on_json, kun_json, meanings_json FROM kanji_characters WHERE literal = ?",
+        group.chars[3] ?? ""
+      );
+      group.readings[3] = japaneseReading(kanji);
+      // Japan's meanings are the kanji page's own, beside Wiktionary's Chinese ones.
+      group.japaneseMeanings =
+        kanji === undefined ? [] : parseStrings(kanji.meanings_json);
+      // Wiktionary's notes on every character the group writes (spec 22, phase 6).
+      const chars = [
+        ...new Set(
+          group.old === undefined ? group.chars : [...group.chars, group.old]
+        )
+      ];
+      const placeholders = chars.map(() => "?").join(", ");
+      group.notes = (
+        await store.all<{
+          char: string;
+          section: RegionalNoteDto["section"];
+          blocks_json: string;
+        }>(
+          `SELECT char, section, blocks_json FROM regional_notes
           WHERE char IN (${placeholders})`,
-        ...chars
-      )
-    ).map(({ char, section, blocks_json }) => ({
-      char,
-      section,
-      blocks: parseBlocks(blocks_json)
-    }));
-    group.meanings = (
-      await store.all<{ char: string; senses_json: string }>(
-        `SELECT char, senses_json FROM regional_meanings
+          ...chars
+        )
+      ).map(({ char, section, blocks_json }) => ({
+        char,
+        section,
+        blocks: parseBlocks(blocks_json)
+      }));
+      group.meanings = (
+        await store.all<{ char: string; senses_json: string }>(
+          `SELECT char, senses_json FROM regional_meanings
           WHERE char IN (${placeholders})`,
-        ...chars
-      )
-    ).map(({ char, senses_json }) => ({
-      char,
-      senses: parseSenses(senses_json)
-    }));
-    // The characters the quoted text names that have a kanji page, so the view links only those:
-    // a component with no entry (𦥑) stays plain, and no link can lead nowhere.
-    const named = [...new Set(quotedText(group).match(HAN))];
-    group.kanjiLinks =
-      named.length === 0
-        ? []
-        : (
-            await store.all<{ literal: string }>(
-              `SELECT literal FROM kanji_characters
+          ...chars
+        )
+      ).map(({ char, senses_json }) => ({
+        char,
+        senses: parseSenses(senses_json)
+      }));
+      // The characters the quoted text names that have a kanji page, so the view links only those:
+      // a component with no entry (𦥑) stays plain, and no link can lead nowhere.
+      const named = [...new Set(quotedText(group).match(HAN))];
+      group.kanjiLinks =
+        named.length === 0
+          ? []
+          : (
+              await store.all<{ literal: string }>(
+                `SELECT literal FROM kanji_characters
                 WHERE literal IN (${named.map(() => "?").join(", ")})`,
-              ...named
-            )
-          ).map((row) => row.literal);
-  }
+                ...named
+              )
+            ).map((row) => row.literal);
+    })
+  );
   return groups;
 };
 

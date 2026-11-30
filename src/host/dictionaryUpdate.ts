@@ -256,23 +256,30 @@ export const sweepDictionaryStorage = async (
       `${NAMES_DB_NAME}.version`
     ]);
     const entries = await vscode.workspace.fs.readDirectory(storageDir);
-    for (const [name, type] of entries) {
-      if (type !== vscode.FileType.File) continue;
-      // Only touch our own files: dictionary DBs, their sidecars, and interrupted downloads.
-      const isOurs =
-        name.startsWith("jisho") &&
-        (name.endsWith(".db") ||
-          name.endsWith(".db.version") ||
-          name.endsWith(".part"));
-      if (!isOurs) continue;
-      if (keep.has(name)) continue;
-      // Anything else matching (an orphaned versioned DB, a stale `.part`) is dead weight.
-      try {
-        await vscode.workspace.fs.delete(vscode.Uri.joinPath(storageDir, name));
-      } catch {
-        // A file we can't delete now (locked/racing) is retried on the next activation.
-      }
-    }
+    // Only touch our own files: dictionary DBs, their sidecars, and interrupted downloads. Anything
+    // else matching (an orphaned versioned DB, a stale `.part`) is dead weight.
+    const dead = entries
+      .filter(([, type]) => type === vscode.FileType.File)
+      .map(([name]) => name)
+      .filter(
+        (name) =>
+          name.startsWith("jisho") &&
+          (name.endsWith(".db") ||
+            name.endsWith(".db.version") ||
+            name.endsWith(".part")) &&
+          !keep.has(name)
+      );
+    await Promise.all(
+      dead.map(async (name) => {
+        try {
+          await vscode.workspace.fs.delete(
+            vscode.Uri.joinPath(storageDir, name)
+          );
+        } catch {
+          // A file we can't delete now (locked/racing) is retried on the next activation.
+        }
+      })
+    );
   } catch {
     // No storage dir yet, or it can't be read — nothing to sweep.
   }

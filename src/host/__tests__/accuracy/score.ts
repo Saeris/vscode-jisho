@@ -108,12 +108,11 @@ export const scoreCorpus = async (
   dict: Dictionary,
   corpus: GoldCase[]
 ): Promise<Score> => {
-  const outcomes: WordOutcome[] = [];
-  for (const gold of corpus) {
-    for (const word of gold.words) {
-      outcomes.push(await scoreWord(dict, gold, word));
-    }
-  }
+  const outcomes: WordOutcome[] = await Promise.all(
+    corpus.flatMap((gold) =>
+      gold.words.map(async (word) => scoreWord(dict, gold, word))
+    )
+  );
   const decidableOutcomes = outcomes.filter(
     (o) =>
       o.status === "pass" ||

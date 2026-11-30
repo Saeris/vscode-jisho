@@ -281,6 +281,7 @@ const main = async (): Promise<void> => {
     const chars = fonts[font] ?? [];
     console.log(`${family}: ${chars.length} characters`);
     const source = renameSfnt(
+      // oxlint-disable-next-line no-await-in-loop -- one source font at a time: each is a large OTF held in memory while it is subset
       await download(
         `https://raw.githubusercontent.com/notofonts/noto-cjk/${NOTO_CJK_SHA}/Sans/OTF/${directory}/NotoSansCJK${suffix}-Regular.otf`
       ),
@@ -293,6 +294,7 @@ const main = async (): Promise<void> => {
       const chunk = chars.slice(at, at + CHUNK);
       const file = `jisho-sans-${suffix}-${String(part).padStart(2, "0")}.woff2`;
       // A single character needs no layout closure, and dropping it halves the output (phase 0).
+      // oxlint-disable-next-line no-await-in-loop -- one subset at a time, for the same reason
       const woff2 = await subsetFont(source, chunk.join(""), {
         targetFormat: "woff2",
         noLayoutClosure: true,

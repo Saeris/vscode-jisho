@@ -624,6 +624,7 @@ export class JishoViewProvider
             name
           );
           return new TextDecoder().decode(
+            // oxlint-disable-next-line no-await-in-loop -- the first file found wins, in order
             await vscode.workspace.fs.readFile(uri)
           );
         } catch {
@@ -677,12 +678,14 @@ export class JishoViewProvider
   }
 
   async dispose(): Promise<void> {
-    for (const lifecycle of [this.#words, this.#names]) {
-      try {
-        await lifecycle.close();
-      } catch {
-        // best-effort close on shutdown
-      }
-    }
+    await Promise.all(
+      [this.#words, this.#names].map(async (lifecycle) => {
+        try {
+          await lifecycle.close();
+        } catch {
+          // best-effort close on shutdown
+        }
+      })
+    );
   }
 }

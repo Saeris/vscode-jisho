@@ -64,6 +64,7 @@ describe("tokenize", () => {
         bench,
         "tokenize 吾輩は猫である (~2,255 lines, line by line)",
         async () => {
+          // oxlint-disable-next-line no-await-in-loop -- line by line is what this measures, and what the baseline recorded
           for (const line of corpus) await segment(line);
         },
         { ...warmFirst, ...baselineFor("tokenize-document") }
@@ -89,6 +90,7 @@ describe("tokenize", () => {
           for (const line of corpus) {
             const stripped = stripRuby(line, "drop");
             for (const run of japaneseRuns(stripped.text)) {
+              // oxlint-disable-next-line no-await-in-loop -- run by run is what this measures, and what the baseline recorded
               if (HAS_KANJI.test(run.text)) await segment(run.text);
             }
           }

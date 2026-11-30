@@ -91,8 +91,11 @@ describe("dispatch: request/response correlation", () => {
       { type: "getAbout", requestId: "r7" }
     ];
 
-    for (const request of requests) {
-      const response = await answer(handlers, request);
+    const responses = await Promise.all(
+      requests.map(async (request) => answer(handlers, request))
+    );
+    for (const [i, request] of requests.entries()) {
+      const response = responses[i];
       expect(response.requestId).toBe(request.requestId);
       // The response type must match the request it answers, or the bridge hands the caller a
       // correctly-correlated payload of the wrong shape.
@@ -122,13 +125,15 @@ describe("dispatch: when a query gets tokenized", () => {
     // querying. Tokenizing input the tokenizer cannot help with would stall results on every
     // keystroke of an English search for nothing — the rule-based deinflection covers those.
     const { dict } = fakeDict();
-    for (const query of ["eat", "taberu", "たべる", "食"]) {
-      await handlersFor(dict).search({
-        type: "search",
-        requestId: "r",
-        query
-      });
-    }
+    await Promise.all(
+      ["eat", "taberu", "たべる", "食"].map(async (query) =>
+        handlersFor(dict).search({
+          type: "search",
+          requestId: "r",
+          query
+        })
+      )
+    );
     expect(segmentMock).not.toHaveBeenCalled();
   });
 

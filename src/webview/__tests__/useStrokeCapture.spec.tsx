@@ -94,6 +94,7 @@ describe("useStrokeCapture", () => {
       act(() => {
         result.current.onPointerDown(pointer(x, 0));
       });
+      // oxlint-disable-next-line no-await-in-loop -- strokes are drawn one after another
       await act(async () => {
         await result.current.onPointerUp();
       });
