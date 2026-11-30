@@ -268,7 +268,7 @@
   "activationEvents": [],
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "@saeris/configs": "^1.6.1",
+    "@saeris/configs": "^1.7.0",
     "@scriptin/jmdict-simplified-types": "^3.6.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -299,14 +299,14 @@
     "wanakana": "^5.3.1"
   },
   "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0",
-    "vitest": "5.1.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vitest": "5.1.1"
   },
   "engines": {
     "node": ">=24.22",
     "vscode": "^1.145.0"
   },
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "bumpy": {
     "buildCommand": "vp pack && vp build && vp exec node scripts/package-platforms.ts",
     "publishCommand": "vp exec node scripts/publish-vsix.ts",
