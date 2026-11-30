@@ -266,7 +266,7 @@ export const browseCountsQuery = (
     // Keyed on the applied set, sorted so `#a #b` and `#b #a` are one cache entry. A full pass
     // costs ~250ms, so the cache is what keeps this off the keystroke path: it only re-runs when
     // the applied TAGS change, never as the fragment being typed narrows.
-    queryKey: ["browseCounts", [...applied].sort().join(",")],
+    queryKey: ["browseCounts", applied.toSorted().join(",")],
     queryFn: async () => {
       const response = await browseCounts(applied);
       return {
@@ -295,7 +295,7 @@ export const radicalQuery = (
 > =>
   queryOptions({
     // The selection order doesn't affect the result, so sort for a stable cache key.
-    queryKey: ["radicals", [...selected].sort().join("")],
+    queryKey: ["radicals", selected.toSorted().join("")],
     queryFn: async () => (await lookupRadicals(selected)).result
   });
 

@@ -65,7 +65,7 @@ const findWord = async (
   // (conjugation/する folded in). Rank by how close the surfaces are in length; ties → shorter.
   const overlapping = segments
     .filter((s) => s.surface.includes(surface) || surface.includes(s.surface))
-    .sort(
+    .toSorted(
       (a, b) =>
         Math.abs(a.surface.length - surface.length) -
         Math.abs(b.surface.length - surface.length)

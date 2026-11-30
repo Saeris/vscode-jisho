@@ -117,8 +117,8 @@ const staged = (path: string): string => `${path}.building`;
  * would throw away the ten minutes that produced it over a file lock that costs seconds to clear.
  * The top-level handler keeps the staging file when it sees this.
  */
-class PromoteBlocked extends Error {
-  override name = "PromoteBlocked";
+class PromoteBlockedError extends Error {
+  override name = "PromoteBlockedError";
 }
 
 /**
@@ -140,7 +140,7 @@ const promote = (path: string): void => {
     try {
       rmSync(`${path}${suffix}`, { force: true });
     } catch (error) {
-      throw new PromoteBlocked(
+      throw new PromoteBlockedError(
         `built ${from} but could not replace ${path}${suffix} — something still has the ` +
           `database open (a Wallaby worker running the DB-backed specs, or an Extension ` +
           `Development Host). The finished build is KEPT at ${from}: close the holder and ` +
@@ -1862,7 +1862,7 @@ const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
   // in schema.sql. Empty when a word has no kana at all, so it sorts last.
   const wordSortKey = word.kana.length > 0 ? sortKey(word.kana[0].text) : "";
   s.insWord.run(word.id, wordCommon, pri?.freqRank ?? null, isUk, wordSortKey);
-  for (const code of new Set(pri?.tags ?? [])) {
+  for (const code of new Set(pri?.tags)) {
     s.insWordTag.run(word.id, code);
   }
   let sentenceCount = 0;
@@ -2552,7 +2552,7 @@ const blendYencken = (
     }
     const ranked = [...scores.entries()]
       .map(([kanji, { sum, count }]) => ({ kanji, score: sum / count }))
-      .sort((a, b) => b.score - a.score)
+      .toSorted((a, b) => b.score - a.score)
       .slice(0, MAX_SIMILAR_KANJI)
       .map((r) => r.kanji);
     if (ranked.length > 0) result.set(pivot, ranked);
@@ -2746,7 +2746,7 @@ try {
   // A blocked promote is the one failure that must NOT discard its output: the database is finished
   // and correct, only the swap is waiting on a file lock. Deleting it would cost another full
   // rebuild to recover something already sitting on disk.
-  if (error instanceof PromoteBlocked) {
+  if (error instanceof PromoteBlockedError) {
     console.error(`\n${error.message}`);
     throw error;
   }

@@ -213,7 +213,7 @@ describe("rEADME screenshots", () => {
       ...[...readme.matchAll(/<br clear="(left|right|both)" ?\/>/g)].map(
         (m) => [m.index, "clear", m[1]] as const
       )
-    ].sort((a, b) => a[0] - b[0]);
+    ].toSorted((a, b) => a[0] - b[0]);
 
     let open: string[] = [];
     for (const [, kind, side] of events) {

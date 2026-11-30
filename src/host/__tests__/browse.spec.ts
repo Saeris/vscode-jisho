@@ -156,7 +156,7 @@ describeIfDb("browse by classifier", () => {
       const row = stmt.get(r.id) as { sort_key: string } | undefined;
       if (row) keys.push(row.sort_key);
     }
-    const sorted = [...keys].sort();
+    const sorted = keys.toSorted();
     expect(keys).toEqual(sorted);
   });
 

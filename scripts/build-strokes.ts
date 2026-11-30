@@ -508,7 +508,7 @@ const partRects = (parts: AcjkPart[], strokeDs: string[]): string =>
           `aria-label="${label}" x="${x}" y="${y}" width="${w}" height="${h}"/>`
       };
     })
-    .sort((a, b) => b.area - a.area)
+    .toSorted((a, b) => b.area - a.area)
     .map((r) => r.tag)
     .join("");
 

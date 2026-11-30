@@ -50,7 +50,7 @@ const assemble = (rows: readonly FormRow[]): RegionalGroupDto[] => {
       };
       groups.set(row.id, group);
     }
-    const region = REGIONS.findIndex((name) => name === row.region);
+    const region = (REGIONS as readonly string[]).indexOf(row.region);
     if (region === -1) {
       group.old = row.char;
       group.strokes[4] = row.strokes;
@@ -215,7 +215,7 @@ export const getRegionalGroups = async (
     }));
     // The characters the quoted text names that have a kanji page, so the view links only those:
     // a component with no entry (𦥑) stays plain, and no link can lead nowhere.
-    const named = [...new Set(quotedText(group).match(HAN) ?? [])];
+    const named = [...new Set(quotedText(group).match(HAN))];
     group.kanjiLinks =
       named.length === 0
         ? []

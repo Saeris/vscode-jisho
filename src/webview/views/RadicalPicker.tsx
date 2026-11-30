@@ -46,10 +46,10 @@ export const RadicalPicker = ({
       list.push(r);
       byStroke.set(r.strokeCount, list);
     }
-    return [...byStroke.entries()].sort((a, b) => a[0] - b[0]);
+    return [...byStroke.entries()].toSorted((a, b) => a[0] - b[0]);
   }, [data?.radicals]);
 
-  const enabled = useMemo(() => new Set(data?.enabled ?? []), [data?.enabled]);
+  const enabled = useMemo(() => new Set(data?.enabled), [data?.enabled]);
   const hasSelection = selected.length > 0;
 
   return (

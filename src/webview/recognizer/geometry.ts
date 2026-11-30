@@ -9,6 +9,7 @@ import type { Pattern, Point, Stroke } from "./types";
 export const euclid = (a: Point, b: Point): number => {
   const dx = a[0] - b[0];
   const dy = a[1] - b[1];
+  // oxlint-disable-next-line unicorn/prefer-modern-math-apis -- the recognizer's inner loop; `Math.hypot` measured 3-10x slower here (Node 26)
   return Math.sqrt(dx * dx + dy * dy);
 };
 

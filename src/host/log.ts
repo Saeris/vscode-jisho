@@ -169,7 +169,7 @@ export const formatTrace = (): string => {
   for (const row of rows) {
     const gap = row.at - previousEnd;
     lines.push(
-      `${row.label.padEnd(width)}   ${`${row.at}ms`.padStart(7)}  ${`${row.ms}ms`.padStart(7)}  ${`${gap > 0 ? gap : 0}ms`.padStart(7)}${row.ok ? "" : "  FAILED"}`
+      `${row.label.padEnd(width)}   ${`${row.at}ms`.padStart(7)}  ${`${row.ms}ms`.padStart(7)}  ${`${Math.max(gap, 0)}ms`.padStart(7)}${row.ok ? "" : "  FAILED"}`
     );
     previousEnd = Math.max(previousEnd, row.at + row.ms);
   }

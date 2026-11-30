@@ -113,12 +113,13 @@ const collapseRuns = (frames: string[]): string[] => {
     let run = 1;
     // Only collapse when the function NAME repeats. Two different functions at the same line would
     // be a genuine sequence, and recursion in our own code is worth seeing.
-    while (
-      name !== undefined &&
-      i + run < frames.length &&
-      frameFunction(frames[i + run]) === name
-    ) {
-      run++;
+    if (name !== undefined) {
+      while (
+        i + run < frames.length &&
+        frameFunction(frames[i + run]) === name
+      ) {
+        run++;
+      }
     }
     out.push(run > 1 ? `${frames[i]} (×${run})` : frames[i]);
     i += run;

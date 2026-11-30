@@ -43,7 +43,7 @@ describe("sortKey", () => {
     // base sequence in charge.
     const words = ["ひらがな", "あいさつ", "かんじ", "さくら", "たべる"];
     expect(
-      [...words].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
+      words.toSorted((a, b) => sortKey(a).localeCompare(sortKey(b)))
     ).toEqual(["あいさつ", "かんじ", "さくら", "たべる", "ひらがな"]);
   });
 
@@ -54,7 +54,7 @@ describe("sortKey", () => {
     expect(sortKey("はし")).not.toBe(sortKey("ばし"));
     expect(sortKey("きゃく")).not.toBe(sortKey("きやく"));
     // …but the fold still decides the PRIMARY order: both は-words precede any ひ-word.
-    const ordered = ["ばし", "はし", "ひと"].sort((a, b) =>
+    const ordered = ["ばし", "はし", "ひと"].toSorted((a, b) =>
       sortKey(a).localeCompare(sortKey(b))
     );
     expect(ordered).toEqual(["はし", "ばし", "ひと"]);
@@ -63,7 +63,7 @@ describe("sortKey", () => {
   it("sorts katakana and hiragana together", () => {
     // WHY: a browseable list mixes both scripts, and readers expect コーヒー to sit with こ-words
     // rather than in a separate katakana block after every hiragana entry.
-    const ordered = ["ラーメン", "あめ", "コーヒー"].sort((a, b) =>
+    const ordered = ["ラーメン", "あめ", "コーヒー"].toSorted((a, b) =>
       sortKey(a).localeCompare(sortKey(b))
     );
     expect(ordered).toEqual(["あめ", "コーヒー", "ラーメン"]);

@@ -92,6 +92,7 @@ const answerOne = async <T extends RequestType>(
 };
 
 /** The sidebar's gear: open VS Code's Settings UI filtered to this extension's section. */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- this answer carries nothing besides `type` and `requestId`, by design
 export const openSettings = async (): Promise<Answer<"openSettings">> => {
   await vscode.commands.executeCommand(
     "workbench.action.openSettings",
@@ -103,6 +104,7 @@ export const openSettings = async (): Promise<Answer<"openSettings">> => {
 /** Copy-as: the host owns the clipboard, since the webview's needs user activation. */
 export const copyText = async ({
   text
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- this answer carries nothing besides `type` and `requestId`, by design
 }: RequestOf<"copyText">): Promise<Answer<"copyText">> => {
   await vscode.env.clipboard.writeText(text);
   return {};

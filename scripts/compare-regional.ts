@@ -58,7 +58,7 @@ for (const row of db
     glyphSig: String(row["glyph_sig"]),
     strokes: []
   };
-  const region = REGIONS.findIndex((name) => name === row["region"]);
+  const region = (REGIONS as readonly unknown[]).indexOf(row["region"]);
   if (region === -1) held.old = char;
   else {
     held.chars[region] = char;

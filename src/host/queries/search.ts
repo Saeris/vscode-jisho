@@ -239,7 +239,7 @@ export const search = async (
   // The same order as the SQL — see `byRank`. The deinflection merge above can reorder things, so
   // the two must agree or results would shuffle depending on whether a query hit that path.
   const ranked = [...merged.entries()]
-    .sort(([, a], [, b]) => byRank(a, b))
+    .toSorted(([, a], [, b]) => byRank(a, b))
     .slice(0, limit);
 
   // One hydration query for the whole page, in ranked order — see `searchResults`.

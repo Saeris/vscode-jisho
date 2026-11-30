@@ -185,6 +185,7 @@ const lastLine = (text: string): string => {
  * perfectly. That shipped once, in the release that was meant to fix releases.
  */
 class PublishError extends Error {
+  override name = "PublishError";
   readonly output: string;
 
   constructor(output: string) {
@@ -336,7 +337,7 @@ if (DRY_RUN) {
 const published = await alreadyPublished(manifest.version);
 if (published.size > 0) {
   console.log(
-    `Marketplace already has ${manifest.version} for: ${[...published].sort().join(", ")}`
+    `Marketplace already has ${manifest.version} for: ${[...published].toSorted().join(", ")}`
   );
 }
 

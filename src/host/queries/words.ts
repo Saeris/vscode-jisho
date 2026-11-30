@@ -224,7 +224,7 @@ export const getMoreExamples = async (
   // Header each sense group with its first gloss. Read them for just the senses that have pooled
   // sentences, keyed by sense position.
   const senses: ExampleGroupDto[] = [];
-  for (const [position, sentences] of [...bySense.entries()].sort(
+  for (const [position, sentences] of [...bySense.entries()].toSorted(
     (a, b) => a[0] - b[0]
   )) {
     const gloss = await store.get<{ text: string }>(

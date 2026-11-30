@@ -351,8 +351,12 @@ export const deinflectCandidates = (query: string): Candidate[] => {
     for (const node of frontier) {
       // Whole-word irregulars first (bare して/きた/… whose stem would be empty for a suffix rule).
       const whole = WHOLE_WORD.get(node.form);
-      if (whole && whole.term !== query) {
-        if (!emit(whole.term, whole.conditions)) return out;
+      if (
+        whole &&
+        whole.term !== query &&
+        !emit(whole.term, whole.conditions)
+      ) {
+        return out;
       }
       for (const rule of RULES) {
         if (!canApply(rule, node)) continue;

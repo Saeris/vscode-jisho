@@ -23,10 +23,11 @@ const findJishoLog = (root: string): string | undefined => {
         continue;
       }
       if (stat.isDirectory()) walk(full);
-      else if (/jisho.*\.log$/i.test(name)) {
-        if (best === undefined || stat.mtimeMs > best.at) {
-          best = { path: full, at: stat.mtimeMs };
-        }
+      else if (
+        /jisho.*\.log$/i.test(name) &&
+        (best === undefined || stat.mtimeMs > best.at)
+      ) {
+        best = { path: full, at: stat.mtimeMs };
       }
     }
   };
