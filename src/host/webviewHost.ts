@@ -563,7 +563,6 @@ export class JishoViewProvider
         }
         return {};
       },
-      // oxlint-disable-next-line unicorn/no-useless-promise-resolve-reject -- `Handlers` must return a Promise and this answer is synchronous; without `Promise.resolve`, `require-await` reports the function instead
       getRecentSearches: async () => Promise.resolve(recent()),
       recordRecentSearch: async ({ query, headword }) => {
         await recordRecent(context, { query, headword });
@@ -624,7 +623,6 @@ export class JishoViewProvider
             name
           );
           return new TextDecoder().decode(
-            // oxlint-disable-next-line no-await-in-loop -- the first file found wins, in order
             await vscode.workspace.fs.readFile(uri)
           );
         } catch {

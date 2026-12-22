@@ -185,7 +185,6 @@ export type NavEvent =
 // No explicit return type: XState's machine type is a dozen inferred parameters deep and is not
 // practically writable by hand — `NavigationMachine` below names it by inference instead, which is
 // what every caller actually uses.
-// oxlint-disable-next-line typescript/explicit-function-return-type
 /**
  * Where the machine writes its context so it survives the webview document being recreated.
  *

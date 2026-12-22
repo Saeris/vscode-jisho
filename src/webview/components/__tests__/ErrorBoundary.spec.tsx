@@ -12,7 +12,6 @@ import { ErrorBoundary } from "../ErrorBoundary";
 const reportCrash = vi.fn<(message: string, stack: string) => Promise<void>>(
   async () => undefined
 );
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../bridge", () => ({
   reportCrash: async (message: string, stack: string) =>
     reportCrash(message, stack)

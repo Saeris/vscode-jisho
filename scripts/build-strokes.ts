@@ -415,8 +415,8 @@ const guideFor = (d: string, index: number): string => {
   // ①..⑳ are U+2460..U+2473; ㉑..㉟ continue at U+3251. Two blocks, one sequence.
   const numeral =
     n <= 20
-      ? String.fromCodePoint(0x24_5f + n)
-      : String.fromCodePoint(0x32_50 + (n - 20));
+      ? String.fromCodePoint(0x245f + n)
+      : String.fromCodePoint(0x3250 + (n - 20));
   // --gs carries the stroke number, so CSS can compare it to the playhead directly. Emitting it
   // beats deriving it from sibling-index(): a guide is 1 element for a dot-only stroke and 3
   // otherwise, so any position-based arithmetic silently breaks on the former.
@@ -776,7 +776,6 @@ const main = async (): Promise<void> => {
       for (;;) {
         const i = next++;
         if (i >= literals.length) return;
-        // oxlint-disable-next-line no-await-in-loop -- a worker of a bounded pool takes one item at a time
         await process(literals[i]);
         if (done > 0 && done % 500 === 0) {
           console.log(`  …${done}/${literals.length}`);

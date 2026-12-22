@@ -108,7 +108,6 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
       ["食べる", "タベル"],
       ["本", "ホン"]
     ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- one call at a time: this times each call
       await dict.resolveByLemma(lemma, "verb", reading);
     }
     const perCall = (performance.now() - start) / 3;

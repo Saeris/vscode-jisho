@@ -34,7 +34,6 @@ const parse = (value: string): { toString: () => string } => {
 
 // Plain functions rather than `vi.fn`: nothing here is asserted on as a spy — what the report is
 // judged by is the URL string it hands to `openExternal`, which `opened` records.
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: { parse },
   env: {

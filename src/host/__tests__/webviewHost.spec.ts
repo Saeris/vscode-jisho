@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const names = vi.hoisted(() => ({ installed: false, provisions: 0 }));
 const state = vi.hoisted(() => new Map<string, unknown>());
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   commands: { executeCommand: async () => undefined },
   workspace: {
@@ -22,7 +21,6 @@ vi.mock("vscode", () => ({
     joinPath: (...parts: string[]) => parts.join("/")
   }
 }));
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../log", () => ({
   mark: () => undefined,
   timed: async (_label: string, work: () => Promise<unknown>) => work(),
@@ -34,7 +32,6 @@ vi.mock(import("../tokenizer"), () => ({
   warmTokenizer: async () => undefined,
   contentSegmentCount: () => 0
 }));
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../hostSettings", () => ({
   VIEW_ID: "jisho",
   currentSettings: () => ({}),
@@ -57,12 +54,10 @@ vi.mock(import("../ensureDatabase"), () => ({
     return "/storage/jisho-names.db";
   }
 }));
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../db", () => ({
   SchemaVersionError: class extends Error {}
 }));
 // The dictionaries run in worker threads; these stand in for the workers.
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../remote", () => ({
   openRemote: async (_script: string, kind: "words" | "names") =>
     kind === "words"

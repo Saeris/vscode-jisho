@@ -23,7 +23,6 @@ const previews: KanjiResultDto[] = [
   }
 ];
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../../queries", () => ({
   kanjiPreviewsQuery: (literals: string[]) => ({
     queryKey: ["kanjiPreviews", literals.join("")],

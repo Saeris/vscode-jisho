@@ -13,7 +13,6 @@ const fakeTokenize = (
 ): { surface: string; details: string[] }[] => [
   { surface: text, details: ["名詞", "一般"] }
 ];
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("lindera-nodejs", () => ({
   loadDictionary: () => {
     builds++;

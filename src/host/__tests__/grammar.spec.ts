@@ -3,7 +3,6 @@ import type { IGrammar } from "vscode-textmate";
 
 // Only `LineStates` is exercised, and it touches no vscode API — but the module imports it at load.
 vi.mock(import("vscode"), () => ({}));
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../log", () => ({ log: () => ({ warn: () => undefined }) }));
 
 const { LineStates } = await import("../grammar");

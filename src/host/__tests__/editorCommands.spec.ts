@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const warnings: string[] = [];
 const editors = vi.hoisted(() => ({ active: undefined as unknown }));
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     get activeTextEditor() {

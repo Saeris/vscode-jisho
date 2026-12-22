@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type * as vsc from "vscode";
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) => ({
