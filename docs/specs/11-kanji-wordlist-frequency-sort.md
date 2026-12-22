@@ -28,5 +28,5 @@ The query joins `words` for `freq_rank` (the current query reads only `search_te
 
 ## Verification
 
-- A kanji whose common words include a rare one: the frequent word leads (Rule 9 — pick a case where the OLD order demonstrably differs, e.g. a common everyday word vs a rare common-tagged compound sharing the kanji).
+- A kanji whose common words include a rare one: the frequent word leads (so the test fails if the behavior breaks, pick a case where the OLD order demonstrably differs, e.g. a common everyday word vs a rare common-tagged compound sharing the kanji).
 - Existing `getKanji` tests stay green (the list still returns ≤10, still common-first).
