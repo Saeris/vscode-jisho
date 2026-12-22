@@ -23,7 +23,6 @@ interface FakeEditor {
 
 const decorationTypes: { disposed: boolean }[] = [];
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   window: {
     createTextEditorDecorationType: () => {
@@ -81,7 +80,6 @@ vi.mock(import("../tokenizer"), () => ({
 }));
 
 const warnings: string[] = [];
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("../log", () => ({
   log: () => ({ warn: (message: string) => warnings.push(message) })
 }));

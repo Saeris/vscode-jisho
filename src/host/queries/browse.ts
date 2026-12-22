@@ -368,10 +368,8 @@ export const liveWordCounts = async (
   for (const c of CLASSIFIER_BY_ID.values()) {
     if (c.kind === "tag" || c.kind === "result") continue;
     if (pool === null) {
-      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       counts[c.id] = await browseCount(store, c);
     } else {
-      // oxlint-disable-next-line no-await-in-loop -- one list at a time, see above
       const ids = await idsFor(store, c, "frequency", ALL);
       counts[c.id] = ids.filter((r) => pool.has(r.id)).length;
     }

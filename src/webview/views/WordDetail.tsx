@@ -105,7 +105,7 @@ const Examples = ({
 
 /** Ⓐ Ⓑ Ⓒ … — Shirabe's sense markers; they double as keys for per-sense example sections. */
 const senseMarker = (index: number): string =>
-  index < 26 ? String.fromCodePoint(0x24_b6 + index) : `(${index + 1})`;
+  index < 26 ? String.fromCodePoint(0x24b6 + index) : `(${index + 1})`;
 
 /** A muted inline annotation: " (label: linked terms)" — Shirabe's xref formatting. */
 const InlineXrefs = ({

@@ -277,7 +277,6 @@ const main = async (): Promise<void> => {
     for (const target of TARGETS) {
       console.log(`\n── ${target} ──`);
       // Install exactly this target's binary for every native dep.
-      // oxlint-disable-next-line no-await-in-loop -- one target at a time: its binaries share node_modules with the next target's
       await Promise.all(
         deps.map(async ({ dep, version }) =>
           fetchPlatformPackage(dep, dep.pkgFor[target], version)

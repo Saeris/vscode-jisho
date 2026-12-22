@@ -4,7 +4,7 @@ Detailed, self-contained specs for the remaining polish/feature work, written fo
 
 ## Read first, always
 
-- [CLAUDE.md](../../CLAUDE.md) — contribution rules. Rule 9 matters most here: tests assert BEHAVIOR and encode WHY (two stroke players shipped broken behind green mechanism-asserting suites).
+- [CLAUDE.md](../../CLAUDE.md) — working agreements. The one on tests matters most here: they assert BEHAVIOR and encode WHY (two stroke players shipped broken behind green mechanism-asserting suites).
 - [CONVENTIONS.md](../CONVENTIONS.md) — toolchain, theming/contrast standard (oklch everywhere; light-theme verification), packaging.
 - [STROKE-ORDER.md](../STROKE-ORDER.md) — the expensive lessons (one delivery path, one clock, registered @property, CSS Modules vs injected DOM).
 - [BACKLOG.md](../BACKLOG.md) — each spec references its backlog item; the item carries additional history.

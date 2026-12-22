@@ -127,10 +127,10 @@ describe("source parsing", () => {
     const cmap = parseCMap(
       "1 begincidrange\n<4e00> <4e02> 100\nendcidrange\n1 begincidchar\n<4e10> 7\nendcidchar"
     );
-    expect(cmap.get(0x4e_00)).toBe(100);
-    expect(cmap.get(0x4e_02)).toBe(102);
-    expect(cmap.get(0x4e_10)).toBe(7);
-    expect(cmap.has(0x4e_03)).toBe(false);
+    expect(cmap.get(0x4e00)).toBe(100);
+    expect(cmap.get(0x4e02)).toBe(102);
+    expect(cmap.get(0x4e10)).toBe(7);
+    expect(cmap.has(0x4e03)).toBe(false);
   });
 
   it("reads the Unihan fields the lists and stroke counts need", () => {

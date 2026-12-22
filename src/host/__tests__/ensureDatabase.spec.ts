@@ -19,7 +19,6 @@ let writesFail = false;
 // rather than copies now, and an unmocked `link()` would hit the real filesystem with these fake
 // paths, fail, and silently fall through to the copy — so the tests would pass while never
 // exercising the path that actually runs.
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("node:fs/promises", () => ({
   link: async (from: string, to: string) => {
     if (writesFail) {
@@ -47,7 +46,6 @@ const uri = (fsPath: string) => ({
   toString: () => fsPath
 });
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- a partial stand-in, which the real module's types do not fit without casts
 vi.mock("vscode", () => ({
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) =>

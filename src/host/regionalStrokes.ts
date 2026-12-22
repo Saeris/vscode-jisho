@@ -106,7 +106,7 @@ export const regionalDrawings = async (
       svg:
         drawing === null
           ? null
-          : // oxlint-disable-next-line no-await-in-loop -- the loads already run together in `loaded`; this collects them in column order
+          : // The loads already run together in `loaded`; this collects them in column order.
             await (loaded.get(key) ?? Promise.resolve(null))
     });
   }

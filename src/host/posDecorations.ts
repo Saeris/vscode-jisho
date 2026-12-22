@@ -254,7 +254,6 @@ const computeRanges = async (
     // Yield now and then, so a keystroke or a scroll can supersede this pass (see `SLICE_MS`) — and
     // so the check below can ever see one.
     if (performance.now() - slice > SLICE_MS) {
-      // oxlint-disable-next-line no-await-in-loop -- the pass is time-sliced on purpose, see above
       await yieldToHost();
       slice = performance.now();
     }
@@ -268,7 +267,6 @@ const computeRanges = async (
     const { text } = document.lineAt(lineNo);
     let colouring = cache.get(text);
     if (colouring === undefined) {
-      // oxlint-disable-next-line no-await-in-loop -- line by line, so a newer pass can supersede this one between lines
       colouring = await colourLine(text);
       cache.set(text, colouring);
     }

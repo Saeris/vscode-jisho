@@ -150,9 +150,9 @@ export const DEFAULT_FILTERS: RegionalFilters = {
 };
 
 /** Katakana (ァ to ヶ) sit 0x60 above their hiragana; combining marks 0x300 to 0x36f are Latin's tone marks. */
-const KATAKANA = [0x30_a1, 0x30_f6] as const;
+const KATAKANA = [0x30a1, 0x30f6] as const;
 const KANA_OFFSET = 0x60;
-const LATIN_MARKS = [0x3_00, 0x3_6f] as const;
+const LATIN_MARKS = [0x300, 0x36f] as const;
 const within = (cp: number, [low, high]: readonly [number, number]): boolean =>
   cp >= low && cp <= high;
 
