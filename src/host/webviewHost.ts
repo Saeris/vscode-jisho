@@ -29,7 +29,7 @@ import {
 import { classifyFailure } from "./failure";
 import { DictionaryError, DictionaryLifecycle } from "./lifecycle";
 import { openRemote, type Remote } from "./remote";
-import { provideHover } from "./hoverProvider";
+import { provideHover, type HoverDeps } from "./hoverProvider";
 import type { CommentScopes } from "./grammar";
 import { mark, timed } from "./log";
 import type { NamesDictionary } from "./names";
@@ -44,6 +44,7 @@ import {
 } from "./regionalStrokes";
 import type {
   Answer,
+  DictionaryStatus,
   DictionaryStatusPush,
   Handlers,
   HostPush,
@@ -267,20 +268,26 @@ export class JishoViewProvider
       if (!(await scopes.isComment(document, position))) return undefined;
       if (token.isCancellationRequested) return undefined;
     }
-    return provideHover(document, position, token, {
-      hoverEnabled: () =>
-        vscode.workspace
-          .getConfiguration("vscode-jisho")
-          .get<boolean>("hover.enabled", true),
-      grammarEnabled,
-      segment,
-      search: async (lookup, limit) =>
-        (await this.#dict()).search(lookup, limit),
-      resolveByLemma: async (lemma, pos, reading) =>
-        (await this.#dict()).resolveByLemma(lemma, pos, reading),
-      getWord: async (id) => (await this.#dict()).getWord(id)
-    });
+    return provideHover(document, position, token, this.hoverDeps);
   }
+
+  /** Where the word dictionary is. Reading it starts nothing, unlike a lookup. */
+  readonly wordsState = (): DictionaryStatus["state"] =>
+    this.#words.status.state;
+
+  /** What a hover needs, shared by the editor's hover and the Markdown preview's. */
+  readonly hoverDeps: HoverDeps = {
+    hoverEnabled: () =>
+      vscode.workspace
+        .getConfiguration("vscode-jisho")
+        .get<boolean>("hover.enabled", true),
+    grammarEnabled,
+    segment,
+    search: async (lookup, limit) => (await this.#dict()).search(lookup, limit),
+    resolveByLemma: async (lemma, pos, reading) =>
+      (await this.#dict()).resolveByLemma(lemma, pos, reading),
+    getWord: async (id) => (await this.#dict()).getWord(id)
+  };
 
   /**
    * Kick off the tokenizer build once per session, shortly after the sidebar first opens.

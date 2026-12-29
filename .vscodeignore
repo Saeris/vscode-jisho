@@ -16,6 +16,8 @@ src/**
 bench/**
 media/**
 !media/jisho.svg
+# The Markdown preview's title bar button, on and off, for light and dark themes.
+!media/preview-hovers-*.svg
 # The Marketplace icon. `icon` in package.json points at this, so excluding it would ship a manifest
 # referencing a file that is not in the package.
 !media/icon.png

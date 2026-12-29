@@ -31,7 +31,7 @@ To iterate:
 - Run the **watch** task once (Terminal → Run Task → `watch`) to rebuild the host and webview on every change.
 - Press <kbd>Ctrl</kbd>+<kbd>R</kbd> in the Extension Development Host to load the latest build. Stop debugging with <kbd>Shift</kbd>+<kbd>F5</kbd>.
 
-`vp build` builds the **webview only**. `vp pack` builds the **extension host**. After changing anything under `src/host/` or `src/shared/messages.ts`, run `vp pack` before testing. A stale host answers a new request type with an error saying it cannot answer it; before the request protocol was typed end to end, it answered with an empty response, which read exactly like a broken query.
+`vp build` builds the **webview only**. `vp pack` builds the **extension host** and the script for the Markdown preview. After changing anything under `src/host/`, `src/preview/` or `src/shared/messages.ts`, run `vp pack` before testing. A stale host answers a new request type with an error saying it cannot answer it; before the request protocol was typed end to end, it answered with an empty response, which read exactly like a broken query.
 
 ## Checks and tests
 
@@ -137,6 +137,7 @@ The data build also cross-checks the grouping against Wiktionary's labels, and f
 | -------------- | ------------------------------------------------------- |
 | `src/host/`    | Extension host: database, tokenizer, hover, commands    |
 | `src/webview/` | The React sidebar app                                   |
+| `src/preview/` | The script VS Code loads into its Markdown preview      |
 | `src/shared/`  | Types and logic used by both                            |
 | `scripts/`     | Data builds — dictionary, strokes, tokenizer dictionary |
 | `e2e/`         | Playwright tests against a real VS Code                 |

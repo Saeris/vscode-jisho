@@ -8,19 +8,25 @@ import { addFurigana, removeFurigana } from "./host/furigana";
 import {
   SUPPORTED_LANGUAGES,
   VIEW_ID,
+  previewHoversEnabled,
+  setPreviewHovers,
   toggleCodeComments,
   toggleHighlighting
 } from "./host/hostSettings";
 import { CommentScopes } from "./host/grammar";
 import { beginTrace, endTrace, formatTrace, log } from "./host/log";
 import { PosDecorator } from "./host/posDecorations";
+import { PreviewHoverProvider } from "./host/previewHovers";
 import { addSpacing, removeSpacing } from "./host/spacing";
 import { openIssueReport, showReportableError } from "./host/report";
 import { configureTokenizer } from "./host/tokenizer";
 import { JishoViewProvider } from "./host/webviewHost";
 import type { HostPush } from "./shared/messages";
 
-function activateJisho(context: vscode.ExtensionContext): void {
+/** What VS Code's Markdown preview takes from an extension with `markdown.markdownItPlugins`. */
+type JishoExports = Pick<PreviewHoverProvider, "extendMarkdownIt">;
+
+function activateJisho(context: vscode.ExtensionContext): JishoExports {
   // The zero point for every duration below. Activation itself is cheap by design — the costly
   // resources load lazily — so this line plus the first "provision"/"open" timings show whether a
   // slow first search was the database, the tokenizer, or neither.
@@ -75,6 +81,12 @@ function activateJisho(context: vscode.ExtensionContext): void {
   const posDecorator = new PosDecorator(commentScopes);
   context.subscriptions.push(posDecorator, commentScopes);
   posDecorator.refreshAll();
+  const previewHovers = new PreviewHoverProvider({
+    deps: provider.hoverDeps,
+    enabled: previewHoversEnabled,
+    dictionaryState: provider.wordsState
+  });
+  context.subscriptions.push(previewHovers);
   // Search wants the dictionary form (食べました → 食べる finds the entry); speech wants the form
   // as written, since reading back a lemma would say a word the user didn't write.
   const pushWord = (action: HostPush["action"]) => async (): Promise<void> => {
@@ -105,6 +117,17 @@ function activateJisho(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("vscode-jisho.lookupText", (text: string) =>
       provider.push({ type: "hostPush", action: "search", text })
     ),
+    // The same link in the Markdown preview, which opens `vscode://` links but not commands.
+    vscode.window.registerUriHandler({
+      handleUri: ({ path, query }) => {
+        if (path !== "/lookup" || query === "") return;
+        provider.push({
+          type: "hostPush",
+          action: "search",
+          text: query.slice(0, 100)
+        });
+      }
+    }),
     // 分かち書き: learner word-spacing as a deterministic transform (BACKLOG #38).
     vscode.commands.registerCommand("vscode-jisho.addSpacing", async () =>
       transformEditorText(addSpacing)
@@ -161,6 +184,19 @@ function activateJisho(context: vscode.ExtensionContext): void {
         );
       }
     ),
+    // Two commands rather than one toggle, so the preview's title bar shows which state it is in.
+    ...[true, false].map((enabled) =>
+      vscode.commands.registerCommand(
+        `vscode-jisho.${enabled ? "enable" : "disable"}PreviewHovers`,
+        async () => {
+          await setPreviewHovers(enabled);
+          vscode.window.setStatusBarMessage(
+            `Jisho: hovers in Markdown preview ${enabled ? "on" : "off"}`,
+            3000
+          );
+        }
+      )
+    ),
     vscode.commands.registerCommand("vscode-jisho.openSettings", () => {
       void vscode.commands.executeCommand(
         "workbench.action.openSettings",
@@ -192,6 +228,13 @@ function activateJisho(context: vscode.ExtensionContext): void {
       if (event.affectsConfiguration("vscode-jisho")) {
         provider.pushSettings();
         posDecorator.onConfigurationChanged();
+      }
+      // Includes the preview's own switch: off releases what was looked up for it.
+      if (
+        event.affectsConfiguration("vscode-jisho.hover") ||
+        event.affectsConfiguration("vscode-jisho.grammar")
+      ) {
+        previewHovers.reset();
       }
     }),
     // Decorations are PUSHED, not requested, so we own invalidation. Four triggers cover it:
@@ -227,6 +270,7 @@ function activateJisho(context: vscode.ExtensionContext): void {
     }),
     provider
   );
+  return { extendMarkdownIt: previewHovers.extendMarkdownIt };
 }
 
 /**
@@ -237,12 +281,15 @@ function activateJisho(context: vscode.ExtensionContext): void {
  * there is no panel to report from, and every other pathway spec 20 built is unreachable. So this is
  * the one place a report is worth interrupting for.
  */
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(
+  context: vscode.ExtensionContext
+): JishoExports | undefined {
   try {
-    activateJisho(context);
+    return activateJisho(context);
   } catch (err) {
     log().error(`activation failed: ${String(err)}`);
     void showReportableError(context, "Jisho failed to start.", err);
+    return undefined;
   }
 }
 

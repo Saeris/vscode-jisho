@@ -70,7 +70,9 @@ const BROWSER_ONLY = [
   "src/webview/components/__tests__/webviewShortcuts.spec.ts",
   // `speech.ts` takes `window.speechSynthesis` at import, and its tests drive the Web Speech API's
   // event model (an EventTarget firing `voiceschanged`) the way the webview meets it.
-  "src/webview/__tests__/speech.spec.ts"
+  "src/webview/__tests__/speech.spec.ts",
+  // `pageText.ts` walks the Markdown preview's DOM and answers with `Range`s.
+  "src/preview/__tests__/pageText.spec.ts"
 ];
 
 /**
@@ -357,41 +359,54 @@ export default defineConfig({
   // ── Extension host bundle (tsdown, via `vp pack`) ────────────────────
   // VSCode loads extensions as CommonJS in its extension host, so we emit a
   // single bundled .cjs (no .d.ts — extensions aren't consumed as a library).
-  pack: {
-    // Two entries: the extension, and the worker the dictionaries run in (host/dictionaryWorker.ts).
-    // A worker is a separate script, so it is bundled as one — `dist/dictionaryWorker.cjs`. Named,
-    // so both land flat in `dist/`.
-    entry: {
-      extension: "src/extension.ts",
-      dictionaryWorker: "src/host/dictionaryWorker.ts"
+  pack: [
+    {
+      // Two entries: the extension, and the worker the dictionaries run in (host/dictionaryWorker.ts).
+      // A worker is a separate script, so it is bundled as one — `dist/dictionaryWorker.cjs`. Named,
+      // so both land flat in `dist/`.
+      entry: {
+        extension: "src/extension.ts",
+        dictionaryWorker: "src/host/dictionaryWorker.ts"
+      },
+      // The entries share code, which goes in a shared chunk. Without a hash, its name is the same on
+      // every build: `clean` is off, so hashed chunks from old builds would pile up and ship.
+      hash: false,
+      // The extension host is Node, not the renderer — a different runtime from the webview above and
+      // so a different target. VS Code 1.145 ships Node 24.22; `node24` is the floor, not the Node that
+      // happens to run the build.
+      target: "node24",
+      // The same stamp as the webview above: a report names one build, whichever side raised it.
+      define: BUILD_DEFINE,
+      clean: false, // don't wipe dist/webview (built separately by `vp build`)
+      format: [`cjs`],
+      dts: false,
+      outDir: `./dist`,
+      deps: {
+        // tsdown <0.23 compatibility: resolve external dependency subpaths.
+        // Remove to preserve subpath imports as written (the new default).
+        // https://tsdown.dev/options/dependencies#deps-resolvedepsubpath
+        resolveDepSubpath: true,
+        // `vscode` is provided by the host at runtime — never bundle it.
+        // `lindera-nodejs` loads a platform-specific .node addon by package name at
+        // runtime, so it and the `lindera-nodejs-*` platform packages must stay
+        // unbundled in node_modules.
+        // (The database needs no entry here: `node:sqlite` is a built-in module.)
+        neverBundle: ["vscode", /lindera-nodejs/],
+        alwaysBundle: ["vscode-textmate", "vscode-oniguruma", "markdown-it"]
+      }
     },
-    // The entries share code, which goes in a shared chunk. Without a hash, its name is the same on
-    // every build: `clean` is off, so hashed chunks from old builds would pile up and ship.
-    hash: false,
-    // The extension host is Node, not the renderer — a different runtime from the webview above and
-    // so a different target. VS Code 1.145 ships Node 24.22; `node24` is the floor, not the Node that
-    // happens to run the build.
-    target: "node24",
-    // The same stamp as the webview above: a report names one build, whichever side raised it.
-    define: BUILD_DEFINE,
-    clean: false, // don't wipe dist/webview (built separately by `vp build`)
-    format: [`cjs`],
-    dts: false,
-    outDir: `./dist`,
-    deps: {
-      // tsdown <0.23 compatibility: resolve external dependency subpaths.
-      // Remove to preserve subpath imports as written (the new default).
-      // https://tsdown.dev/options/dependencies#deps-resolvedepsubpath
-      resolveDepSubpath: true,
-      // `vscode` is provided by the host at runtime — never bundle it.
-      // `lindera-nodejs` loads a platform-specific .node addon by package name at
-      // runtime, so it and the `lindera-nodejs-*` platform packages must stay
-      // unbundled in node_modules.
-      // (The database needs no entry here: `node:sqlite` is a built-in module.)
-      neverBundle: ["vscode", /lindera-nodejs/],
-      alwaysBundle: ["vscode-textmate", "vscode-oniguruma"]
+    // The script VS Code loads into its Markdown preview (src/preview). A classic script, not a module, so it is one self-contained file. Chromium, like the webview.
+    {
+      entry: { index: "src/preview/index.ts" },
+      target: "chrome148",
+      platform: "browser",
+      format: ["iife"],
+      outputOptions: { entryFileNames: "[name].js" },
+      clean: false,
+      dts: false,
+      outDir: "./dist/preview"
     }
-  },
+  ],
   // ── Testing (Vitest) ────────────────────────────────────────────────
   // See the project definitions above for why this is split three ways.
   test: {

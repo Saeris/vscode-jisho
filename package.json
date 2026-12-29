@@ -59,6 +59,10 @@
     "test": "vp test --fileParallelism"
   },
   "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": [
+      "./dist/preview/index.js"
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -97,6 +101,24 @@
         "command": "vscode-jisho.toggleCodeComments",
         "title": "Toggle Japanese in Code Comments",
         "category": "Jisho"
+      },
+      {
+        "command": "vscode-jisho.disablePreviewHovers",
+        "title": "Turn Off Hovers in Markdown Preview",
+        "category": "Jisho",
+        "icon": {
+          "light": "media/preview-hovers-on-light.svg",
+          "dark": "media/preview-hovers-on-dark.svg"
+        }
+      },
+      {
+        "command": "vscode-jisho.enablePreviewHovers",
+        "title": "Turn On Hovers in Markdown Preview",
+        "category": "Jisho",
+        "icon": {
+          "light": "media/preview-hovers-off-light.svg",
+          "dark": "media/preview-hovers-off-dark.svg"
+        }
       },
       {
         "command": "vscode-jisho.openSettings",
@@ -155,7 +177,12 @@
         "vscode-jisho.hover.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a dictionary hover (reading, meanings, conjugation breakdown) over Japanese text in Markdown and plain-text files.\n\nTo extend hovers into code comments as well, see `#vscode-jisho.highlighting.codeComments#`."
+          "markdownDescription": "Show a dictionary hover (reading, meanings, conjugation breakdown) over Japanese text in Markdown and plain-text files, and in the Markdown preview.\n\nTo extend hovers into code comments as well, see `#vscode-jisho.highlighting.codeComments#`."
+        },
+        "vscode-jisho.hover.markdownPreview": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the dictionary hover in VS Code's Markdown preview as well.\n\nThe preview cannot ask for one word at a time, so every Japanese word on the page is looked up when the page is rendered. Turn this off if a long document is slow to preview. The Jisho button in the preview's title bar switches it too. Requires `#vscode-jisho.hover.enabled#`."
         },
         "vscode-jisho.grammar.enabled": {
           "type": "boolean",
@@ -231,6 +258,28 @@
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "vscode-jisho.disablePreviewHovers",
+          "when": "config.vscode-jisho.hover.markdownPreview"
+        },
+        {
+          "command": "vscode-jisho.enablePreviewHovers",
+          "when": "!config.vscode-jisho.hover.markdownPreview"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "vscode-jisho.disablePreviewHovers",
+          "when": "config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
+          "group": "navigation@9"
+        },
+        {
+          "command": "vscode-jisho.enablePreviewHovers",
+          "when": "!config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
+          "group": "navigation@9"
+        }
+      ],
       "editor/context": [
         {
           "submenu": "vscode-jisho.editorSubmenu",
@@ -317,6 +366,7 @@
     "@xstate/react": "^6.1.0",
     "class-variance-authority": "^0.7.1",
     "lindera-nodejs": "5.3.0",
+    "markdown-it": "^15.2.1",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-aria-components": "^1.22.1",
