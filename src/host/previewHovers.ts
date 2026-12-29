@@ -5,7 +5,6 @@
  */
 import { setImmediate } from "node:timers/promises";
 import * as vscode from "vscode";
-import MarkdownIt from "markdown-it";
 import { DictionaryError } from "./lifecycle";
 import { log } from "./log";
 import { provideHover, type HoverDeps } from "./hoverProvider";
@@ -19,7 +18,7 @@ import {
 } from "../shared/previewHovers";
 import type { DictionaryStatus } from "../shared/messages";
 
-/** The part of the preview's own markdown-it that we touch. It is VS Code's copy, not the one bundled here. */
+/** The part of the preview's own markdown-it that we touch. It is VS Code's copy: this extension ships none. */
 export interface PreviewMarkdown {
   renderer: {
     render: (tokens: never[], options: never, env?: never) => string;
@@ -81,23 +80,32 @@ export const pageRuns = (html: string): string[] => {
 const hasKana = (runs: string[]): boolean =>
   runs.some((run) => /[ぁ-ゖァ-ヺ]/.test(run));
 
-const cardRenderer = new MarkdownIt({ html: true });
+/** A markdown-it with nothing added to it, which renders the cards. */
+interface CardMarkdown {
+  render: (markdown: string) => string;
+}
 
 /**
- * A hover's Markdown as HTML for the preview.
+ * An engine for the cards, of the preview's own kind.
+ *
+ * It is made from the instance VS Code hands over, so this extension ships no Markdown renderer. It is a new one because that instance carries the plugins of every extension, ours among them.
+ */
+const cardEngine = (md: PreviewMarkdown): CardMarkdown =>
+  Reflect.construct(md.constructor, [{ html: true }]);
+
+/**
+ * A rendered card with links the preview can open.
  *
  * The preview does not run `command:` links, so "Open in Jisho" becomes a `vscode://` link, which the extension's URI handler answers.
  */
-export const cardHtml = (markdown: string): string =>
-  cardRenderer
-    .render(markdown)
-    .replaceAll(
-      /href="command:vscode-jisho\.lookupText\?(?<args>[^"]*)"/g,
-      (_link, args: string) => {
-        const word: unknown = JSON.parse(decodeURIComponent(args));
-        return `href="${vscode.env.uriScheme}://saeris.vscode-jisho/lookup?${encodeURIComponent(String(word))}"`;
-      }
-    );
+export const openableLinks = (html: string): string =>
+  html.replaceAll(
+    /href="command:vscode-jisho\.lookupText\?(?<args>[^"]*)"/g,
+    (_link, args: string) => {
+      const word: unknown = JSON.parse(decodeURIComponent(args));
+      return `href="${vscode.env.uriScheme}://saeris.vscode-jisho/lookup?${encodeURIComponent(String(word))}"`;
+    }
+  );
 
 /** Share each distinct call's answer, so a word is fetched from the dictionary once however often it appears. A failure is forgotten, so the next call asks again. */
 const memoize = <A extends unknown[], R>(
@@ -211,6 +219,8 @@ export class PreviewHoverProvider implements vscode.Disposable {
   #pending = new Set<string>();
   #working = false;
   #retry: NodeJS.Timeout | undefined;
+  /** Renders the cards. There is none until the preview has handed over its engine. */
+  #cardEngine: CardMarkdown | undefined;
   /** Set while a refresh waits for the renders to pause. */
   #refresh: NodeJS.Timeout | undefined;
   #cancel = new vscode.CancellationTokenSource();
@@ -227,6 +237,7 @@ export class PreviewHoverProvider implements vscode.Disposable {
 
   /** Add the hovers to everything the preview renders. VS Code calls this through our exports. */
   extendMarkdownIt = <M extends PreviewMarkdown>(md: M): M => {
+    this.#cardEngine = cardEngine(md);
     const { renderer } = md;
     const render = renderer.render.bind(renderer);
     renderer.render = (tokens, options, env) => {
@@ -359,7 +370,8 @@ export class PreviewHoverProvider implements vscode.Disposable {
   }
 
   async #lookUpPending(): Promise<void> {
-    if (this.#working) return;
+    const engine = this.#cardEngine;
+    if (this.#working || engine === undefined) return;
     this.#working = true;
     const { hoverEnabled, grammarEnabled, segment } = this.#options.deps;
     /** This pass's cards by their Markdown, so each is rendered once. */
@@ -367,7 +379,7 @@ export class PreviewHoverProvider implements vscode.Disposable {
     const cardOf = (markdown: string): number => {
       let card = rendered.get(markdown);
       if (card === undefined) {
-        card = this.#cardNumber(cardHtml(markdown));
+        card = this.#cardNumber(openableLinks(engine.render(markdown)));
         rendered.set(markdown, card);
       }
       return card;

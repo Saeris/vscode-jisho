@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import MarkdownIt from "markdown-it";
 import { HOVER_DATA_ID, type PreviewHovers } from "../../shared/previewHovers";
 import type { HoverDeps } from "../hoverProvider";
 import { DictionaryError } from "../lifecycle";
 import {
   PreviewHoverProvider,
-  cardHtml,
+  openableLinks,
   pageRuns,
   type PreviewHoverOptions
 } from "../previewHovers";
@@ -95,6 +94,19 @@ const eachCharacter: HoverDeps["segment"] = async (text) =>
   }));
 
 /** A preview: renders as VS Code does, naming the document. */
+/** A stand-in for the preview's markdown-it, which knows paragraphs only. The real one is driven by the E2E tests. */
+class FakeMarkdown {
+  renderer = {
+    render: (blocks: string[], _options?: unknown, _env?: unknown): string =>
+      blocks.join("")
+  };
+
+  render(text: string, env: object = {}): string {
+    const blocks = text.split("\n\n").map((block) => `<p>${block}</p>\n`);
+    return this.renderer.render(blocks, {}, env);
+  }
+}
+
 const pause = async (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -112,7 +124,7 @@ const preview = (
     retryMs: 0,
     ...options
   });
-  const md = provider.extendMarkdownIt(new MarkdownIt({ html: true }));
+  const md = provider.extendMarkdownIt(new FakeMarkdown());
   const render = (text: string): string =>
     md.render(text, {
       currentDocument: "file:///notes.md",
@@ -163,14 +175,16 @@ describe("pageRuns", () => {
   });
 });
 
-describe("cardHtml", () => {
+describe("openableLinks", () => {
   it("turns the command link into one the preview can open", () => {
     // WHY: the preview drops `command:` links, so "Open in Jisho" would do nothing.
     const args = encodeURIComponent(JSON.stringify("食べる"));
     expect(
-      cardHtml(`[Open in Jisho](command:vscode-jisho.lookupText?${args})`)
-    ).toContain(
-      `href="vscode://saeris.vscode-jisho/lookup?${encodeURIComponent("食べる")}"`
+      openableLinks(
+        `<a href="command:vscode-jisho.lookupText?${args}">Open in Jisho</a>`
+      )
+    ).toBe(
+      `<a href="vscode://saeris.vscode-jisho/lookup?${encodeURIComponent("食べる")}">Open in Jisho</a>`
     );
   });
 });

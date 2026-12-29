@@ -392,7 +392,7 @@ export default defineConfig({
         // unbundled in node_modules.
         // (The database needs no entry here: `node:sqlite` is a built-in module.)
         neverBundle: ["vscode", /lindera-nodejs/],
-        alwaysBundle: ["vscode-textmate", "vscode-oniguruma", "markdown-it"]
+        alwaysBundle: ["vscode-textmate", "vscode-oniguruma"]
       }
     },
     // The script VS Code loads into its Markdown preview (src/preview). A classic script, not a module, so it is one self-contained file. Chromium, like the webview.

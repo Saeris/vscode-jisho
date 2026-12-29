@@ -2665,13 +2665,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"argparse@npm:^3.0.4":
-  version: 3.0.5
-  resolution: "argparse@npm:3.0.5"
-  checksum: 10/64cc5fb43090916afa376f53edda1895fca5d5d3011602399796abb5d4a9903823c94d55d8c78972142a99ee1e6f104071cd6a56ed245ea0af8f53c600b55df3
-  languageName: node
-  linkType: hard
-
 "aria-hidden@npm:^1.2.3":
   version: 1.2.6
   resolution: "aria-hidden@npm:1.2.6"
@@ -3526,13 +3519,6 @@ __metadata:
   version: 7.0.1
   resolution: "entities@npm:7.0.1"
   checksum: 10/3c0c58d869c45148463e96d21dee2d1b801bd3fe4cf47aa470cd26dfe81d59e9e0a9be92ae083fa02fa441283c883a471486e94538dcfb8544428aa80a55271b
-  languageName: node
-  linkType: hard
-
-"entities@npm:^8.1.0":
-  version: 8.1.0
-  resolution: "entities@npm:8.1.0"
-  checksum: 10/bd2fadbcabcf2cbd5de6b8155289acec9394d004fc095b9c7b3fdb4135468d8823a6de12275b07085e5dc077a142ede24e71098ffeb064000312d2a6960330a2
   languageName: node
   linkType: hard
 
@@ -4786,15 +4772,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"linkify-it@npm:^6.1.2":
-  version: 6.1.2
-  resolution: "linkify-it@npm:6.1.2"
-  dependencies:
-    uc.micro: "npm:^3.0.0"
-  checksum: 10/697b4f260063d73ecc5ee1c6644c4c9c29fee7e2e29446febfbe810192fef0b8997034168d0b1ea561deaa3e5742752b3cfdb415d146610a8730c7c6cd7f039f
-  languageName: node
-  linkType: hard
-
 "lodash.camelcase@npm:^4.3.0":
   version: 4.3.0
   resolution: "lodash.camelcase@npm:4.3.0"
@@ -4957,22 +4934,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"markdown-it@npm:^15.2.1":
-  version: 15.2.1
-  resolution: "markdown-it@npm:15.2.1"
-  dependencies:
-    argparse: "npm:^3.0.4"
-    entities: "npm:^8.1.0"
-    linkify-it: "npm:^6.1.2"
-    mdurl: "npm:^2.1.0"
-    punycode.js: "npm:^2.3.1"
-    uc.micro: "npm:^3.0.0"
-  bin:
-    markdown-it: bin/markdown-it.mjs
-  checksum: 10/e201452fffe38c67a3543cf682b72a7e775519c54d7c99eaa12144a78df531d914df820513507527d488c93d5de64758b631b3b0830338784ed2b7b8d231e94f
-  languageName: node
-  linkType: hard
-
 "marked@npm:^18.0.11":
   version: 18.1.3
   resolution: "marked@npm:18.1.3"
@@ -4993,13 +4954,6 @@ __metadata:
   version: 2.0.0
   resolution: "mdurl@npm:2.0.0"
   checksum: 10/1720349d4a53e401aa993241368e35c0ad13d816ad0b28388928c58ca9faa0cf755fa45f18ccbf64f4ce54a845a50ddce5c84e4016897b513096a68dac4b0158
-  languageName: node
-  linkType: hard
-
-"mdurl@npm:^2.1.0":
-  version: 2.1.0
-  resolution: "mdurl@npm:2.1.0"
-  checksum: 10/b7db2c0aa0479e11c5454b8a6ae055326bd9180b83e58696f89e862b84a0f5c7c80e497be650f205c0807b4567f6ee3e09238a76c8f1217f1fd750a1f6f2146d
   languageName: node
   linkType: hard
 
@@ -7255,13 +7209,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"uc.micro@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "uc.micro@npm:3.0.0"
-  checksum: 10/780ac93f6dbce82e621821430331d7b1378313ec2cf27c2e9b1cd71f9658940bade498d7eab418d6f8eca21c157b3e44baea7f290cf12574d925d269cd7c0ac0
-  languageName: node
-  linkType: hard
-
 "unbzip2-stream@npm:^1.4.3":
   version: 1.4.3
   resolution: "unbzip2-stream@npm:1.4.3"
@@ -7664,7 +7611,6 @@ __metadata:
     deoptkit: "npm:^0.3.0"
     fflate: "npm:^0.8.3"
     lindera-nodejs: "npm:5.3.0"
-    markdown-it: "npm:^15.2.1"
     ovsx: "npm:1.3.0"
     perfect-freehand: "npm:^1.2.3"
     playwright: "npm:^1.65.0"
