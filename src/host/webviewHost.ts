@@ -271,11 +271,11 @@ export class JishoViewProvider
     return provideHover(document, position, token, this.hoverDeps);
   }
 
-  /** Where the word dictionary is. Reading it starts nothing, unlike a lookup. */
-  readonly wordsState = (): DictionaryStatus["state"] =>
-    this.#words.status.state;
-
-  /** What a hover needs, shared by the editor's hover and the Markdown preview's. */
+  /**
+   * What a hover needs, shared by the editor's hover and the Markdown preview's.
+   *
+   * A hover never downloads the dictionary: nobody who points at a word, or opens a preview, has asked for that.
+   */
   readonly hoverDeps: HoverDeps = {
     hoverEnabled: () =>
       vscode.workspace
@@ -283,10 +283,11 @@ export class JishoViewProvider
         .get<boolean>("hover.enabled", true),
     grammarEnabled,
     segment,
-    search: async (lookup, limit) => (await this.#dict()).search(lookup, limit),
+    search: async (lookup, limit) =>
+      (await this.#installedDict()).search(lookup, limit),
     resolveByLemma: async (lemma, pos, reading) =>
-      (await this.#dict()).resolveByLemma(lemma, pos, reading),
-    getWord: async (id) => (await this.#dict()).getWord(id)
+      (await this.#installedDict()).resolveByLemma(lemma, pos, reading),
+    getWord: async (id) => (await this.#installedDict()).getWord(id)
   };
 
   /**
@@ -312,11 +313,24 @@ export class JishoViewProvider
   }
 
   /**
+   * Open the word dictionary ahead of the first query, if it is installed.
+   *
+   * It never downloads one: the Markdown preview activates the extension for every Markdown file, and that is no request for a dictionary. `#provisionDictionary` downloads it, when the panel opens.
+   */
+  async warmDictionary(): Promise<void> {
+    try {
+      await this.#words.acquireIfInstalled();
+    } catch {
+      // As below: the dictionary's status already shows it.
+    }
+  }
+
+  /**
    * Provision and open the word dictionary ahead of the first query. Fire-and-forget: the lifecycle
    * shares one attempt, so a search arriving mid-warm joins it rather than starting a second, and a
    * failure is recorded in its state — which the panel shows — rather than lost.
    */
-  async warmDictionary(): Promise<void> {
+  async #provisionDictionary(): Promise<void> {
     try {
       await this.#words.acquire();
     } catch {
@@ -343,6 +357,13 @@ export class JishoViewProvider
 
   async #dict(): Promise<Remote<Dictionary>> {
     return this.#words.acquire();
+  }
+
+  /** The word dictionary if it is installed. Never downloads. */
+  async #installedDict(): Promise<Remote<Dictionary>> {
+    const words = await this.#words.acquireIfInstalled();
+    if (words !== undefined) return words;
+    throw new DictionaryError("not-ready", "The dictionary is not installed.");
   }
 
   /**
@@ -387,6 +408,8 @@ export class JishoViewProvider
     // this (a deferred timer, tied to sidebar reveal) is now over-engineered for what it defers.
     // Left in place because it is harmless and correct; simplify it deliberately, not incidentally.
     this.#warmTokenizerOnce();
+    // The first time, this is what downloads the dictionary: opening the panel is asking for it.
+    void this.#provisionDictionary();
     this.#view = view;
     this.#ready = false;
     view.onDidDispose(() => {
@@ -557,7 +580,7 @@ export class JishoViewProvider
       dictionaryAction: async ({ action }) => {
         if (action === "retry") {
           // A fresh attempt; its progress and outcome reach the panel as status.
-          void this.warmDictionary();
+          void this.#provisionDictionary();
         } else if (action === "update") {
           await vscode.commands.executeCommand(
             "vscode-jisho.checkForDictionaryUpdates"

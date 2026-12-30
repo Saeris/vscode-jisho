@@ -51,6 +51,9 @@ function activateJisho(context: vscode.ExtensionContext): JishoExports {
   // coming up. Opening it during the first search is what put a database open on that search's
   // critical path. The NAMES database stays lazy: it is the secondary result and plenty of users
   // never search it.
+  //
+  // Only an INSTALLED dictionary is opened. The Markdown preview activates us for every Markdown
+  // file, so the download waits until the panel is opened.
   const warmDb = setTimeout(() => void provider.warmDictionary(), 150);
 
   // Never hold the extension host open for speculative work.

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
  */
 
 const names = vi.hoisted(() => ({ installed: false, provisions: 0 }));
+const words = vi.hoisted(() => ({ installed: true, provisions: 0 }));
 const state = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock("vscode", () => ({
@@ -45,8 +46,12 @@ vi.mock(import("../recentSearches"), () => ({
   clearRecent: async () => undefined
 }));
 vi.mock(import("../ensureDatabase"), () => ({
-  wordDatabaseExists: async () => true,
-  ensureDatabase: async () => "/storage/jisho.db",
+  wordDatabaseExists: async () => words.installed,
+  ensureDatabase: async () => {
+    words.provisions++;
+    words.installed = true;
+    return "/storage/jisho.db";
+  },
   namesDatabaseExists: async () => names.installed,
   ensureNamesDatabase: async () => {
     names.provisions++;
@@ -149,7 +154,29 @@ describe("webview host", () => {
   beforeEach(() => {
     names.installed = false;
     names.provisions = 0;
+    words.installed = true;
+    words.provisions = 0;
     state.clear();
+  });
+
+  it("downloads the dictionary when the panel opens, and not before", async () => {
+    // WHY: the Markdown preview activates the extension for every Markdown file. Warming up or answering a hover must not start a 125 MB download for someone who only opened a README.
+    words.installed = false;
+    const provider = new JishoViewProvider(context());
+    await provider.warmDictionary();
+    await expect(provider.hoverDeps.getWord("1")).rejects.toMatchObject({
+      code: "not-ready"
+    });
+    expect(words.provisions).toBe(0);
+    provider.resolveWebviewView(fakeView().view);
+    await vi.waitFor(() => expect(words.provisions).toBe(1));
+  });
+
+  it("opens an installed dictionary before the panel is", async () => {
+    // WHY: opening it during the first lookup would put a database open on that lookup's critical path.
+    const provider = new JishoViewProvider(context());
+    await provider.warmDictionary();
+    expect(words.provisions).toBe(1);
   });
 
   it("holds an answer for a hidden panel and delivers it when shown", async () => {
