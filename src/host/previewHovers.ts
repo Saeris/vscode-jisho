@@ -26,7 +26,9 @@ export interface PreviewMarkdown {
 }
 
 /** Only the preview names the document it renders and brings the provider of that document's resources. `markdown.api.render` serves other extensions from the same engine, and gets its HTML unchanged. */
-const isPreviewRender = (env: unknown): boolean =>
+const isPreviewRender = (
+  env: unknown
+): env is { currentDocument: vscode.Uri } =>
   typeof env === "object" &&
   env !== null &&
   "currentDocument" in env &&
@@ -34,17 +36,17 @@ const isPreviewRender = (env: unknown): boolean =>
   "resourceProvider" in env &&
   env.resourceProvider !== undefined;
 
-/** What each character of a run answers with. The card is a number in the provider's store, where each distinct card is kept once. */
-type RunHovers = Array<PreviewSpan | null>;
+/** What each character of a run answers with. */
+type RunHovers = Array<[start: number, end: number, card: string] | null>;
 
 /** Runs kept between renders. Past this the ones no preview has drawn lately are dropped, so a long session stays bounded: every edit of a sentence leaves a run behind. */
 const MAX_CACHED_RUNS = 20_000;
 /** Runs looked up at once: enough to keep the dictionary worker busy without flooding it. */
 const BATCH_SIZE = 16;
-/** How often to look whether the dictionary has finished downloading. */
-const NOT_READY_RETRY_MS = 5000;
 /** How long no page must have been rendered before the previews are refreshed. Longer than the preview's own wait after a keystroke. */
 const REFRESH_DELAY_MS = 500;
+/** The same for a page that had all its hovers until it was edited. Longer than a pause for thought. */
+const EDIT_REFRESH_DELAY_MS = 10_000;
 /** `</rt>` and `</rp>` may be left out. The reading then ends where the next part of the ruby starts, or with the ruby. */
 const RUBY_READING = new Set(["rt", "rp"]);
 
@@ -132,7 +134,7 @@ const lookUpRun = async (
   run: string,
   token: vscode.CancellationToken,
   deps: HoverDeps,
-  cardOf: (markdown: string) => number
+  cardOf: (markdown: string) => string
 ): Promise<RunHovers> => {
   const document = { lineAt: () => ({ text: run }) };
   // Every character below asks for the same segmentation of this run.
@@ -160,23 +162,20 @@ const lookUpRun = async (
 const escapeAttribute = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
-/** The runs' hovers as the hidden element the preview's script reads, with only the cards this page uses. */
-const embed = (
-  known: Map<string, RunHovers>,
-  store: readonly string[]
-): string => {
-  const numbers = new Map<number, number>();
+/** The runs' hovers as the hidden element the preview's script reads, with each card once. */
+const embed = (known: Map<string, RunHovers>): string => {
+  const numbers = new Map<string, number>();
   const cards: string[] = [];
   const runs: PreviewHovers["runs"] = {};
   for (const [run, hovers] of known) {
     runs[run] = hovers.map((span): PreviewSpan | null => {
       if (span === null) return null;
-      const [start, end, stored] = span;
-      let card = numbers.get(stored);
+      const [start, end, html] = span;
+      let card = numbers.get(html);
       if (card === undefined) {
         card = cards.length;
-        numbers.set(stored, card);
-        cards.push(store[stored]);
+        numbers.set(html, card);
+        cards.push(html);
       }
       return [start, end, card];
     });
@@ -197,39 +196,42 @@ export interface PreviewHoverOptions {
   deps: HoverDeps;
   /** The preview's own switch. Off, a page is not read at all. */
   enabled: () => boolean;
-  /** Where the dictionary is, read without asking for it: asking starts a failed download again. */
-  dictionaryState: () => DictionaryStatus["state"];
   /** The limit and the waits. The tests shorten them. */
   maxRuns?: number;
   refreshMs?: number;
-  retryMs?: number;
+  editRefreshMs?: number;
 }
 
 export class PreviewHoverProvider implements vscode.Disposable {
   #options: Required<PreviewHoverOptions>;
   #cache = new Map<string, RunHovers>();
-  /** Every distinct card, once. */
-  #cards: string[] = [];
-  /** Each card's place in `#cards`. */
-  #cardNumbers = new Map<string, number>();
+  /** Each card's HTML by its Markdown, so it is rendered once. */
+  #cards = new Map<string, string>();
   /** The dictionary's answers so far, so a word is fetched once in a session. */
   #words: WordLookups;
   /** The kept runs a preview has drawn since the last trim. */
   #drawn = new Set<string>();
   #pending = new Set<string>();
   #working = false;
-  #retry: NodeJS.Timeout | undefined;
   /** Renders the cards. There is none until the preview has handed over its engine. */
   #cardEngine: CardMarkdown | undefined;
+  /** The documents whose last render lacks hovers that were not looked up yet. */
+  #incomplete = new Set<string>();
+  /** The documents once drawn with every hover. What they lack since then, an edit brought. */
+  #completed = new Set<string>();
   /** Set while a refresh waits for the renders to pause. */
   #refresh: NodeJS.Timeout | undefined;
+  /** A lookup failed, so a page waits for a dictionary that works. */
+  #failed = false;
+  /** The dictionary was replaced, so the answers kept are the old one's. */
+  #outdated = false;
   #cancel = new vscode.CancellationTokenSource();
 
   constructor(options: PreviewHoverOptions) {
     this.#options = {
       maxRuns: MAX_CACHED_RUNS,
       refreshMs: REFRESH_DELAY_MS,
-      retryMs: NOT_READY_RETRY_MS,
+      editRefreshMs: EDIT_REFRESH_DELAY_MS,
       ...options
     };
     this.#words = this.#rememberWords();
@@ -242,7 +244,10 @@ export class PreviewHoverProvider implements vscode.Disposable {
     const render = renderer.render.bind(renderer);
     renderer.render = (tokens, options, env) => {
       const html = render(tokens, options, env);
-      return isPreviewRender(env) ? html + this.#hoversFor(html) : html;
+      const source: unknown = env;
+      return isPreviewRender(source)
+        ? html + this.#hoversFor(html, source.currentDocument.toString())
+        : html;
     };
     return md;
   };
@@ -254,34 +259,45 @@ export class PreviewHoverProvider implements vscode.Disposable {
   }
 
   /**
+   * The dictionary changed state. Once it works, draw the pages that waited for it, and those whose answers came from the one it replaced.
+   *
+   * Nothing here asks for the dictionary, so a failed download is not started again.
+   */
+  dictionaryChanged = (state: DictionaryStatus["state"]): void => {
+    if (state === "swapping") this.#outdated = true;
+    if (state !== "ready") return;
+    if (this.#outdated) this.reset();
+    else if (this.#failed) {
+      this.#failed = false;
+      void refreshPreviews();
+    }
+  };
+
+  /**
    * Draw the previews again, once no page has been rendered for a moment.
    *
-   * A refresh reloads the whole page, where an edit only patches it. After every lookup, that would be a reload at each pause in the typing. So this waits for the typing to stop, and the pages rendered until then carry what is known so far.
+   * A refresh reloads the whole page, where an edit only patches it: it closes what the reader opened and drops their selection. A page that is being opened needs one, to show any hovers. A page that is being edited gets the answers with its next edit, so it is reloaded only when it is left alone for much longer.
    */
   #refreshSoon(): void {
     clearTimeout(this.#refresh);
-    this.#refresh = setTimeout(() => {
-      this.#refresh = undefined;
-      void refreshPreviews();
-    }, this.#options.refreshMs);
+    const { refreshMs, editRefreshMs } = this.#options;
+    const edited = this.#incomplete.isSubsetOf(this.#completed);
+    this.#refresh = setTimeout(
+      () => {
+        this.#refresh = undefined;
+        // A page still open comes back here when it is rendered. One closed by now must not be waited for.
+        this.#incomplete.clear();
+        void refreshPreviews();
+      },
+      edited ? editRefreshMs : refreshMs
+    );
     this.#refresh.unref();
   }
 
-  /**
-   * Draw the previews again when the download is done.
-   *
-   * This reads the state and never asks for the dictionary. Asking starts a failed download again, and only the reader rendering a page may do that.
-   */
-  #waitForDictionary(): void {
-    clearTimeout(this.#retry);
-    this.#retry = setTimeout(() => {
-      const state = this.#options.dictionaryState();
-      if (state === "ready") void refreshPreviews();
-      else if (state !== "failed" && state !== "absent") {
-        this.#waitForDictionary();
-      }
-    }, this.#options.retryMs);
-    this.#retry.unref();
+  /** No page lacks a hover any more, so there is nothing to refresh for. */
+  #cancelRefresh(): void {
+    clearTimeout(this.#refresh);
+    this.#refresh = undefined;
   }
 
   /** Stop the lookups in progress and let go of everything kept. */
@@ -289,48 +305,33 @@ export class PreviewHoverProvider implements vscode.Disposable {
     this.#cancel.cancel();
     this.#cancel.dispose();
     this.#cancel = new vscode.CancellationTokenSource();
+    this.#cancelRefresh();
     this.#pending.clear();
-    this.#forget();
-  }
-
-  #forget(): void {
+    this.#incomplete.clear();
+    this.#completed.clear();
     this.#cache.clear();
     this.#drawn.clear();
-    this.#cards = [];
-    this.#cardNumbers.clear();
+    this.#failed = false;
+    this.#outdated = false;
+    this.#forgetWords();
+  }
+
+  #forgetWords(): void {
+    this.#cards.clear();
     this.#words = this.#rememberWords();
   }
 
   /**
-   * Keep only the runs drawn since the last trim, with the cards they show.
+   * Keep only the runs drawn since the last trim.
    *
    * Not everything is dropped: an open page would then ask for all its runs again, pass the limit again, and be looked up without end.
    */
   #trim(): void {
-    const kept = [...this.#cache].filter(([run]) => this.#drawn.has(run));
-    const cards = this.#cards;
-    this.#forget();
-    for (const [run, hovers] of kept) {
-      this.#cache.set(
-        run,
-        hovers.map((span): PreviewSpan | null =>
-          span === null
-            ? null
-            : [span[0], span[1], this.#cardNumber(cards[span[2]])]
-        )
-      );
+    for (const run of this.#cache.keys()) {
+      if (!this.#drawn.has(run)) this.#cache.delete(run);
     }
-  }
-
-  /** A card's number in the store. A new card is added to it. */
-  #cardNumber(html: string): number {
-    let card = this.#cardNumbers.get(html);
-    if (card === undefined) {
-      card = this.#cards.length;
-      this.#cards.push(html);
-      this.#cardNumbers.set(html, card);
-    }
-    return card;
+    this.#drawn.clear();
+    this.#forgetWords();
   }
 
   #rememberWords(): WordLookups {
@@ -343,19 +344,15 @@ export class PreviewHoverProvider implements vscode.Disposable {
   }
 
   dispose(): void {
-    clearTimeout(this.#retry);
-    clearTimeout(this.#refresh);
     this.#release();
     this.#cancel.dispose();
   }
 
-  #hoversFor(html: string): string {
+  #hoversFor(html: string, page: string): string {
     const { enabled, deps } = this.#options;
     if (!enabled() || !deps.hoverEnabled()) return "";
-    // Still being edited: the refresh waits for this page too.
-    if (this.#refresh !== undefined) this.#refreshSoon();
-    const runs = pageRuns(html);
-    if (!hasKana(runs)) return "";
+    const onPage = pageRuns(html);
+    const runs = hasKana(onPage) ? onPage : [];
     const known = new Map<string, RunHovers>();
     for (const run of runs) {
       const hovers = this.#cache.get(run);
@@ -365,8 +362,17 @@ export class PreviewHoverProvider implements vscode.Disposable {
         this.#drawn.add(run);
       }
     }
+    if (known.size === runs.length) {
+      this.#incomplete.delete(page);
+      this.#completed.add(page);
+    } else this.#incomplete.add(page);
+    if (this.#refresh !== undefined) {
+      // Still being edited: the refresh waits for this page too, unless this render brought all it was for.
+      if (this.#incomplete.size > 0) this.#refreshSoon();
+      else this.#cancelRefresh();
+    }
     if (this.#pending.size > 0) void this.#lookUpPending();
-    return embed(known, this.#cards);
+    return runs.length > 0 ? embed(known) : "";
   }
 
   async #lookUpPending(): Promise<void> {
@@ -374,49 +380,47 @@ export class PreviewHoverProvider implements vscode.Disposable {
     if (this.#working || engine === undefined) return;
     this.#working = true;
     const { hoverEnabled, grammarEnabled, segment } = this.#options.deps;
-    /** This pass's cards by their Markdown, so each is rendered once. */
-    const rendered = new Map<string, number>();
-    const cardOf = (markdown: string): number => {
-      let card = rendered.get(markdown);
+    const cardOf = (markdown: string): string => {
+      let card = this.#cards.get(markdown);
       if (card === undefined) {
-        card = this.#cardNumber(openableLinks(engine.render(markdown)));
-        rendered.set(markdown, card);
+        card = openableLinks(engine.render(markdown));
+        this.#cards.set(markdown, card);
       }
       return card;
     };
     let found = false;
-    try {
-      while (this.#pending.size > 0) {
-        const { token } = this.#cancel;
-        const deps = { hoverEnabled, grammarEnabled, segment, ...this.#words };
-        const batch = [...this.#pending].slice(0, BATCH_SIZE);
+    while (this.#pending.size > 0) {
+      const { token } = this.#cancel;
+      const deps = { hoverEnabled, grammarEnabled, segment, ...this.#words };
+      const batch = [...this.#pending].slice(0, BATCH_SIZE);
+      try {
         const answers = await Promise.all(
           batch.map(async (run) => lookUpRun(run, token, deps, cardOf))
         );
-        // Released during the lookup: these answers follow the old settings, and their cards are gone.
-        if (token.isCancellationRequested) {
-          rendered.clear();
-          continue;
-        }
+        // Released during the lookup: these answers follow the old settings or the old dictionary.
+        if (token.isCancellationRequested) continue;
         for (const [index, run] of batch.entries()) {
           this.#cache.set(run, answers[index]);
           this.#drawn.add(run);
           this.#pending.delete(run);
         }
         found = true;
-        // Tokenizing is synchronous, and this thread is shared with every other extension: let them in between batches.
-        await setImmediate();
+      } catch (error) {
+        // Released during the lookup, so this failure says nothing about the runs waiting now.
+        if (token.isCancellationRequested) continue;
+        // Dropped rather than kept, so a lasting failure is not retried until the page is next rendered.
+        this.#pending.clear();
+        this.#failed = true;
+        // A dictionary that is not installed, or still downloading, is no fault to report.
+        if (!(error instanceof DictionaryError && error.code === "not-ready")) {
+          log().warn(`preview hovers failed: ${String(error)}`);
+        }
       }
-    } catch (error) {
-      // Dropped rather than kept, so a lasting failure is not retried until the page is next rendered.
-      this.#pending.clear();
-      if (error instanceof DictionaryError && error.code === "not-ready") {
-        this.#waitForDictionary();
-      } else log().warn(`preview hovers failed: ${String(error)}`);
-    } finally {
-      this.#working = false;
+      // Tokenizing is synchronous, and this thread is shared with every other extension: let them in between batches.
+      await setImmediate();
     }
+    this.#working = false;
     if (this.#cache.size > this.#options.maxRuns) this.#trim();
-    if (found) this.#refreshSoon();
+    if (found && this.#incomplete.size > 0) this.#refreshSoon();
   }
 }

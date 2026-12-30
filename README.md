@@ -450,7 +450,9 @@ Hover cards give you the reading, the meaning, and, for a conjugated word, how i
 
 The same cards appear in VS Code's **Markdown preview**. Hovers there cover pages that contain kana, so a page of Chinese is left alone. The first time you follow **Open in Jisho** from the preview, VS Code asks whether Jisho may open the link.
 
-The preview cannot ask for one word at a time, so Jisho looks up every Japanese word on the page when it is rendered. If a long document is slow to preview, turn its hovers off with the Jisho button in the preview's title bar, or with `vscode-jisho.hover.markdownPreview`.
+The hovers use the dictionary that Jisho downloads when you first open its panel, so open the panel once if a preview shows none.
+
+The preview cannot ask for one word at a time, so Jisho looks up every Japanese word on the page when it is rendered. Words you add while the preview is open get their hovers with your next edit, or about ten seconds after you stop. If a long document is slow to preview, turn its hovers off with the Jisho button in the preview's title bar, or with `vscode-jisho.hover.markdownPreview`.
 
 To turn all hovers off, set `vscode-jisho.hover.enabled` to `false`.
 

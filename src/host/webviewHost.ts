@@ -122,6 +122,9 @@ export class JishoViewProvider
   #warmedTokenizer = false;
   /** One handler per request type, checked against the protocol — see `#buildHandlers`. */
   readonly #handlers: Handlers;
+  readonly #wordsState = new vscode.EventEmitter<DictionaryStatus["state"]>();
+  /** The word dictionary changed state. */
+  readonly onWordsState = this.#wordsState.event;
 
   constructor(context: vscode.ExtensionContext) {
     this.#context = context;
@@ -154,7 +157,10 @@ export class JishoViewProvider
         }),
       rename,
       classify: classifyFailure,
-      onStatus
+      onStatus: ({ state }) => {
+        onStatus();
+        this.#wordsState.fire(state);
+      }
     });
     this.#names = new DictionaryLifecycle<Remote<NamesDictionary>>({
       exists: async (): Promise<boolean> => namesDatabaseExists(context),
@@ -706,6 +712,7 @@ export class JishoViewProvider
   }
 
   async dispose(): Promise<void> {
+    this.#wordsState.dispose();
     await Promise.all(
       [this.#words, this.#names].map(async (lifecycle) => {
         try {

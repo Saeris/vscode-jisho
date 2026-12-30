@@ -86,10 +86,12 @@ function activateJisho(context: vscode.ExtensionContext): JishoExports {
   posDecorator.refreshAll();
   const previewHovers = new PreviewHoverProvider({
     deps: provider.hoverDeps,
-    enabled: previewHoversEnabled,
-    dictionaryState: provider.wordsState
+    enabled: previewHoversEnabled
   });
-  context.subscriptions.push(previewHovers);
+  context.subscriptions.push(
+    previewHovers,
+    provider.onWordsState(previewHovers.dictionaryChanged)
+  );
   // Search wants the dictionary form (食べました → 食べる finds the entry); speech wants the form
   // as written, since reading back a lemma would say a word the user didn't write.
   const pushWord = (action: HostPush["action"]) => async (): Promise<void> => {

@@ -93,7 +93,6 @@ const eachCharacter: HoverDeps["segment"] = async (text) =>
     parts: []
   }));
 
-/** A preview: renders as VS Code does, naming the document. */
 /** A stand-in for the preview's markdown-it, which knows paragraphs only. The real one is driven by the E2E tests. */
 class FakeMarkdown {
   renderer = {
@@ -112,6 +111,7 @@ const pause = async (ms: number): Promise<void> =>
     setTimeout(resolve, ms);
   });
 
+/** A preview: renders as VS Code does, naming the document. */
 const preview = (
   deps: HoverDeps,
   options: Partial<PreviewHoverOptions> = {}
@@ -119,19 +119,18 @@ const preview = (
   const provider = new PreviewHoverProvider({
     deps,
     enabled: () => switches.on,
-    dictionaryState: () => "ready",
     refreshMs: 0,
-    retryMs: 0,
+    editRefreshMs: 0,
     ...options
   });
   const md = provider.extendMarkdownIt(new FakeMarkdown());
-  const render = (text: string): string =>
+  const render = (text: string, file = "notes.md"): string =>
     md.render(text, {
-      currentDocument: "file:///notes.md",
+      currentDocument: `file:///${file}`,
       resourceProvider: {}
     });
-  const hovers = (text: string): PreviewHovers | null => {
-    const json = /data-hovers="(?<json>[^"]*)"/.exec(render(text))?.groups
+  const hovers = (text: string, file?: string): PreviewHovers | null => {
+    const json = /data-hovers="(?<json>[^"]*)"/.exec(render(text, file))?.groups
       ?.json;
     return json === undefined
       ? null
@@ -251,27 +250,103 @@ describe("previewHoverProvider", () => {
     await vi.waitFor(() => expect(refreshes.count).toBe(1));
   });
 
-  it("draws the page when the download is done, and leaves a failed one alone", async () => {
-    // WHY: asking for the dictionary starts a failed download again, so a timer that asks would repeat a 320 MB download for as long as a preview is open.
-    let state: "downloading" | "failed" | "ready" = "downloading";
-    const search = vi.fn<() => Promise<never>>(async () => {
-      throw new DictionaryError("not-ready", "wait");
-    });
-    const { hovers } = preview(fakeDeps({ search, resolveByLemma: search }), {
-      dictionaryState: () => state,
-      retryMs: 10
-    });
-    hovers("猫はいる");
-    await pause(50);
-    state = "failed";
-    await pause(50);
-    const asked = search.mock.calls.length;
-    await pause(50);
-    expect(search).toHaveBeenCalledTimes(asked);
-    expect(refreshes.count).toBe(0);
-    state = "ready";
+  it("does not reload a page for hovers its next edit brings", async () => {
+    // WHY: an edit patches the page, and a refresh reloads it: opened sections close and the selection is lost. Someone who writes Japanese beside the preview would lose them at every pause.
+    const { hovers } = preview(fakeDeps(), { editRefreshMs: 100 });
     hovers("猫はいる");
     await vi.waitFor(() => expect(refreshes.count).toBe(1));
+    hovers("猫はいる");
+    hovers("猫はいるよ");
+    await pause(50);
+    expect(refreshes.count).toBe(1);
+    expect(hovers("猫はいるよ\n\nok")?.runs["猫はいるよ"]).toHaveLength(5);
+    await pause(150);
+    expect(refreshes.count).toBe(1);
+  });
+
+  it("reloads an edited page once it is left alone", async () => {
+    // WHY: a file rewritten by another program has no next edit, and its new words would never get a hover.
+    const { hovers } = preview(fakeDeps(), { editRefreshMs: 100 });
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(refreshes.count).toBe(1));
+    hovers("猫はいる");
+    hovers("犬もいる");
+    await pause(50);
+    expect(refreshes.count).toBe(1);
+    await vi.waitFor(() => expect(refreshes.count).toBe(2));
+  });
+
+  it("does not make a newly opened page wait as long as an edited one", async () => {
+    // WHY: until its refresh a new page has no hovers at all, whatever other page is open.
+    const { hovers } = preview(fakeDeps(), { editRefreshMs: 60_000 });
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(refreshes.count).toBe(1));
+    hovers("猫はいる");
+    hovers("犬もいる", "other.md");
+    await vi.waitFor(() => expect(refreshes.count).toBe(2));
+  });
+
+  it("draws the page once the dictionary works, and does not ask for it meanwhile", async () => {
+    // WHY: the page was drawn without hovers and nothing else would draw it again. Asking in the meantime could restart a download that failed.
+    let ready = false;
+    const getWord = vi.fn<HoverDeps["getWord"]>(async () => {
+      if (!ready) throw new DictionaryError("not-ready", "wait");
+      return { kana: [], senses: [] } as never;
+    });
+    const { provider, hovers } = preview(fakeDeps({ getWord }));
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(getWord).toHaveBeenCalledOnce());
+    provider.dictionaryChanged("downloading");
+    provider.dictionaryChanged("failed");
+    await pause(20);
+    expect(getWord).toHaveBeenCalledOnce();
+    expect(refreshes.count).toBe(0);
+    ready = true;
+    provider.dictionaryChanged("ready");
+    expect(refreshes.count).toBe(1);
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(refreshes.count).toBe(2));
+    expect(hovers("猫はいる")?.runs["猫はいる"]).toHaveLength(4);
+  });
+
+  it("does not reload for a dictionary that was only being opened", async () => {
+    // WHY: the first lookup of a session is what opens the dictionary. Treating that as news would reload every page twice.
+    const { provider, hovers } = preview(fakeDeps());
+    hovers("猫はいる");
+    provider.dictionaryChanged("opening");
+    provider.dictionaryChanged("ready");
+    await vi.waitFor(() => expect(refreshes.count).toBe(1));
+    await pause(20);
+    expect(refreshes.count).toBe(1);
+  });
+
+  it("asks an updated dictionary again", async () => {
+    // WHY: answers are kept for the session, so after an update the preview would show the old dictionary's until the window is reloaded.
+    const deps = fakeDeps();
+    const { provider, hovers } = preview(deps);
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(refreshes.count).toBe(1));
+    provider.dictionaryChanged("swapping");
+    provider.dictionaryChanged("ready");
+    expect(refreshes.count).toBe(2);
+    expect(hovers("猫はいる")?.runs).toEqual({});
+    await vi.waitFor(() => expect(deps.getWord).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the page's lookups when an old one fails after a release", async () => {
+    // WHY: an update closes the dictionary under a lookup in progress. Its failure must not cancel the lookups of the page drawn since.
+    const first = Promise.withResolvers<never>();
+    const getWord = vi
+      .fn<HoverDeps["getWord"]>(async () => ({ kana: [], senses: [] }) as never)
+      .mockReturnValueOnce(first.promise);
+    const { provider, hovers } = preview(fakeDeps({ getWord }));
+    hovers("猫はいる");
+    await vi.waitFor(() => expect(getWord).toHaveBeenCalledOnce());
+    provider.reset();
+    hovers("猫はいる");
+    first.reject(new DictionaryError("io", "closed"));
+    await vi.waitFor(() => expect(refreshes.count).toBe(2));
+    expect(hovers("猫はいる")?.runs["猫はいる"]).toHaveLength(4);
   });
 
   it("reads nothing while switched off", () => {

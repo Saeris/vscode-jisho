@@ -17,6 +17,18 @@ vi.mock("vscode", () => ({
     getConfiguration: () => ({ get: (_k: string, d: unknown) => d })
   },
   window: {},
+  EventEmitter: class {
+    #listeners: ((value: unknown) => void)[] = [];
+    event = (listener: (value: unknown) => void): void => {
+      this.#listeners.push(listener);
+    };
+    fire(value: unknown): void {
+      for (const listener of this.#listeners) listener(value);
+    }
+    dispose(): void {
+      this.#listeners = [];
+    }
+  },
   Uri: {
     // The fake context hands paths around as plain strings.
     joinPath: (...parts: string[]) => parts.join("/")
@@ -177,6 +189,15 @@ describe("webview host", () => {
     const provider = new JishoViewProvider(context());
     await provider.warmDictionary();
     expect(words.provisions).toBe(1);
+  });
+
+  it("tells the preview's hovers when the dictionary is ready", async () => {
+    // WHY: a preview opened before the dictionary was installed has no hovers, and this event is the only thing that draws it again.
+    const provider = new JishoViewProvider(context());
+    const states: string[] = [];
+    provider.onWordsState((next) => states.push(next));
+    await provider.warmDictionary();
+    expect(states).toEqual(["opening", "opening", "ready"]);
   });
 
   it("holds an answer for a hidden panel and delivers it when shown", async () => {

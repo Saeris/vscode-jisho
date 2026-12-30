@@ -271,12 +271,12 @@
       "editor/title": [
         {
           "command": "vscode-jisho.disablePreviewHovers",
-          "when": "config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
+          "when": "config.vscode-jisho.hover.enabled && config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
           "group": "navigation@9"
         },
         {
           "command": "vscode-jisho.enablePreviewHovers",
-          "when": "!config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
+          "when": "config.vscode-jisho.hover.enabled && !config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
           "group": "navigation@9"
         }
       ],
