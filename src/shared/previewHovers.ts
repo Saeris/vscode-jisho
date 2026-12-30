@@ -32,11 +32,3 @@ export const isInlineTag = (tag: string): boolean =>
 
 export const isSkippedTag = (tag: string): boolean =>
   SKIPPED_TAGS.has(tag.toLowerCase());
-
-/** The same characters the editor hover treats as Japanese. */
-const JA_RUN = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
-
-export const textRuns = (
-  text: string
-): Array<{ text: string; start: number }> =>
-  [...text.matchAll(JA_RUN)].map((m) => ({ text: m[0], start: m.index }));

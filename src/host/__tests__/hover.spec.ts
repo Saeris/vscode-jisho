@@ -5,11 +5,11 @@ import {
   auxiliaryAt,
   groupSegments,
   japaneseRunAt,
-  japaneseRuns,
   stripRuby,
   toStrippedIndex,
   wordAt
 } from "../hover";
+import { japaneseRuns } from "../../shared/japanese";
 
 describe("japaneseRunAt", () => {
   it("finds the contiguous Japanese run around the cursor in mixed text", () => {

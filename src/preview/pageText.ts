@@ -1,8 +1,8 @@
 /** Finding the embedded hover for a place in the rendered page. Kept apart from the card so it is tested without a pointer. */
+import { japaneseRuns } from "../shared/japanese";
 import {
   isInlineTag,
   isSkippedTag,
-  textRuns,
   type PreviewHovers
 } from "../shared/previewHovers";
 
@@ -58,7 +58,7 @@ export const hoverAt = (
   const piece = pieces.find((p) => p.node === node);
   if (piece === undefined) return null;
   const at = piece.start + offset;
-  const run = textRuns(text).find(
+  const run = japaneseRuns(text).find(
     (r) => at >= r.start && at < r.start + r.text.length
   );
   if (run === undefined || !Object.hasOwn(hovers.runs, run.text)) return null;

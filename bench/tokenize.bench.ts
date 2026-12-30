@@ -23,7 +23,8 @@ import { benchObserved } from "deoptkit/bench";
 import { describe, it } from "vite-plus/test";
 import { against, baselineFor } from "./baseline";
 import { segment } from "../src/host/tokenizer";
-import { japaneseRuns, stripRuby } from "../src/host/hover";
+import { stripRuby } from "../src/host/hover";
+import { japaneseRuns } from "../src/shared/japanese";
 
 const HAS_KANJI = /[㐀-鿿豈-﫿]/;
 

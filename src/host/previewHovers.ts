@@ -12,10 +12,10 @@ import {
   HOVER_DATA_ID,
   isInlineTag,
   isSkippedTag,
-  textRuns,
   type PreviewHovers,
   type PreviewSpan
 } from "../shared/previewHovers";
+import { japaneseRuns } from "../shared/japanese";
 import type { DictionaryStatus } from "../shared/messages";
 
 /** The part of the preview's own markdown-it that we touch. It is VS Code's copy: this extension ships none. */
@@ -75,7 +75,7 @@ export const pageRuns = (html: string): string[] => {
     } else if (!isInlineTag(tag)) text += "\n";
   }
   if (skipping === undefined) text += html.slice(cursor);
-  return [...new Set(textRuns(text).map((run) => run.text))];
+  return [...new Set(japaneseRuns(text).map((run) => run.text))];
 };
 
 /** Kana is what tells Japanese from Chinese, which shares the kanji. */

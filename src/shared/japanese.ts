@@ -42,3 +42,22 @@ export const isKanjiChar = (character: string): boolean =>
  */
 export const isKanjiForReading = (character: string): boolean =>
   /[㐀-鿿豈-﫿々〆]/u.test(character);
+
+/** Kana, CJK ideographs (+ compat), the prolonged-sound mark and iteration marks. */
+const JA_CHAR = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]/;
+/** The same class, as whole runs. */
+const JA_RUN = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
+
+/** Is this single character part of Japanese text? */
+export const isJapaneseChar = (character: string): boolean =>
+  JA_CHAR.test(character);
+
+export interface JaRun {
+  text: string;
+  /** Offset of the run's first character within the text. */
+  start: number;
+}
+
+/** Every Japanese run in a text, in order. The editor, the host and the preview's script all cut text with this, because the preview finds a word's hover by its run. */
+export const japaneseRuns = (text: string): JaRun[] =>
+  [...text.matchAll(JA_RUN)].map((m) => ({ text: m[0], start: m.index }));
