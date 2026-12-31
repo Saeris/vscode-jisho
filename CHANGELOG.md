@@ -9,6 +9,61 @@
 
 
 
+
+## 0.6.0
+<sub>2026-12-31</sub>
+
+- [#60](https://github.com/Saeris/vscode-jisho/pull/60)  *(minor)* Thanks [@yuanchen-zhu](https://github.com/yuanchen-zhu)!
+  **Hovers in the Markdown preview.** Point at a Japanese word in VS Code's built-in Markdown preview to see the same card the editor shows: reading, meaning, conjugation, and the grammar notes. It reads through bold text and furigana, and **Open in Jisho** opens the full entry. Pages without any kana are left alone, so Chinese documents are not looked up. The preview looks up every word of a page when it renders, and reloads to show words you add once you stop typing. To turn these hovers off by themselves, run **Jisho: Toggle Hovers in Markdown Preview** or set `vscode-jisho.hover.markdownPreview` to `false`.
+
+  Opening a Markdown file now starts Jisho, so once the dictionary is installed, hovers in the editor work without opening the panel first. The dictionary is still downloaded only when you first open the panel. A dictionary update now reaches words the preview has already looked up.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **Hovers now work in text written without kanji.** Pointing at a word in これはとてもおいしいです used to show nothing, because Jisho looked the whole phrase up as one word. Now each word has its own hover, in the editor and in the Markdown preview.
+
+  **Hovers are right about more everyday words.** その ("that") showed 園 ("garden"), ここ ("here") showed 個々 ("individual"), あなた ("you") showed 彼方 ("yonder"), and すいた in お腹がすいた showed 梳く ("to comb"). Pronouns, interjections and words like この and その are now matched as what they are, and a rare word no longer beats a common one that sounds the same.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **Search finds words it missed.** Tシャツ, half-width katakana (ﾃﾚﾋﾞ) and full-width romaji now work, and so do 宿題しました, たべながら, たべろ, たべちゃった and other forms that found nothing.
+
+  **Better first results.** 行った leads with 行く and 分かった with 分かる. する, いく and はい lead with the everyday word instead of a rarer one with the same reading, and いった now offers 行く.
+
+  Rare kanji such as 𠮟 and 𩸽, and the 〇 in 二〇二四年, are now part of the word around them.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **The hover reads words with a suffix as one word.** 三人 is "three people", not "three", and 食べ方 is "way of eating", not "to eat". In 田中さん, pointing at さん explains さん. The 時 of 帰る時 and the こと of 食べること are words of their own, in the hover, the sentence breakdown and Add Spacing.
+
+  **Add Furigana and Add Spacing leave addresses and code alone.** Link targets, URLs, inline code, code fences and front matter stay as they are. The commands now work on every selection, and no longer touch the line after a selection of whole lines. A word whose reading is unknown gets no furigana instead of a wrong one.
+
+  A hover on a very long line no longer slows the editor, and turning part-of-speech highlighting off while it is working now removes all of it.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **The panel keeps your place.** Going back from a word returns to the same position and order in its word list, and the keyboard focus returns to the row you opened. A link from one word to another opens at the top of the new page. Choosing another tab leaves an open word list.
+
+  **Conjugation tables follow the way a word is written.** する, くれる, いる and other words written in kana now have a correct table. ある no longer shows forms that nobody uses, and 愛する gives 愛せる and 愛さない.
+
+  **Handwriting recovers from a wrong stroke.** Undo offers new candidates for what is left, and a second finger, a right-click or an interrupted stroke no longer adds a line.
+
+  A category that cannot open says why and offers a way out, instead of showing an empty list. A search with only names no longer says "No results". A tag filter no longer stays on, unseen, when a link starts a new search. The panel follows VS Code's Reduce Motion setting.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **"More examples" shows sentences with the word in them.** Tatoeba's index often names the exact entry a sentence belongs to, and that was read as a pronunciation. 葉 ("leaf"), 歯 ("tooth") and 戸 ("door") listed sentences that only contain a particle with the same sound.
+
+  **English searches find more.** "dog" now leads with 犬. Words with accents are found by plain letters: "cafe" finds カフェ and "tohoku" finds 東北.
+
+  These are in the dictionary data, so they arrive with the next dictionary update. The licences of the libraries inside the panel now ship with it.
+- [#63](https://github.com/Saeris/vscode-jisho/pull/63)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **Furigana and hovers read more words correctly.** The tokenizer is now Lindera 7. 助けよう was given the reading すけよう and 忙しい was read せわしい; both are now right, and so are 厳しい, 辛い, 狡い and others. It also splits text in about half the time. A する after a full stop is no longer joined to it.
+- [#64](https://github.com/Saeris/vscode-jisho/pull/64)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **English searches lead with the everyday word.** "I" starts with 私, "company" with 会社 and "go" with 行く. Before, they started with 胃, カンパニー and 御. A verb is found without its "to", so "cut" gives 切る. Romaji works as before: "sake" is still 酒.
+
+  Code examples in Rust's `///` and `//!` comments are no longer colored as prose.
+- [#65](https://github.com/Saeris/vscode-jisho/pull/65)  *(minor)* Thanks [@Saeris](https://github.com/Saeris)!
+  **The panel is tidier and looks more like the rest of VS Code.** Its buttons use VS Code's own icons instead of emoji, every page starts at the same left edge, and rows light up across their full width. A word now looks the same in search results, category lists and on a kanji's page. In a narrow sidebar a word moves to its own line instead of breaking in the middle.
+
+  On light themes the "common" marker on a word's page can be read again.
+- [#61](https://github.com/Saeris/vscode-jisho/pull/61)  *(patch)* Thanks [@Saeris](https://github.com/Saeris)!
+  **The first dictionary download no longer fails at the end.** A cleanup that runs three seconds after Jisho starts could delete the file a new user was still downloading. It now leaves recent downloads alone, and two VS Code windows can download at the same time.
+
+  **A dictionary update that fails now says so.** It used to end without a word and leave the panel at "Updating the dictionary". On Windows the message tells you when another VS Code window is in the way.
+
+  Reporting an issue no longer starts the dictionary download.
+
 ## 0.5.1
 <sub>2026-11-30</sub>
 
