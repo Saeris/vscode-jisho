@@ -93,7 +93,10 @@ jobs:
       # Bumpy runs the per-package build/publish commands from package.json's `bumpy` block:
       # package-platforms.ts builds one .vsix per target (each with its matching lindera-nodejs
       # native binary), then publish-vsix.ts publishes every target to the Marketplace + Open VSX.
-      - run: vp dlx @varlock/bumpy ci release
+      #
+      # The version in yarn.lock. `vp dlx` fetched the newest one, minutes old if so, and gave it the
+      # publishing tokens below.
+      - run: vp exec bumpy ci release
         env:
           GH_TOKEN: ${{ github.token }}
           BUMPY_GH_TOKEN: ${{ secrets.BUMPY_GH_TOKEN }}

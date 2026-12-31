@@ -63,7 +63,7 @@ assets/**
 !assets/onig.wasm
 
 # Exclude node_modules by default, but the neverBundle'd runtime packages must ship in the
-# .vsix — they are loaded from node_modules at runtime (Turso's native addon, Lindera's .node).
+# .vsix — they are loaded from node_modules at runtime (Lindera's .node).
 node_modules/**
 # `lindera-nodejs` resolves a per-platform `.node` at runtime, so both it and the platform package
 # must ship (only the current platform's is present after per-target packaging). The database needs
@@ -80,6 +80,8 @@ e2e/**
 test-results/**
 .vitest-attachments/**
 .deopt/**
+.release-check/**
+.vitest/**
 # Compiled benchmarks. `bench/**` above keeps the sources out; this keeps their build output out
 # too, which is 1.76 MB of code nothing in the extension loads.
 dist/bench/**

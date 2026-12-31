@@ -57,13 +57,13 @@ Run it whenever a change touches a documented screen. See the `writing-docs` and
 
 ## Bump files
 
-Every user-facing change needs a bump file:
+Every pull request needs a bump file:
 
 ```bash
 yarn bumpy add
 ```
 
-Bump files describe **what a user notices**, not what changed in the code. Read two or three existing ones in [.bumpy/](./.bumpy/) for the voice. Documentation-only changes do not need one.
+Bump files describe **what a user notices**, not what changed in the code. Read two or three existing ones in [.bumpy/](./.bumpy/) for the voice. A change that ships nothing, such as documentation, gets an empty one: `yarn bumpy add --empty`.
 
 ## Building and packaging
 
@@ -85,7 +85,7 @@ The "Dictionary Data" workflow (`.github/workflows/dictionary.yml`) builds and p
 
 More than one schema is live at once, because every published version keeps downloading its own. So the workflow builds each schema that a published release reads, from the newest code that reads it: the current commit for its own schema, and the newest release tag for any older one (`scripts/data-builds.ts`). Tagging a release is what adds its schema to the set; there is no list to keep.
 
-- **A push** that changes the schema or the data build rebuilds the current schema only.
+- **A push** that changes the schema or the data build rebuilds the current schema only, tests it, and publishes it to the installed versions that read that schema.
 - **A manual run** rebuilds every live schema. Run it after an upstream dictionary update, so the versions already installed get the new data too.
 - **A manual run with `publish` off** builds and checks everything and uploads nothing. Use it to test a change to the workflow on a branch.
 

@@ -78,7 +78,8 @@ jobs:
       # real database — the extension resolves assets/jisho.db directly under
       # --extensionDevelopmentPath rather than downloading one.
       #
-      # Cached on the inputs that decide its CONTENTS: the schema, the build script, and the SQL.
+      # Cached on the inputs that decide its CONTENTS: the schema, the SQL, and every module the build
+      # script imports. `scripts/__tests__/dataInputs.spec.ts` checks that none is missing.
       # Measured at 35s, against a 69s test run, so it was a third of this job for a database that
       # is byte-identical whenever those files are unchanged. A key miss rebuilds as before.
       #
@@ -94,7 +95,7 @@ jobs:
           path: |
             assets/jisho.db
             assets/jisho.db.version
-          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'scripts/build-data.ts', 'src/data/**') }}
+          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'src/shared/ruby.ts', 'src/shared/exampleLinks.ts', 'src/shared/classifiers.ts', 'src/shared/kana.ts', 'src/shared/japanese.ts', 'src/shared/lazy.ts', 'src/host/tokenizer.ts', 'src/data/**', 'scripts/build-data.ts', 'scripts/glosses.ts', 'scripts/tatoeba.ts', 'scripts/acjk.ts', 'scripts/regional.ts', 'scripts/frequency.ts', 'scripts/wiktionary.ts', 'scripts/extract-wiktionary.ts') }}
 
       - name: Build the dictionary database
         if: steps.db-cache.outputs.cache-hit != 'true'
@@ -167,7 +168,7 @@ jobs:
           path: |
             assets/jisho.db
             assets/jisho.db.version
-          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'scripts/build-data.ts', 'src/data/**') }}
+          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'src/shared/ruby.ts', 'src/shared/exampleLinks.ts', 'src/shared/classifiers.ts', 'src/shared/kana.ts', 'src/shared/japanese.ts', 'src/shared/lazy.ts', 'src/host/tokenizer.ts', 'src/data/**', 'scripts/build-data.ts', 'scripts/glosses.ts', 'scripts/tatoeba.ts', 'scripts/acjk.ts', 'scripts/regional.ts', 'scripts/frequency.ts', 'scripts/wiktionary.ts', 'scripts/extract-wiktionary.ts') }}
 
       - name: Build the dictionary database
         if: steps.db-cache.outputs.cache-hit != 'true'

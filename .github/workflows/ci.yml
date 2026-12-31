@@ -68,8 +68,7 @@ jobs:
       # Pinned to the Node that VSCode's extension host actually runs, NOT a matrix.
       #
       # This is an extension, not a library: the only Node that ever executes `src/host/**` is the
-      # one Electron embeds, which `engines.vscode` fixes exactly (^1.123 -> Electron 42 -> Node
-      # 24.15). Testing other majors asserted against environments no user has, and it actively
+      # one Electron embeds: VS Code 1.145's Node 24.22. Testing other majors asserted against environments no user has, and it actively
       # blocked correct work — the matrix went red on `RegExp.escape` (Node 24+) even though every
       # supported VSCode has it.
       #
@@ -110,6 +109,22 @@ jobs:
       # own CDN), which is why it is provisioned here rather than committed.
       - name: Provision the tokenizer dictionary
         run: vp run build:tokenizer-dict
+
+      # The dictionary, so that search, ranking and hover are tested on every pull request. Their specs
+      # skip without it, so a change that broke search was green until the release gate. The same cache
+      # and key as e2e.yml, which says what the key leaves out.
+      - name: Cache the dictionary database
+        id: db-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/jisho.db
+            assets/jisho.db.version
+          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'src/shared/ruby.ts', 'src/shared/exampleLinks.ts', 'src/shared/classifiers.ts', 'src/shared/kana.ts', 'src/shared/japanese.ts', 'src/shared/lazy.ts', 'src/host/tokenizer.ts', 'src/data/**', 'scripts/build-data.ts', 'scripts/glosses.ts', 'scripts/tatoeba.ts', 'scripts/acjk.ts', 'scripts/regional.ts', 'scripts/frequency.ts', 'scripts/wiktionary.ts', 'scripts/extract-wiktionary.ts') }}
+
+      - name: Build the dictionary database
+        if: steps.db-cache.outputs.cache-hit != 'true'
+        run: vp exec node scripts/build-data.ts --no-archive
 
       # The host bundle, so `scripts/__tests__/packaging.spec.ts` has something to inspect. That
       # spec checks the bundle requires nothing the extension host cannot resolve — the failure that

@@ -45,7 +45,7 @@ const isLogCategory = (
  *
  * That is not merely slow. `recognize.bench.ts` imports `patterns.ts`, which decodes with
  * `Uint8Array.fromBase64` — a BROWSER API (Chromium 148, Node 25+). CI runs the suite on Node
- * 24.15, so a plain `vp test` there died with "Uint8Array.fromBase64 is not a function", while the
+ * 24.22, so a plain `vp test` there died with "Uint8Array.fromBase64 is not a function", while the
  * same command passed locally on Node 26 purely because the newer runtime happens to have it.
  *
  * Read from argv because Vitest's own `benchmarkOnly` is a CLI option, resolved after this config
@@ -333,13 +333,15 @@ export default defineConfig({
   // origin's root, where nothing is.
   base: "./",
   build: {
-    // `engines.vscode ^1.123` resolves to exactly one renderer — Chromium 148 — so the browser
+    // `engines.vscode ^1.145` resolves to exactly one renderer — Chromium 148 — so the browser
     // matrix is a single point and the default (`baseline-widely-available`, i.e. Chrome 111)
     // down-levels for browsers that can never run this code. Stated rather than inferred: without
     // it, a toolchain default shifting under us is a silent output change, not a reviewable one.
     target: "chrome148",
     outDir: "dist/webview",
     emptyOutDir: true,
+    // The licences of the libraries in the bundle, which ask to travel with copies of them.
+    license: { fileName: "LICENSES.md" },
     // Never inline a font: the CSP allows fonts only from the extension (`font-src`), not `data:`,
     // so a small chunk of the regional fonts inlined into the CSS would fail to load.
     assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),

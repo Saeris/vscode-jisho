@@ -14,9 +14,23 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/data/**.sql"
+      - "src/data/**"
       - "src/shared/schema.ts"
+      - "src/shared/ruby.ts"
+      - "src/shared/exampleLinks.ts"
+      - "src/shared/classifiers.ts"
+      - "src/shared/kana.ts"
+      - "src/shared/japanese.ts"
+      - "src/shared/lazy.ts"
+      - "src/host/tokenizer.ts"
       - "scripts/build-data.ts"
+      - "scripts/glosses.ts"
+      - "scripts/tatoeba.ts"
+      - "scripts/acjk.ts"
+      - "scripts/regional.ts"
+      - "scripts/frequency.ts"
+      - "scripts/wiktionary.ts"
+      - "scripts/extract-wiktionary.ts"
   workflow_dispatch:
     inputs:
       publish:
@@ -103,6 +117,16 @@ jobs:
       - name: Verify common word dictionary
         run: vp exec node scripts/verify-db.ts assets/jisho.db --zst assets/jisho-common.db.zst
 
+      # The dictionary's own specs, before anything is uploaded: the checks around this one only ask
+      # whether the file opens and is complete. A build that ranks 食べる below 喫する passed them all,
+      # and every installed extension then downloaded it.
+      #
+      # Only for the current commit. An older release's specs were written for the data of their day,
+      # so they can fail on newer data that is good.
+      - name: Test the common word dictionary
+        if: matrix.ref == github.sha
+        run: vp test --run --project unit src/host/__tests__/db.spec.ts src/host/__tests__/browse.spec.ts src/host/__tests__/accuracy.spec.ts
+
       # Word DB (~218k entries) → assets/jisho.db + the jisho-full.db.zst trio (.zst, .sha256,
       # .version). Then the names DB (~743k JMnedict entries) → its own jisho-names.db.zst trio.
       - name: Build full word dictionary
@@ -163,6 +187,16 @@ jobs:
               assets/jisho-full.db.zst \
               assets/jisho-common.db.zst \
               assets/jisho-names.db.zst
+
+            # What arrived must be what was built. An upload that stops half way leaves the new
+            # checksum beside the old archive, and every new install then fails to verify it.
+            for archive in jisho-full jisho-common jisho-names; do
+              uploaded=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name == \"$archive.db.zst\") | .digest")
+              if [ "$uploaded" != "sha256:$(cat "assets/$archive.db.zst.sha256")" ]; then
+                echo "::error::$archive.db.zst on $tag is '$uploaded', which is not the file this job built. Run this workflow again."
+                exit 1
+              fi
+            done
 
             # Refresh the notes so the Releases tab says WHEN these assets were built.
             #
