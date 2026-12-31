@@ -59,7 +59,7 @@ The engine is Node's built-in [`node:sqlite`](https://nodejs.org/api/sqlite.html
 
 ## Packaging
 
-- `lindera-nodejs` is `neverBundle`d and ships in the `.vsix` from `node_modules`; everything else the host imports gets bundled into `dist/extension.cjs` (verify externals stay `vscode` + `node:sqlite` + the lindera shim: `grep -oE 'require\("[^"]+"\)' dist/extension.cjs`). The database needs no entry — `node:sqlite` is a built-in.
+- `lindera` is `neverBundle`d and ships in the `.vsix` from `node_modules`; everything else the host imports gets bundled into `dist/extension.cjs` (verify externals stay `vscode` + `node:sqlite` + the lindera shim: `grep -oE 'require\("[^"]+"\)' dist/extension.cjs`). The database needs no entry — `node:sqlite` is a built-in.
 - `vsce` always with `--no-yarn` (its yarn integration is Yarn-v1-only). Per-platform packages: `vp run build:platforms` (6 targets — the tokenizer is now the only native dep, and it ships all six; the old 4-target list was capped by turso's missing darwin-x64/win32-arm64 builds). Bumpy's build/publish commands already point at the platform scripts.
 - The manifest has **no `browser` field** until M8 — the host is Node-only today.
 

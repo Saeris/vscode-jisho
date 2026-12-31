@@ -108,6 +108,6 @@ Dead-code elimination will delete work whose result is unused. Consume the retur
 
 ## Scope
 
-deoptkit's findings only see **JavaScript we wrote**. The dictionary is `node:sqlite`, compiled into Node itself, and the tokenizer is the native `lindera-nodejs` binding — both opaque calls from V8's view — and the webview runs in another process. Their cost still shows up in a tick profile, as shared-library time attributed to the JS that called them, which is how `dictionary.bench.ts` was read. See [docs/specs/07-performance.md](../docs/specs/07-performance.md) for the rest.
+deoptkit's findings only see **JavaScript we wrote**. The dictionary is `node:sqlite`, compiled into Node itself, and the tokenizer is the native `lindera` binding — both opaque calls from V8's view — and the webview runs in another process. Their cost still shows up in a tick profile, as shared-library time attributed to the JS that called them, which is how `dictionary.bench.ts` was read. See [docs/specs/07-performance.md](../docs/specs/07-performance.md) for the rest.
 
 `dictionary.bench.ts` needs `assets/jisho.db` and skips without it. Build the **full** dictionary (`vp run build:data:full`) before trusting its numbers: the common-only build is a fifth of the size and flatters every range scan.

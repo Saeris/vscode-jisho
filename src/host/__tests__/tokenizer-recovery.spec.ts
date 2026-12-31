@@ -13,7 +13,7 @@ const fakeTokenize = (
 ): { surface: string; details: string[] }[] => [
   { surface: text, details: ["名詞", "一般"] }
 ];
-vi.mock("lindera-nodejs", () => ({
+vi.mock("lindera", () => ({
   loadDictionary: () => {
     builds++;
     // The failure a Lindera bump causes: a dictionary compiled for another format.

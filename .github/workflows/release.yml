@@ -91,7 +91,7 @@ jobs:
         run: vp run build:onig-wasm
 
       # Bumpy runs the per-package build/publish commands from package.json's `bumpy` block:
-      # package-platforms.ts builds one .vsix per target (each with its matching lindera-nodejs
+      # package-platforms.ts builds one .vsix per target (each with its matching lindera
       # native binary), then publish-vsix.ts publishes every target to the Marketplace + Open VSX.
       #
       # The version in yarn.lock. `vp dlx` fetched the newest one, minutes old if so, and gave it the

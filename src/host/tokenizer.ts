@@ -1,10 +1,10 @@
 /**
- * Japanese morphological analysis via Lindera (Vibrato/MeCab-quality). Wraps the `lindera-nodejs`
+ * Japanese morphological analysis via Lindera (Vibrato/MeCab-quality). Wraps the `lindera`
  * NAPI binding behind a small typed service. Lazy-initialized via a dynamic `import()`: the native
  * addon load + IPADIC dictionary read (~9ms + ~39ms, measured below) are paid on the first Japanese
  * query, never at activation.
  *
- * This used to import a local `vendor/lindera-nodejs` shim, because the published package shipped
+ * This used to import a local `vendor/lindera` shim, because the published package shipped
  * without the napi-generated entry point that resolves its per-platform `.node` (docs/specs/14).
  * Fixed upstream in 5.0.0, whose own loader covers more targets than ours did (musl, universal
  * darwin), so the shim is gone and this imports the package directly.
@@ -13,12 +13,12 @@
  * lattice algorithm itself is Lindera's. The IPADIC dictionary is NOT embedded (unlike the old WASM
  * package) — it's a compiled directory shipped in `assets/lindera-ipadic/` and loaded by path, so
  * `configureTokenizer(dictPath)` must run once (from activation) before the first `segment()`.
- * A `lindera-nodejs` token's fields are getters and its IPADIC features are a positional `details`
+ * A `lindera` token's fields are getters and its IPADIC features are a positional `details`
  * array (see `lindera.d.ts`), not the flat fields the old WASM binding exposed.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Tokenizer as LinderaTokenizer } from "lindera-nodejs";
+import type { Tokenizer as LinderaTokenizer } from "lindera";
 import type { PartOfSpeech, SegmentDto } from "../shared/messages";
 import { lazy } from "../shared/lazy.ts";
 
@@ -81,7 +81,7 @@ export const configureTokenizer = (compiledDictDir: string): void => {
 };
 
 const buildTokenizer = async (): Promise<Tokenizer> => {
-  const lindera = await import("lindera-nodejs");
+  const lindera = await import("lindera");
   // Dev/test fallback: the repo-local compiled dictionary (produced/vendored under assets/).
   const dir = dictPath ?? join(process.cwd(), "assets", "lindera-ipadic");
   const dictionary = lindera.loadDictionary(dir);
@@ -96,7 +96,8 @@ const buildTokenizer = async (): Promise<Tokenizer> => {
       userDict = null; // slang words just fall back to their shattered segmentation
     }
   }
-  return new lindera.Tokenizer(dictionary, "normal", userDict);
+  // No mode given: the normal one, which keeps compounds whole.
+  return new lindera.Tokenizer(dictionary, null, userDict);
 };
 
 /**
@@ -117,7 +118,7 @@ const lazyTokenizer = lazy(buildTokenizer, { onFailure: "retry" });
  * is **9ms** (it loads the native `.node`), while `loadDictionary()` is
  * **39ms** — and that stays lazy either way, because it happens here rather than at module scope.
  * What the dynamic form buys is that `extension.ts` imports THIS module at activation, so a
- * top-level `import "lindera-nodejs"` would load the addon for every user on every activation,
+ * top-level `import "lindera"` would load the addon for every user on every activation,
  * including those who never type Japanese. 9ms unconditionally is a poor trade for syntax.
  *
  * (`import defer` would express this better — static syntax, evaluation on first access — but it is
@@ -170,7 +171,7 @@ export interface DetailedSegment extends SegmentDto {
   parts: MorphemeDto[];
 }
 
-// IPADIC feature layout in a `lindera-nodejs` token's `details` array. `*` marks an absent value.
+// IPADIC feature layout in a `lindera` token's `details` array. `*` marks an absent value.
 const IPADIC_POS = 0;
 const IPADIC_SUBCATEGORY1 = 1;
 const IPADIC_SUBCATEGORY2 = 2;
@@ -221,7 +222,8 @@ export const segment = async (text: string): Promise<DetailedSegment[]> => {
       (baseForm === "する" && !afterTime) ||
       subcategory1 === "接尾" ||
       (subcategory1 === "非自立" && !standsAlone(surface, details));
-    if (isSuffix && prev && prev.pos !== "particle") {
+    // Not onto a particle or punctuation: neither is a word that something can end.
+    if (isSuffix && prev && prev.pos !== "particle" && prev.pos !== "other") {
       prev.surface += surface;
       // The reading has to grow with the surface: furigana alignment reads the WHOLE segment
       // (見せました needs ミセマシタ, not the head's ミセ), and a short reading would make every

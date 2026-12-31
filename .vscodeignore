@@ -65,11 +65,11 @@ assets/**
 # Exclude node_modules by default, but the neverBundle'd runtime packages must ship in the
 # .vsix — they are loaded from node_modules at runtime (Lindera's .node).
 node_modules/**
-# `lindera-nodejs` resolves a per-platform `.node` at runtime, so both it and the platform package
+# `lindera` resolves a per-platform `.node` at runtime, so both it and the platform package
 # must ship (only the current platform's is present after per-target packaging). The database needs
 # no entry: it is Node's built-in `node:sqlite`.
-!node_modules/lindera-nodejs/**
-!node_modules/lindera-nodejs-*/**
+!node_modules/lindera/**
+!node_modules/lindera-*/**
 
 # Tooling config and test residue. Each of these was found IN a built .vsix rather than reasoned
 # about: `vsce ls` after a package run is the only way to know what actually ships, because a

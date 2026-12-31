@@ -389,11 +389,11 @@ export default defineConfig({
         // https://tsdown.dev/options/dependencies#deps-resolvedepsubpath
         resolveDepSubpath: true,
         // `vscode` is provided by the host at runtime — never bundle it.
-        // `lindera-nodejs` loads a platform-specific .node addon by package name at
-        // runtime, so it and the `lindera-nodejs-*` platform packages must stay
+        // `lindera` loads a platform-specific .node addon by package name at
+        // runtime, so it and the `lindera-*` platform packages must stay
         // unbundled in node_modules.
         // (The database needs no entry here: `node:sqlite` is a built-in module.)
-        neverBundle: ["vscode", /lindera-nodejs/],
+        neverBundle: ["vscode", /^lindera(?:-|$)/],
         alwaysBundle: ["vscode-textmate", "vscode-oniguruma"]
       }
     },
