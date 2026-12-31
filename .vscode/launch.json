@@ -20,6 +20,8 @@
         "--extensionDevelopmentPath=${workspaceFolder}",
         "--disable-extensions"
       ],
+      // Keep this on. The host starts with `--inspect-brk`, and its worker threads inherit that and wait for a debugger. In VS Code 1.151 the debugger releases them only with this setting, so without it the dictionary never opens (microsoft/vscode-js-debug#2566).
+      "autoAttachChildProcesses": true,
       "outFiles": ["${workspaceFolder}/dist/**/*.cjs"],
       "preLaunchTask": "build"
     },
@@ -28,6 +30,8 @@
       "type": "extensionHost",
       "request": "launch",
       "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+      // Needed for the dictionary to open; see "Run Extension".
+      "autoAttachChildProcesses": true,
       "outFiles": ["${workspaceFolder}/dist/**/*.cjs"],
       "preLaunchTask": "build"
     }
