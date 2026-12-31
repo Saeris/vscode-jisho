@@ -111,7 +111,7 @@ jobs:
         run: vp run build:tokenizer-dict
 
       # The dictionary, so that search, ranking and hover are tested on every pull request. Their specs
-      # skip without it, so a change that broke search was green until the release gate. The same cache
+      # skip without it, so a change that breaks search would stay green until the release gate. The same cache
       # and key as e2e.yml, which says what the key leaves out.
       - name: Cache the dictionary database
         id: db-cache

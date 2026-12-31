@@ -118,8 +118,8 @@ jobs:
         run: vp exec node scripts/verify-db.ts assets/jisho.db --zst assets/jisho-common.db.zst
 
       # The dictionary's own specs, before anything is uploaded: the checks around this one only ask
-      # whether the file opens and is complete. A build that ranks 食べる below 喫する passed them all,
-      # and every installed extension then downloaded it.
+      # whether the file opens and is complete. A build that ranks 食べる below 喫する would pass them
+      # all, and every installed extension would then download it.
       #
       # Only for the current commit. An older release's specs were written for the data of their day,
       # so they can fail on newer data that is good.
