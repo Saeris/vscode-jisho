@@ -7,11 +7,11 @@
 import { groupSegments, stripRuby } from "./hover";
 import { perLine, proseRuns } from "./rewrite";
 import { segment } from "./tokenizer";
-import { japaneseRuns } from "../shared/japanese";
+import { hasJapanese } from "../shared/japanese";
 
 /** Whether text beside a space is Japanese, or the brace of a ruby group. */
 const isJaOrRubyEdge = (text: string): boolean =>
-  /[{}]/u.test(text) || japaneseRuns(text).length > 0;
+  /[{}]/u.test(text) || hasJapanese(text);
 
 /**
  * Insert a space at each word-group boundary inside a line's Japanese runs. Pure-kana runs are

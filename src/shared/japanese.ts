@@ -56,6 +56,10 @@ export interface JaRun {
 export const japaneseRuns = (text: string): JaRun[] =>
   [...text.matchAll(JA_RUN)].map((m) => ({ text: m[0], start: m.index }));
 
+/** Whether a text has any Japanese in it. */
+export const hasJapanese = (text: string): boolean =>
+  text.search(JA_RUN) !== -1;
+
 /**
  * A search query in the spelling the dictionary uses. JMdict writes Latin letters and digits inside
  * Japanese words full-width (Ｔシャツ) and katakana never half-width, while people type Tシャツ and
@@ -63,7 +67,7 @@ export const japaneseRuns = (text: string): JaRun[] =>
  */
 export const normalizeQuery = (raw: string): string => {
   const query = raw.normalize("NFKC").trim();
-  return japaneseRuns(query).length > 0
+  return hasJapanese(query)
     ? query.replaceAll(/[A-Za-z0-9]/g, (c) =>
         String.fromCodePoint(c.codePointAt(0)! + 0xfee0)
       )
