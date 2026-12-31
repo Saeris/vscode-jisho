@@ -47,7 +47,7 @@ export const RecentSearches = ({
       </div>
       <ListBox
         aria-label="Recent searches"
-        selectionMode="single"
+        selectionMode="none"
         // `onAction` rather than selection: this is a list of commands, not a set of choices, so a
         // tap should act rather than leave a row selected behind.
         onAction={(key) => onSelect(String(key))}

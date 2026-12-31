@@ -1,8 +1,7 @@
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
-import type { Selection } from "react-aria-components";
-import type { Classifier } from "../../shared/classifiers";
+import { CLASSIFIER_BY_ID } from "../../shared/classifiers";
 import {
   browseCountsQuery,
   browseQuery,
@@ -19,6 +18,7 @@ import { SegmentBar } from "../components/SegmentBar";
 import { HostError, openSettings, recordRecentSearch } from "../bridge";
 import { useNavigate } from "../navigation";
 import { ErrorState } from "../components/ErrorState";
+import { LoadError } from "../components/LoadError";
 import styles from "./SearchResults.module.css";
 
 interface SearchResultsProps {
@@ -36,10 +36,9 @@ interface SearchResultsProps {
    * filtered view rather than silently to the unfiltered one.
    */
   selectedSegment: number | null;
+  /** The `#tag` filters in the box, by id (#27). See `NavContext.tags`. */
+  tags: readonly string[];
 }
-
-// ListBox in single-selection mode opens on Enter via onAction; keep selection uncontrolled.
-const noop = (_: Selection): void => {};
 
 const renderStatus = ({
   query,
@@ -74,17 +73,62 @@ const renderStatus = ({
     );
   }
   if (isFetching && count === undefined) {
-    return <p className={styles.status}>Searching…</p>;
+    return (
+      <p className={styles.status} role="status">
+        Searching…
+      </p>
+    );
   }
   if (count === 0) {
-    return <p className={styles.status}>No results for “{query}”.</p>;
+    return (
+      <p className={styles.status} role="status">
+        No results for “{query}”.
+      </p>
+    );
   }
   return null;
 };
 
+/** What the search says when tags are all there is to it and they give no words. */
+const TagStatus = ({
+  single,
+  lists,
+  count
+}: {
+  single: boolean;
+  lists: ReadonlyArray<{
+    data?: unknown;
+    error: unknown;
+    refetch: () => unknown;
+  }>;
+  count: number;
+}): React.ReactElement | null => {
+  if (count > 0) return null;
+  const failed = lists.find((list) => list.error !== null);
+  if (failed !== undefined) {
+    return (
+      <LoadError
+        error={failed.error}
+        context="filtering by tag"
+        onRetry={(): void => void failed.refetch()}
+      />
+    );
+  }
+  return (
+    <p className={styles.status} role="status">
+      {lists.some((list) => list.data === undefined)
+        ? "Searching…"
+        : single
+          ? "Press Enter to open this category."
+          : "No words have all of these tags."}
+    </p>
+  );
+};
+
 export const SearchResults = ({
   query,
-  selectedSegment
+  selectedSegment,
+  tags: tagIds
 }: SearchResultsProps): React.ReactElement => {
   const {
     setSearchQuery: onQueryChange,
@@ -97,15 +141,14 @@ export const SearchResults = ({
     openHandwriting,
     openAbout
   } = useNavigate();
-  /**
-   * Tag filters currently in the box (#27).
-   *
-   * Component state rather than the navigation machine's, unlike `query`: a tag is only meaningful
-   * while the search view is showing, and the field that owns the tokens unmounts with it. `query`
-   * is persisted because Back must restore what you typed; a filter you cannot see has nothing to
-   * restore to.
-   */
-  const [tags, setTags] = useState<Classifier[]>([]);
+  const tags = useMemo(
+    () =>
+      tagIds.flatMap((id) => {
+        const tag = CLASSIFIER_BY_ID.get(id);
+        return tag === undefined ? [] : [tag];
+      }),
+    [tagIds]
+  );
   // Defer the query feeding TanStack Query so keystrokes stay responsive while results catch up;
   // simpler than a form library for a single field (RHF+Valibot is reserved for real forms).
   const deferredQuery = useDeferredValue(query);
@@ -159,7 +202,7 @@ export const SearchResults = ({
   // already cached by the Browse tab — so a slow tag refine never holds names up.
   const { data: namesState } = useQuery(browseCountsQuery());
   const namesAvailable = namesState?.namesAvailable ?? false;
-  const { data: names } = useQuery({
+  const { data: names, isLoading: namesLoading } = useQuery({
     ...namesQuery(deferredQuery),
     enabled:
       namesAvailable && deferredQuery.trim().length > 0 && !isPendingWords
@@ -280,7 +323,11 @@ export const SearchResults = ({
       ? words
       : words.filter((w) => w.id !== fullMatch.id);
 
-  const count = data ? words.length + kanji.length : undefined;
+  // Names arrive after the words, and a name can be the only match: 田中さん's search is not empty while they are on their way.
+  const count =
+    data && !namesLoading
+      ? words.length + kanji.length + nameResults.length
+      : undefined;
 
   // Keyboard hand-off between the search input and the results list (BACKLOG #12): ↓ from the
   // input focuses the first result option; ↑ at the top of the list or Esc returns to the input.
@@ -294,6 +341,8 @@ export const SearchResults = ({
   };
 
   const onInputKeyDown = (e: React.KeyboardEvent): void => {
+    // Down moves through the IME's own candidates while it has the word.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown" && (words.length > 0 || kanji.length > 0)) {
       e.preventDefault();
       focusFirstResult();
@@ -324,6 +373,7 @@ export const SearchResults = ({
             four taps the browse tree would take, which is the reason to type it at all. */}
         <TagSearchField
           text={query}
+          tags={tagIds}
           refineCounts={refineCounts}
           // Hides `#name`/`#place` until the names dictionary is provisioned. Defaults to hidden
           // while the answer is in flight, so the tags never flash in and out on load.
@@ -331,10 +381,12 @@ export const SearchResults = ({
           inputRef={inputRef}
           onKeyDown={onInputKeyDown}
           onOpenTag={openWordList}
-          onChange={(text, nextTags) => {
-            setTags(nextTags);
-            onQueryChange(text);
-          }}
+          onChange={(text, next) =>
+            onQueryChange(
+              text,
+              next.map((t) => t.id)
+            )
+          }
         />
         <Button
           className={styles.iconButton}
@@ -385,11 +437,17 @@ export const SearchResults = ({
         // The "Browse by category" link that used to sit here is gone: the Vocab tab (#55) is the
         // same destination, always visible, and offering both made the empty view answer a question
         // the tab bar had already answered.
-        <RecentSearches onSelect={onQueryChange} />
+        <RecentSearches onSelect={(recent) => onQueryChange(recent)} />
+      ) : query.trim() === "" ? (
+        <TagStatus
+          single={tags.length === 1}
+          lists={tagSets}
+          count={words.length}
+        />
       ) : (
         renderStatus({
           query: deferredQuery,
-          isFetching,
+          isFetching: isFetching || namesLoading,
           isError,
           error,
           onRetry: (): void => void refetch(),
@@ -405,8 +463,7 @@ export const SearchResults = ({
         {fullMatch === undefined ? null : (
           <ListBox
             aria-label="Full match"
-            selectionMode="single"
-            onSelectionChange={noop}
+            selectionMode="none"
             onAction={(key) => {
               const id = String(key);
               remember(words.find((w) => w.id === id)?.headword);
@@ -421,9 +478,13 @@ export const SearchResults = ({
                 className={`${styles.item} ${styles.fullMatch}`}
               >
                 <span className={styles.itemTop}>
-                  <span className={styles.headword}>{item.headword}</span>
+                  <span className={styles.headword} lang="ja">
+                    {item.headword}
+                  </span>
                   {item.reading ? (
-                    <span className={styles.reading}>{item.reading}</span>
+                    <span className={styles.reading} lang="ja">
+                      {item.reading}
+                    </span>
                   ) : null}
                   {item.common ? <Badge kind="common">common</Badge> : null}
                   <JlptBadge level={item.jlpt} />
@@ -443,8 +504,7 @@ export const SearchResults = ({
         {partialWords.length > 0 ? (
           <ListBox
             aria-label={isSentence ? "Partial matches" : "Word results"}
-            selectionMode="single"
-            onSelectionChange={noop}
+            selectionMode="none"
             onAction={(key) => {
               const id = String(key);
               remember(words.find((w) => w.id === id)?.headword);
@@ -459,9 +519,13 @@ export const SearchResults = ({
                 className={styles.item}
               >
                 <span className={styles.itemTop}>
-                  <span className={styles.headword}>{item.headword}</span>
+                  <span className={styles.headword} lang="ja">
+                    {item.headword}
+                  </span>
                   {item.reading ? (
-                    <span className={styles.reading}>{item.reading}</span>
+                    <span className={styles.reading} lang="ja">
+                      {item.reading}
+                    </span>
                   ) : null}
                   {item.common ? <Badge kind="common">common</Badge> : null}
                   <JlptBadge level={item.jlpt} />
@@ -477,8 +541,7 @@ export const SearchResults = ({
             <div className={styles.sectionHeader}>Kanji</div>
             <ListBox
               aria-label="Kanji results"
-              selectionMode="single"
-              onSelectionChange={noop}
+              selectionMode="none"
               onAction={(key) => {
                 // A kanji IS its own headword, so there is nothing to look up here.
                 const literal = String(key);
@@ -522,8 +585,7 @@ export const SearchResults = ({
             <div className={styles.sectionHeader}>Names</div>
             <ListBox
               aria-label="Name results"
-              selectionMode="single"
-              onSelectionChange={noop}
+              selectionMode="none"
               onAction={(key) => {
                 const id = String(key);
                 remember(nameResults.find((n) => n.id === id)?.headword);

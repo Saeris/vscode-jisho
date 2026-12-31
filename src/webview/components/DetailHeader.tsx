@@ -19,7 +19,12 @@ export const DetailHeader = ({
   children
 }: DetailHeaderProps): React.ReactElement => (
   <div className={styles.header}>
-    <Button className={styles.button} onPress={onBack} aria-label="Back">
+    <Button
+      className={styles.button}
+      onPress={onBack}
+      aria-label="Back"
+      data-view-start=""
+    >
       ← Back
     </Button>
     {onHome ? (

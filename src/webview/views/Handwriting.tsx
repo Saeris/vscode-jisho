@@ -40,6 +40,7 @@ export const Handwriting = (): React.ReactElement => {
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     undo,
     clear,
     hasStrokes
@@ -64,6 +65,7 @@ export const Handwriting = (): React.ReactElement => {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={() => void onPointerUp()}
+          onPointerCancel={onPointerCancel}
         >
           {strokes.map((points, i) => (
             <path key={i} className={styles.ink} d={strokeToPath(points)} />
@@ -73,7 +75,7 @@ export const Handwriting = (): React.ReactElement => {
         <div className={styles.controls}>
           <Button
             className={styles.control}
-            onPress={undo}
+            onPress={() => void undo()}
             isDisabled={!hasStrokes}
           >
             Undo

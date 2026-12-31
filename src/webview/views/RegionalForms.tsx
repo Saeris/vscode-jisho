@@ -16,6 +16,7 @@ import { CopyButton } from "../components/CopyButton";
 import { DetailView } from "../components/DetailView";
 import { Overprint } from "../components/Overprint";
 import { Term } from "../components/Term";
+import { prefersReducedMotion } from "../motion";
 import { useNavigate } from "../navigation";
 import { regionalFormsQuery } from "../queries";
 import {
@@ -440,13 +441,20 @@ export const RegionalForms = ({
 
   // Morph each layer into its place, unless the reader asked for less motion: then a plain switch.
   const switchMode = (next: Mode): void => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
       setMode(next);
       return;
     }
-    document.startViewTransition(() => {
+    const { ready } = document.startViewTransition(() => {
       flushSync(() => setMode(next));
     });
+    void (async (): Promise<void> => {
+      try {
+        await ready;
+      } catch {
+        // Skipped, by a second press or a hidden panel. The mode has changed; only the morph is lost.
+      }
+    })();
   };
 
   return (

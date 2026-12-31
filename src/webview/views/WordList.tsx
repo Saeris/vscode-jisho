@@ -28,6 +28,7 @@ import { browseQuery } from "../queries";
 import { Badge } from "../components/Badge";
 import { JlptBadge } from "../components/JlptBadge";
 import { BrowseHeader } from "../components/BrowseHeader";
+import { LoadError } from "../components/LoadError";
 import styles from "./WordList.module.css";
 
 /**
@@ -84,9 +85,13 @@ const NameRow = ({ item }: { item: NameResultDto }): React.ReactElement => (
 const WordRow = ({ item }: { item: SearchResultDto }): React.ReactElement => (
   <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
     <span className={styles.itemTop}>
-      <span className={styles.headword}>{item.headword}</span>
+      <span className={styles.headword} lang="ja">
+        {item.headword}
+      </span>
       {item.reading ? (
-        <span className={styles.reading}>{item.reading}</span>
+        <span className={styles.reading} lang="ja">
+          {item.reading}
+        </span>
       ) : null}
       {item.common ? <Badge kind="common">common</Badge> : null}
       <JlptBadge level={item.jlpt} />
@@ -124,9 +129,10 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
    * or a grammar pill on a word page — is graph traversal, so the root crumb becomes ⌂ rather than
    * claiming the reader came through a section they did not.
    */
-  const fromTab = tab === "vocab" || tab === "kanji";
+  // `home` is offered only above a second page. There the tab is where the reader started, and not where they came from.
+  const fromTab = home === undefined && (tab === "vocab" || tab === "kanji");
   const tabLabel = TABS.find((t) => t.id === tab)?.label ?? "Home";
-  const { data, isPending } = useQuery(browseQuery(id, order));
+  const { data, isPending, error, refetch } = useQuery(browseQuery(id, order));
   const listRef = useRef<HTMLDivElement>(null);
 
   const results = data?.results ?? [];
@@ -215,7 +221,7 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
                 label: tabLabel,
                 onPress: () => {
                   selectBrowseGroup(undefined);
-                  (home ?? back)();
+                  back();
                 }
               }
             : {
@@ -230,9 +236,7 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
                   label: group.label,
                   // From a tab the group is already open behind this view, so popping reveals it.
                   // From a `#tag` there is no such tab state, so the tree gets pushed properly.
-                  onPress: fromTab
-                    ? (home ?? back)
-                    : (): void => openBrowse(group.id)
+                  onPress: fromTab ? back : (): void => openBrowse(group.id)
                 }
               ]),
           { label: classifier?.label ?? id }
@@ -252,6 +256,7 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
           <Button
             className={styles.orderButton}
             data-selected={order === "gojuon" || undefined}
+            aria-pressed={order === "gojuon"}
             onPress={() => setOrder("gojuon")}
           >
             あ–ん
@@ -259,6 +264,7 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
           <Button
             className={styles.orderButton}
             data-selected={order === "frequency" || undefined}
+            aria-pressed={order === "frequency"}
             onPress={() => setOrder("frequency")}
           >
             By frequency
@@ -299,64 +305,74 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
         <div className={styles.list} ref={listRef}>
           {isPending ? (
             <p className={styles.empty}>Loading…</p>
-          ) : isKanjiList ? (
-            <ListBox
-              aria-label={`${classifier?.label ?? id} kanji`}
-              selectionMode="single"
-              onAction={(key) => {
-                openKanji(String(key));
-              }}
-            >
-              {kanji.map((item) => (
-                <KanjiRow key={item.literal} item={item} />
-              ))}
-            </ListBox>
-          ) : isNameList ? (
-            <ListBox
-              aria-label={`${classifier?.label ?? id} names`}
-              selectionMode="single"
-              onAction={(key) => {
-                openName(String(key));
-              }}
-            >
-              {names.map((item) => (
-                <NameRow key={item.id} item={item} />
-              ))}
-            </ListBox>
-          ) : results.length === 0 ? (
-            // An empty category is a truthful answer about the shipped dictionary, not an error —
-            // most dialects have no COMMON words, and this build ships the common subset.
-            <p className={styles.empty}>
-              No words in this category in the installed dictionary.
-            </p>
-          ) : (
-            <ListBox
-              aria-label={`${classifier?.label ?? id} words`}
-              selectionMode="single"
-              onAction={(key) => {
-                openWord(String(key));
-              }}
-            >
-              {order === "gojuon"
-                ? sections.map((section) => (
-                    <ListBoxSection
-                      key={section.row}
-                      id={section.row}
-                      className={styles.section}
-                    >
-                      <Header
-                        className={styles.sectionHeader}
-                        data-row={section.row}
+          ) : error === null ? (
+            isKanjiList ? (
+              <ListBox
+                aria-label={`${classifier?.label ?? id} kanji`}
+                selectionMode="none"
+                onAction={(key) => {
+                  openKanji(String(key));
+                }}
+              >
+                {kanji.map((item) => (
+                  <KanjiRow key={item.literal} item={item} />
+                ))}
+              </ListBox>
+            ) : isNameList ? (
+              <ListBox
+                aria-label={`${classifier?.label ?? id} names`}
+                selectionMode="none"
+                onAction={(key) => {
+                  openName(String(key));
+                }}
+              >
+                {names.map((item) => (
+                  <NameRow key={item.id} item={item} />
+                ))}
+              </ListBox>
+            ) : results.length === 0 ? (
+              // An empty category is a truthful answer about the shipped dictionary, not an error —
+              // most dialects have no COMMON words, and this build ships the common subset.
+              <p className={styles.empty}>
+                No words in this category in the installed dictionary.
+              </p>
+            ) : (
+              <ListBox
+                aria-label={`${classifier?.label ?? id} words`}
+                selectionMode="none"
+                onAction={(key) => {
+                  openWord(String(key));
+                }}
+              >
+                {order === "gojuon"
+                  ? sections.map((section) => (
+                      <ListBoxSection
+                        key={section.row}
+                        id={section.row}
+                        className={styles.section}
                       >
-                        {section.row}
-                      </Header>
-                      {section.items.map((item) => (
-                        <WordRow key={item.id} item={item} />
-                      ))}
-                    </ListBoxSection>
-                  ))
-                : results.map((item) => <WordRow key={item.id} item={item} />)}
-            </ListBox>
+                        <Header
+                          className={styles.sectionHeader}
+                          data-row={section.row}
+                        >
+                          {section.row}
+                        </Header>
+                        {section.items.map((item) => (
+                          <WordRow key={item.id} item={item} />
+                        ))}
+                      </ListBoxSection>
+                    ))
+                  : results.map((item) => (
+                      <WordRow key={item.id} item={item} />
+                    ))}
+              </ListBox>
+            )
+          ) : (
+            <LoadError
+              error={error}
+              context="opening a category"
+              onRetry={(): void => void refetch()}
+            />
           )}
         </div>
       </div>

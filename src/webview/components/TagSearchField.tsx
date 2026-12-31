@@ -38,6 +38,8 @@ interface TagSearchFieldProps {
    * the query from outside without a parent clobbering the caret on every keystroke.
    */
   text: string;
+  /** The tag filters the app has applied, by id. Adopted like `text`: a search from outside clears them. */
+  tags?: readonly string[];
   /** The free text and the tag filters, whenever either changes. */
   onChange: (text: string, tags: Classifier[]) => void;
   /** Enter with exactly one tag and no text: open that tag's list instead of searching. */
@@ -71,6 +73,14 @@ const valueOf = (text: string): TagSearchValue =>
     text
   );
 
+const NO_TAGS: readonly string[] = [];
+
+/** The tags in a field value, as one comparable string. */
+const tagKey = (value: TagSearchValue): string =>
+  tokensOf(value)
+    .map((c) => c.id)
+    .join(" ");
+
 /**
  * The search box, with `#tag` filters as inline tokens (#27).
  *
@@ -85,6 +95,7 @@ const valueOf = (text: string): TagSearchValue =>
  */
 export const TagSearchField = ({
   text,
+  tags: appliedTags = NO_TAGS,
   onChange,
   onOpenTag,
   refineCounts,
@@ -108,10 +119,13 @@ export const TagSearchField = ({
    * directions work: ordinary typing round-trips to the same string and is skipped, leaving the
    * caret alone, while a genuine external write replaces the content.
    */
-  const [lastText, setLastText] = useState(text);
-  if (text !== lastText) {
-    setLastText(text);
-    if (text !== textOf(value)) setValue(valueOf(text));
+  const outside = appliedTags.join(" ");
+  const [adopted, setAdopted] = useState({ text, tags: outside });
+  if (text !== adopted.text || outside !== adopted.tags) {
+    setAdopted({ text, tags: outside });
+    if (text !== textOf(value) || outside !== tagKey(value)) {
+      setValue(valueOf(text));
+    }
   }
 
   /**
@@ -498,8 +512,9 @@ export const TagSearchField = ({
             className={styles.clear}
             aria-label="Clear search"
             // Same reasoning as the token's: keep focus in the field so the user can keep typing.
-            onPointerDown={(e) => {
-              e.preventDefault();
+            onPointerDown={(e) => e.preventDefault()}
+            // The click, not the press: Enter and Space make a click and no pointer event.
+            onClick={() => {
               apply(new TagSearchValue([]));
               boxRef.current?.focus();
             }}

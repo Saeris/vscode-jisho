@@ -30,11 +30,13 @@
 
 /** The editing chord a key event represents, or undefined when it is not one of ours. */
 export const editingChord = (
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey">
+  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey">,
+  mac = navigator.platform.startsWith("Mac")
 ): "selectAll" | "paste" | undefined => {
   // `altKey` is excluded deliberately: Ctrl+Alt is AltGr on a Windows layout, and claiming it would
   // eat characters European keyboards produce with it.
-  if (!(event.metaKey || event.ctrlKey) || event.altKey) return undefined;
+  // One modifier per platform. On macOS Ctrl+A goes to the start of the line, and is not Select All.
+  if (!(mac ? event.metaKey : event.ctrlKey) || event.altKey) return undefined;
   const key = event.key.toLowerCase();
   if (key === "a") return "selectAll";
   if (key === "v") return "paste";

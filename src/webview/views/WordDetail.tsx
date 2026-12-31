@@ -439,6 +439,22 @@ const Conjugations = ({
   );
 };
 
+/** Writings the dictionary keeps for searching, or marks as rare, outdated or irregular. */
+const RARE_WRITING = new Set(["rK", "sK", "oK", "iK"]);
+
+/** The form a word is conjugated in: its first kanji writing, unless the word is normally written in kana. する's is 為る, which nobody writes, and which does not end in する. */
+const conjugatedForm = (word: WordDetailDto): string => {
+  const kanji = word.kanji.at(0);
+  const kana = word.kana.at(0)?.text ?? "";
+  if (kanji === undefined) return kana;
+  const usuallyKana =
+    word.senses.at(0)?.misc.some((tag) => tag.code === "uk") === true;
+  const rare =
+    kanji.tags.some((tag) => RARE_WRITING.has(tag)) ||
+    (usuallyKana && !kanji.common);
+  return rare && kana !== "" ? kana : kanji.text;
+};
+
 const marksOf = (tags: string[]): string[] => [
   ...new Set(
     tags
@@ -553,7 +569,7 @@ const WordBody = ({ word }: { word: WordDetailDto }): React.ReactElement => {
 
       <Info word={word} headword={headword} />
       <KanjiSection word={word} />
-      <Conjugations headword={headword} word={word} />
+      <Conjugations headword={conjugatedForm(word)} word={word} />
     </>
   );
 };

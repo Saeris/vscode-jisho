@@ -104,6 +104,18 @@ describe("word detail conjugations", () => {
     expect(marked).not.toContain("食べる"); // the dictionary form itself has no differing tail
   });
 
+  it("conjugates a word in the form it is written in", async () => {
+    // WHY: the entry for する is headed by 為る, a writing nobody uses. The most used verb in the language had no table at all.
+    const suru = word("為る", ["vs-i"]);
+    suru.kanji[0].common = false;
+    suru.kanji[0].tags = ["rK"];
+    suru.kana[0].text = "する";
+    renderView(suru);
+    const table = await screen.findByRole("table");
+    expect(table.textContent).toContain("しなかった");
+    expect(table.textContent).not.toContain("為");
+  });
+
   it("offers no conjugation section on a non-conjugable word", async () => {
     // WHY: a conjugation table on a plain noun is nonsense; the engine's null gates the section.
     renderView(word("犬", ["n"]));

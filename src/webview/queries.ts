@@ -296,7 +296,9 @@ export const radicalQuery = (
   queryOptions({
     // The selection order doesn't affect the result, so sort for a stable cache key.
     queryKey: ["radicals", selected.toSorted().join("")],
-    queryFn: async () => (await lookupRadicals(selected)).result
+    queryFn: async () => (await lookupRadicals(selected)).result,
+    // The grid is drawn from this answer, so without the last one every tap emptied it, and the radical that was tapped lost the focus.
+    placeholderData: (previous) => previous
   });
 
 /**

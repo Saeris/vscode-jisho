@@ -79,6 +79,46 @@ test("the Vocab tab drills in and back out by breadcrumb", async () => {
   ).toBeVisible();
 });
 
+test("Back returns to the same place in the search results", async () => {
+  // WHY: the results came back scrolled to the top and the focus went to the document, so a reader checking several candidates scrolled down again after each one.
+  const frame = await jishoFrame(vscode!.window);
+  const tabs = frame.getByRole("tablist", { name: "Sections" });
+  await tabs.getByRole("tab", { name: "Search" }).click();
+  await fillSearch(frame, "eat");
+  const row = frame.getByRole("option").nth(25);
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await frame.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(row).toBeInViewport();
+  await expect(row).toBeFocused();
+});
+
+test("a word list keeps its order under an opened word, and gives way to another tab", async () => {
+  // WHY: Back from a word rebuilt the list at the top and in kana order, so a reader working down a study list lost their place at every word. And choosing another tab changed the bar while the list stayed on screen.
+  const frame = await jishoFrame(vscode!.window);
+  const tabs = frame.getByRole("tablist", { name: "Sections" });
+  await tabs.getByRole("tab", { name: "Vocab" }).click();
+  await frame.getByRole("button", { name: "Browse JLPT level" }).click();
+  await frame.getByRole("button", { name: /^N5,/u }).click();
+  const byFrequency = frame.getByRole("button", { name: "By frequency" });
+  await byFrequency.click();
+  const list = frame.getByRole("listbox", { name: /N5 words/u });
+  const row = list.getByRole("option").nth(30);
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await frame.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(byFrequency).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toBeInViewport();
+
+  await tabs.getByRole("tab", { name: "Kanji" }).click();
+  await expect(list).toBeHidden();
+  await expect(
+    frame.getByRole("button", { name: "Browse N5 kanji" })
+  ).toBeVisible();
+  await tabs.getByRole("tab", { name: "Vocab" }).click();
+  await frame.getByRole("link", { name: "Vocab" }).click();
+});
+
 /** Back to the group list, so the next test does not inherit a drilled-in Vocab tab. */
 const resetVocab = async (
   frame: Awaited<ReturnType<typeof jishoFrame>>

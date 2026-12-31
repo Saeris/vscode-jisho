@@ -62,6 +62,7 @@ const render = (ui: ReactElement): { sent: NavEvent[] } => {
 const drawStroke = (canvas: Element, points: [number, number][]): void => {
   fireEvent.pointerDown(canvas, {
     pointerId: 1,
+    isPrimary: true,
     clientX: points[0][0],
     clientY: points[0][1]
   });

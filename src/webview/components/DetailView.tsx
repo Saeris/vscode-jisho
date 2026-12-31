@@ -1,6 +1,6 @@
 import { useNavigate } from "../navigation";
 import { DetailHeader } from "./DetailHeader";
-import { ErrorState } from "./ErrorState";
+import { LoadError } from "./LoadError";
 import styles from "./DetailView.module.css";
 
 /**
@@ -77,7 +77,7 @@ export const DetailView = <T,>({
         {isPending ? (
           <p>Loading…</p>
         ) : isError ? (
-          <ErrorState
+          <LoadError
             error={error}
             context={context}
             fallback="Failed to load."

@@ -6,7 +6,11 @@ import { userEvent } from "@testing-library/user-event";
 import { renderWithNavigation as render } from "../../__tests__/navigationHarness";
 import type { NavEvent } from "../../machines/navigation";
 import { SearchResults } from "../SearchResults";
-import type { SearchResultDto, SegmentDto } from "../../../shared/messages";
+import type {
+  NameResultDto,
+  SearchResultDto,
+  SegmentDto
+} from "../../../shared/messages";
 
 // Mock the query layer so results are deterministic and synchronous — this test is about the
 // keyboard-navigation + rendering wiring (BACKLOG #12), not the bridge/host round-trip.
@@ -33,6 +37,7 @@ const words: SearchResultDto[] = [
 const names = vi.hoisted(() => ({
   available: false,
   offered: true,
+  found: [] as NameResultDto[],
   searches: 0,
   installs: 0,
   declines: 0
@@ -99,7 +104,7 @@ vi.mock("../../queries", () => ({
     queryKey: ["names", query],
     queryFn: () => {
       names.searches++;
-      return [];
+      return names.found;
     },
     enabled: query.trim().length > 0
   }),
@@ -137,14 +142,33 @@ const renderView = (
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>
   );
   return render(
-    wrapper(<SearchResults query="食べる" selectedSegment={null} {...props} />)
+    wrapper(
+      <SearchResults
+        query="食べる"
+        selectedSegment={null}
+        tags={[]}
+        {...props}
+      />
+    )
   ).sent;
 };
+
+// Assert against the RESULT rows, not raw text: with the bar rendered, every headword also
+// appears as a chip, so `getByText("食う")` matches both and cannot tell them apart.
+const headwords = (): string[] =>
+  [...document.querySelectorAll('[role="option"]')].map(
+    (o) => o.textContent ?? ""
+  );
+
+/** Wait for the result rows, not for a headword's text: the search box holds that text from the start. */
+const resultRows = async (): Promise<HTMLElement[]> =>
+  screen.findAllByRole("option");
 
 describe("search results (rendering + query wiring)", () => {
   it("renders word results with their headwords and readings", async () => {
     renderView();
-    await expect(screen.findByText("食べる")).resolves.toBeDefined();
+    await resultRows();
+    expect(headwords()[0]).toContain("食べる");
     expect(screen.getByText("食う")).toBeDefined();
     expect(screen.getByText("たべる")).toBeDefined();
   });
@@ -179,18 +203,46 @@ describe("search results keyboard hand-off", () => {
     // WHY: this is the whole point of #12 — reaching results without touching the mouse. If the
     // handler stops firing, focus stays in the input and the list is keyboard-unreachable.
     renderView();
-    await screen.findByText("食べる");
+    await resultRows();
     const input = screen.getByRole("searchbox");
     input.focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(firstOption());
   });
 
+  it("still opens a result on click after Space was pressed on one", async () => {
+    // WHY: Space selected the row, and a list with a selection takes a click as "select this too". After one Space the results looked dead.
+    const sent = renderView();
+    await resultRows();
+    screen.getByRole("searchbox").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(firstOption());
+    await userEvent.keyboard("[Space]");
+    await userEvent.click(firstOption());
+    expect(sent).toContainEqual({ type: "openWord", id: "1" });
+  });
+
+  it("leaves ArrowDown to the IME while it is composing", async () => {
+    // WHY: Down chooses among the IME's candidates. Taken by the results, it ended the word being typed.
+    renderView();
+    await resultRows();
+    const input = screen.getByRole("searchbox");
+    input.focus();
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        isComposing: true
+      })
+    );
+    expect(document.activeElement).toBe(input);
+  });
+
   it("returns focus to the input on Escape from the list", async () => {
     // WHY: Escape is the escape hatch. Without it, a user who arrows into results has no keyboard
     // route back to editing their query.
     renderView();
-    await screen.findByText("食べる");
+    await resultRows();
     const input = screen.getByRole("searchbox");
     input.focus();
     await userEvent.keyboard("{ArrowDown}");
@@ -203,7 +255,7 @@ describe("search results keyboard hand-off", () => {
     // within the list — every ↑ would jump back to the input instead of to the previous result. So
     // assert both halves: from option two, ↑ stays in the list; from option one, ↑ leaves it.
     renderView();
-    await screen.findByText("食べる");
+    await resultRows();
     screen.getByRole("searchbox").focus();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(document.activeElement).not.toBe(firstOption());
@@ -216,12 +268,38 @@ describe("search results keyboard hand-off", () => {
   });
 });
 
-// Assert against the RESULT rows, not raw text: with the bar rendered, every headword also
-// appears as a chip, so `getByText("食う")` matches both and cannot tell them apart.
-const headwords = (): string[] =>
-  [...document.querySelectorAll('[role="option"]')].map(
-    (o) => o.textContent ?? ""
-  );
+describe("what an empty search says", () => {
+  afterEach(() => {
+    results.current = null;
+    Object.assign(names, { available: false, found: [], searches: 0 });
+  });
+
+  it("does not say there is nothing above a list of names", async () => {
+    // WHY: names are counted apart from words, so 田中 said "No results" with the family name right below it.
+    results.current = [];
+    names.available = true;
+    names.found = [
+      {
+        id: "n1",
+        headword: "田中",
+        reading: "たなか",
+        types: [],
+        translationPreview: "Tanaka"
+      }
+    ];
+    renderView({ query: "田中" });
+    await screen.findByText("Tanaka");
+    expect(screen.queryByText(/No results/u)).toBeNull();
+  });
+
+  it("says when no word has all the tags", async () => {
+    // WHY: with tags alone there was no message, and the panel was simply blank.
+    renderView({ query: "", tags: ["jlpt-n5", "verb-godan"] });
+    await expect(
+      screen.findByText("No words have all of these tags.")
+    ).resolves.toBeDefined();
+  });
+});
 
 describe("breakdown filter (#16)", () => {
   // A two-content-word sentence, which is what makes the host emit segments at all. 食べる matches
@@ -243,7 +321,7 @@ describe("breakdown filter (#16)", () => {
     // anything, or the breakdown would silently hide results just by appearing.
     segments.current = sentence;
     renderView({ selectedSegment: null });
-    await screen.findAllByText("食べる");
+    await resultRows();
     expect(headwords()).toHaveLength(2);
   });
 
@@ -252,7 +330,7 @@ describe("breakdown filter (#16)", () => {
     // sentence in place, where the old behaviour re-searched and destroyed the sentence entirely.
     segments.current = sentence;
     renderView({ selectedSegment: 0 });
-    await screen.findAllByText("食べる");
+    await resultRows();
     const shown = headwords();
     expect(shown).toHaveLength(1);
     expect(shown[0]).toContain("食べる");
@@ -264,7 +342,7 @@ describe("breakdown filter (#16)", () => {
     // cannot explain or clear.
     segments.current = sentence;
     renderView({ selectedSegment: 99 });
-    await screen.findAllByText("食べる");
+    await resultRows();
     expect(headwords()).toHaveLength(2);
   });
 });
@@ -286,7 +364,7 @@ describe("full match vs partial matches", () => {
     // unlabelled list says nothing about what they are. The header is the whole point.
     segments.current = sentence;
     renderView({ query: "食べるや食う" });
-    await screen.findAllByText("食べる");
+    await resultRows();
     expect(screen.getByText("Partial matches")).toBeDefined();
   });
 
@@ -295,7 +373,7 @@ describe("full match vs partial matches", () => {
     // matches" would add a header to every ordinary search. The section is for sentences only —
     // which is exactly when the host emits segments.
     renderView({ query: "食べる" });
-    await screen.findAllByText("食べる");
+    await resultRows();
     expect(screen.queryByText("Partial matches")).toBeNull();
   });
 
@@ -322,7 +400,7 @@ describe("full match vs partial matches", () => {
       }
     ];
     renderView({ query: "申し訳ございません" });
-    await screen.findAllByText("申し訳ございません");
+    await resultRows();
 
     // The full match is its own list, and the fragment is under the labelled one.
     const full = screen.getByRole("listbox", { name: "Full match" });
@@ -338,7 +416,7 @@ describe("full match vs partial matches", () => {
     // Shirabe screenshot has no full-match section at all.
     segments.current = sentence;
     renderView({ query: "毎日日本語を勉強します" });
-    await screen.findAllByText("食べる");
+    await resultRows();
     expect(screen.queryByRole("listbox", { name: "Full match" })).toBeNull();
     expect(screen.getByText("Partial matches")).toBeDefined();
   });
@@ -360,7 +438,7 @@ describe("names are opt-in", () => {
     // on the first one — 84 MB, ~400 MB on disk, for every user, while the README said it cost
     // that "if you use name lookups" (audit I-0). Nothing may search names before the user opts in.
     renderView();
-    await screen.findByText("食べる");
+    await resultRows();
     await expect(screen.findByText(/aren’t installed/u)).resolves.toBeDefined();
     expect(names.searches).toBe(0);
 

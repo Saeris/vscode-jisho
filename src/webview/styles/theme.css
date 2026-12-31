@@ -66,7 +66,8 @@
  * — well clear of the ~75 floor for body-size text, and 11.7 Lc away from the plain text beside it,
  * which is what makes the suffix legible AS a suffix. Verify with the light-theme E2E capture.
  */
-body.vscode-light {
+body.vscode-light,
+body.vscode-high-contrast-light {
   --jisho-inflection: oklch(0.48 0.115 55);
 }
 
@@ -78,6 +79,12 @@ body.vscode-high-contrast-light {
   --jisho-ink-2: oklch(0.55 0.11 325);
   --jisho-ink-3: oklch(0.55 0.11 145);
   --jisho-ink-4: oklch(0.55 0.11 25);
+}
+
+/* VS Code's own "Reduce Motion" setting, which no media query sees. The operating system's is handled where each motion is defined. */
+body.vscode-reduce-motion * {
+  transition: none !important;
+  animation: none !important;
 }
 
 html,

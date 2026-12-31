@@ -44,7 +44,7 @@ export interface Navigation {
   home: (() => void) | undefined;
   searchFor: (term: string) => void;
   appendToSearch: (char: string) => void;
-  setSearchQuery: (query: string) => void;
+  setSearchQuery: (query: string, tags?: string[]) => void;
   /**
    * Filter the results to one breakdown chip, or `null` for the whole sentence (#16). Not a
    * navigation, but it lives here because the selection lives in the machine's context — for the
@@ -110,7 +110,8 @@ export const makeNavigation = (
   home: canGoHome ? (): void => send({ type: "home" }) : undefined,
   searchFor: (term): void => send({ type: "searchFor", term }),
   appendToSearch: (char): void => send({ type: "appendToSearch", char }),
-  setSearchQuery: (query): void => send({ type: "setSearchQuery", query }),
+  setSearchQuery: (query, tags): void =>
+    send({ type: "setSearchQuery", query, tags }),
   selectSegment: (index): void => send({ type: "selectSegment", index }),
   selectTab: (next): void => send({ type: "selectTab", tab: next })
 });
