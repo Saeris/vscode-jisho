@@ -447,6 +447,8 @@ export class PosDecorator {
 
   /** Remove all colouring from one editor without disposing the shared decoration types. */
   #clear(editor: vscode.TextEditor): void {
+    // Also stops a pass still running, which would paint the colours back.
+    this.#generation.delete(editor);
     for (const category of PALETTE_CATEGORIES) {
       editor.setDecorations(this.#decorations[category], []);
     }

@@ -602,7 +602,41 @@ const literary: GoldCase[] = [
   }
 ];
 
-export const goldCorpus: GoldCase[] = [...casual, ...formal, ...literary];
+// ── Words joined to what is beside them ──────────────────────────────────────────────────────────
+// The tokenizer's unit is smaller or larger than the dictionary's here.
+
+const joined: GoldCase[] = [
+  {
+    sentence: "三人で食べ方を調べた。",
+    register: "formal",
+    gloss: "The three of us looked up how to eat it.",
+    words: [
+      { surface: "三人", expect: "三人", note: "not 三: 人 is a counter." },
+      { surface: "食べ方", expect: "食べ方", note: "not 食べる." }
+    ]
+  },
+  {
+    sentence: "家に帰る時、田中さんに会った。",
+    register: "formal",
+    gloss: "I met Tanaka on my way home.",
+    words: [
+      { surface: "帰る", expect: "帰る" },
+      { surface: "時", expect: "時", note: "a noun after a clause." },
+      {
+        surface: "さん",
+        expect: "さん",
+        note: "田中 is a name, which this dictionary does not have; the suffix is a word."
+      }
+    ]
+  }
+];
+
+export const goldCorpus: GoldCase[] = [
+  ...casual,
+  ...formal,
+  ...literary,
+  ...joined
+];
 
 export const byRegister = (register: Register): GoldCase[] =>
   goldCorpus.filter((c) => c.register === register);

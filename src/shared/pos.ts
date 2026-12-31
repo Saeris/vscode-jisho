@@ -29,10 +29,11 @@ export const posMatches = (coarse: PartOfSpeech, code: string): boolean => {
       return code.startsWith("adv");
     }
     case "noun": {
-      // Plain noun, noun-prefix/suffix, pronoun, numeric, counter — all "noun-ish" to the tokenizer.
+      // Plain noun, noun-prefix/suffix (さん and 的 are `suf` alone), pronoun, numeric, counter — all "noun-ish" to the tokenizer.
       return (
         code === "n" ||
         code.startsWith("n-") ||
+        code === "suf" ||
         code === "pn" ||
         code === "num" ||
         code === "ctr"

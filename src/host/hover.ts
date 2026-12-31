@@ -329,6 +329,39 @@ export const resolveWord = (
 };
 
 /**
+ * A group's opening nouns written together, longest first: 一日中, then 一日.
+ *
+ * The tokenizer cuts a suffix from its word, and the group keeps only the head as its lemma, so 三人 was looked up as 三 and 食べ方 as 食べる. Many such words have entries of their own. Empty when no suffix follows.
+ */
+export const compoundsOf = (group: SegmentGroup): string[] => {
+  const found: string[] = [];
+  let written = "";
+  for (const [index, part] of group.parts.entries()) {
+    if (index > 0 && part.pos !== "noun") break;
+    written += part.surface;
+    if (index > 0) found.unshift(written);
+  }
+  return found;
+};
+
+/** The noun suffix under the cursor (the さん of 田中さん), or null. */
+export const suffixAt = (
+  group: SegmentGroup,
+  groupStart: number,
+  cursor: number
+): { part: Morpheme; start: number } | null => {
+  let start = groupStart;
+  for (const [index, part] of group.parts.entries()) {
+    const end = start + part.surface.length;
+    if (cursor >= start && cursor < end) {
+      return index > 0 && part.pos === "noun" ? { part, start } : null;
+    }
+    start = end;
+  }
+  return null;
+};
+
+/**
  * The lemma of the auxiliary morpheme under the cursor, or null.
  *
  * A conjugated group is one hover target (食べたくなかった all describes 食べる), but the cursor is

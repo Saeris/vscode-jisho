@@ -73,6 +73,30 @@ const hoverFirst = async (
   );
 };
 
+describe("provideHover on a very long line", () => {
+  it("reads only the text around the cursor", async () => {
+    // WHY: a data dump can be one line of a megabyte. Every hover scanned and tokenized all of it, on the thread that every extension shares.
+    const tokenized: string[] = [];
+    await provideHover(
+      { lineAt: () => ({ text: "猫".repeat(1_000_000) }) },
+      new vscode.Position(0, 500_000),
+      new vscode.CancellationTokenSource().token,
+      {
+        hoverEnabled: () => true,
+        grammarEnabled: () => true,
+        segment: async (text) => {
+          tokenized.push(text);
+          return [];
+        },
+        search: async () => [],
+        resolveByLemma: async () => null,
+        getWord: async () => null
+      }
+    );
+    expect(tokenized.join("").length).toBeLessThan(5000);
+  });
+});
+
 describe("provideHover in a run with no kanji", () => {
   it("says nothing for a single kana cut out of it", async () => {
     // WHY: えいが is cut into え and いが, and every kana is some word: 絵 ("picture") is worse than no answer.

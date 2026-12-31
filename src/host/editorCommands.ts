@@ -7,6 +7,7 @@
  */
 import * as vscode from "vscode";
 import {
+  compoundsOf,
   japaneseRunAt,
   resolveWord,
   stripRuby,
@@ -38,19 +39,25 @@ export const targetWord = async (): Promise<
   const run = japaneseRunAt(stripped.text, cursor);
   if (run === null) return undefined;
   const groups = await wordsOfRun(run.text, segment);
-  const { surface, lookup } = resolveWord(run, groups, cursor);
-  return { surface, lookup };
+  const { surface, lookup, group } = resolveWord(run, groups, cursor);
+  const [compound = lookup] = group === undefined ? [] : compoundsOf(group);
+  return { surface, lookup: compound };
 };
 
-/** Replace `range` with `text`. False when VS Code refuses — a newer version, or a closed editor. */
+/** One stretch of the document and what replaces it. */
+interface Replacement {
+  range: vscode.Range;
+  text: string;
+}
+
+/** Make the replacements as one edit. False when VS Code refuses — a newer version, or a closed editor. */
 const applied = async (
   editor: vscode.TextEditor,
-  range: vscode.Range,
-  text: string
+  replacements: readonly Replacement[]
 ): Promise<boolean> => {
   try {
     return await editor.edit((edit) => {
-      edit.replace(range, text);
+      for (const { range, text } of replacements) edit.replace(range, text);
     });
   } catch {
     // `edit` throws, rather than answering false, on an editor that has been closed.
@@ -58,8 +65,33 @@ const applied = async (
   }
 };
 
+/** The lines a command works on, first to last: those of every selection, or of the whole document when nothing is selected. */
+const targetLines = ({
+  document,
+  selections
+}: vscode.TextEditor): Array<[number, number]> => {
+  const selected = selections.filter((s) => !s.isEmpty);
+  if (selected.length === 0) return [[0, document.lineCount - 1]];
+  const lines = selected
+    .map(({ start, end }): [number, number] => [
+      start.line,
+      // A selection of whole lines ends at the start of the NEXT one, which is not part of it.
+      end.character === 0 && end.line > start.line ? end.line - 1 : end.line
+    ])
+    .toSorted(([a], [b]) => a - b);
+  // Two selections on one line must not become two edits of it, which VS Code refuses.
+  const merged: Array<[number, number]> = [];
+  for (const [first, last] of lines) {
+    const previous = merged.at(-1);
+    if (previous !== undefined && first <= previous[1]) {
+      previous[1] = Math.max(previous[1], last);
+    } else merged.push([first, last]);
+  }
+  return merged;
+};
+
 /**
- * Apply a text transform to the selection (expanded to whole lines, so a partial-line selection
+ * Apply a text transform to the selections (expanded to whole lines, so a partial-line selection
  * can't cut a word) or, with no selection, the whole document.
  */
 export const transformEditorText = async (
@@ -70,27 +102,24 @@ export const transformEditorText = async (
   // Twice at most: once on the text as it was, and once more on the text as it is now if that
   // changed while the transform ran.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { document, selection } = editor;
+    const { document } = editor;
     const version = document.version;
-    const range = selection.isEmpty
-      ? new vscode.Range(
+    const replacements = await Promise.all(
+      targetLines(editor).map(async ([first, last]): Promise<Replacement> => {
+        const range = new vscode.Range(
+          first,
           0,
-          0,
-          document.lineCount - 1,
-          document.lineAt(document.lineCount - 1).text.length
-        )
-      : new vscode.Range(
-          selection.start.line,
-          0,
-          selection.end.line,
-          document.lineAt(selection.end.line).text.length
+          last,
+          document.lineAt(last).text.length
         );
-    const replaced = await transform(document.getText(range));
+        return { range, text: await transform(document.getText(range)) };
+      })
+    );
     // The transform awaits the tokenizer, so the document can change under it — typing, a
     // formatter, another extension. VS Code then rejects the edit, and that rejection used to be
     // ignored: the command did nothing and said nothing (audit I-12). Redo it on the current text.
     if (document.version !== version) continue;
-    if (await applied(editor, range, replaced)) return;
+    if (await applied(editor, replacements)) return;
   }
   void vscode.window.showWarningMessage(
     "Jisho: the text changed while it was being rewritten, so it was left as it is. Try the command again."

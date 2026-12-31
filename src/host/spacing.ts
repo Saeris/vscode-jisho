@@ -5,8 +5,9 @@
  * ({食|た}べる is atomic inside its word), and removal is the inverse. BACKLOG #38.
  */
 import { groupSegments, stripRuby } from "./hover";
+import { perLine, proseRuns } from "./rewrite";
 import { segment } from "./tokenizer";
-import { hasKanji, japaneseRuns } from "../shared/japanese";
+import { japaneseRuns } from "../shared/japanese";
 
 /** Whether text beside a space is Japanese, or the brace of a ruby group. */
 const isJaOrRubyEdge = (text: string): boolean =>
@@ -23,7 +24,7 @@ export const addSpacingToLine = async (line: string): Promise<string> => {
   // text the source does not have, and spaces land inside the markup (`私 は** 本** を 読む`).
   const stripped = stripRuby(line, "keep");
   // Collect original-index insertion points first; apply right-to-left so indexes stay valid.
-  const runs = japaneseRuns(stripped.text).filter((run) => hasKanji(run.text));
+  const runs = proseRuns(line, stripped);
   const grouped = await Promise.all(
     runs.map(async (run) => groupSegments(await segment(run.text)))
   );
@@ -70,20 +71,8 @@ export const removeSpacingFromLine = (line: string): string => {
   return result;
 };
 
-/** Split-transform-join over lines, preserving the text's own line endings. */
-const perLine = async (
-  text: string,
-  transform: (line: string) => Promise<string> | string
-): Promise<string> => {
-  const parts = text.split(/(?<eol>\r?\n)/);
-  const out = await Promise.all(
-    parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
-  );
-  return out.join("");
-};
-
 export const addSpacing = async (text: string): Promise<string> =>
-  perLine(text, addSpacingToLine);
+  perLine(text, addSpacingToLine, { proseOnly: true });
 
 export const removeSpacing = async (text: string): Promise<string> =>
-  perLine(text, removeSpacingFromLine);
+  perLine(text, removeSpacingFromLine, { proseOnly: false });

@@ -15,10 +15,12 @@
 import * as vscode from "vscode";
 import {
   auxiliaryAt,
+  compoundsOf,
   describeGroupHtml,
   japaneseRunAt,
   resolveWord,
   stripRuby,
+  suffixAt,
   toStrippedIndex,
   wordsOfRun,
   type SegmentGroup
@@ -76,18 +78,19 @@ const grammarMarkdown = (markdown: string): vscode.MarkdownString => {
   return md;
 };
 
+/** The range of a stretch of one line. */
+const lineRange = (
+  line: number,
+  [start, end]: [number, number]
+): vscode.Range => new vscode.Range(line, start, line, end);
+
 /** A grammar-note hover over a given original-line span. */
 const noteHover = (
   heading: string,
   note: GrammarNote,
-  line: number,
-  startCol: number,
-  endCol: number
+  range: vscode.Range
 ): vscode.Hover =>
-  new vscode.Hover(
-    grammarMarkdown(noteToMarkdown(heading, note)),
-    new vscode.Range(line, startCol, line, endCol)
-  );
+  new vscode.Hover(grammarMarkdown(noteToMarkdown(heading, note)), range);
 
 /** The rich word-definition body: ruby headword, breakdown, glosses, POS pills, example, link. */
 const wordDefinitionMarkdown = (
@@ -116,6 +119,9 @@ const wordDefinitionMarkdown = (
   return md;
 };
 
+/** How far from the cursor a hover reads. No sentence is this long. */
+const HOVER_REACH = 1000;
+
 /** All the hover reads of a document. The Markdown preview asks about text that is not in one. */
 export interface HoverText {
   lineAt: (line: number) => { text: string };
@@ -132,9 +138,19 @@ export const provideHover = async (
   // Work on the line with mirrordown ruby markup stripped ({食|た}べました → 食べました): the braces
   // would otherwise split the Japanese run. All indexes below are stripped-space; the maps translate
   // back for the highlight range.
-  const line = document.lineAt(position.line).text;
-  const stripped = stripRuby(line, "drop");
-  const cursor = toStrippedIndex(stripped, position.character);
+  // Only the text around the cursor: a minified file or a data dump is one line, and a megabyte of it held the extension host for a tenth of a second on every hover.
+  const { text } = document.lineAt(position.line);
+  const from = Math.max(0, position.character - HOVER_REACH);
+  const stripped = stripRuby(
+    text.slice(from, position.character + HOVER_REACH),
+    "drop"
+  );
+  const cursor = toStrippedIndex(stripped, position.character - from);
+  /** The columns of the line that a stretch of the stripped text came from. */
+  const columns = (start: number, length: number): [number, number] => [
+    from + stripped.starts[start],
+    from + stripped.ends[start + length - 1]
+  ];
   const run = japaneseRunAt(stripped.text, cursor);
   if (run === null) return undefined;
 
@@ -150,12 +166,7 @@ export const provideHover = async (
     if (word === null) return undefined;
     return new vscode.Hover(
       wordDefinitionMarkdown(word, match.headword, group),
-      new vscode.Range(
-        position.line,
-        stripped.starts[start],
-        position.line,
-        stripped.ends[start + length - 1]
-      )
+      lineRange(position.line, columns(start, length))
     );
   };
 
@@ -167,9 +178,7 @@ export const provideHover = async (
       return noteHover(
         run.text,
         particle,
-        position.line,
-        stripped.starts[run.start],
-        stripped.ends[run.start]
+        lineRange(position.line, columns(run.start, 1))
       );
     }
   }
@@ -192,9 +201,7 @@ export const provideHover = async (
       return noteHover(
         group.surface,
         particle,
-        position.line,
-        stripped.starts[wordStart],
-        stripped.ends[wordStart + group.surface.length - 1]
+        lineRange(position.line, columns(wordStart, group.surface.length))
       );
     }
   }
@@ -210,9 +217,7 @@ export const provideHover = async (
       return noteHover(
         `〜${auxLemma}`,
         auxNote,
-        position.line,
-        stripped.starts[wordStart],
-        stripped.ends[wordStart + surface.length - 1]
+        lineRange(position.line, columns(wordStart, surface.length))
       );
     }
   }
@@ -233,6 +238,23 @@ export const provideHover = async (
     const phrase = await deps.resolveByLemma(run.text, "other", run.text);
     if (phrase !== null) {
       return definitionHover(phrase, run.start, run.text.length);
+    }
+  }
+  // A word with a suffix, when it has an entry as written: 三人, 食べ方. Otherwise a cursor on the suffix asks about the suffix: the さん of 田中さん.
+  if (group !== undefined) {
+    for (const written of compoundsOf(group)) {
+      const compound = await deps.resolveByLemma(written, "noun");
+      if (compound !== null) {
+        return definitionHover(compound, wordStart, written.length);
+      }
+    }
+    const suffix = suffixAt(group, wordStart, cursor);
+    if (suffix !== null) {
+      const { part, start } = suffix;
+      const match = await deps.resolveByLemma(part.lemma, "noun", part.reading);
+      if (match !== null) {
+        return definitionHover(match, start, part.surface.length);
+      }
     }
   }
   // Resolve POS-aware when the tokenizer categorized the word: passing its (lemma, POS) directly

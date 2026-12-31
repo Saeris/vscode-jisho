@@ -173,6 +173,7 @@ export interface DetailedSegment extends SegmentDto {
 // IPADIC feature layout in a `lindera-nodejs` token's `details` array. `*` marks an absent value.
 const IPADIC_POS = 0;
 const IPADIC_SUBCATEGORY1 = 1;
+const IPADIC_SUBCATEGORY2 = 2;
 const IPADIC_BASE_FORM = 6;
 const IPADIC_READING = 7;
 
@@ -183,10 +184,24 @@ const feature = (details: readonly string[], index: number): string => {
   return value === undefined || value === "*" ? "" : value;
 };
 
+/**
+ * Whether a morpheme that IPADIC calls dependent is still a word of its own.
+ *
+ * 時, こと and ところ are nouns with a clause in front: 帰る時 is two words, and folding 時 away left the hover saying "to return" over it. の and ん stay with their verb (食べるんです), as do the stems of 〜ようだ and 〜みたいだ, which have grammar notes.
+ */
+const standsAlone = (surface: string, details: readonly string[]): boolean =>
+  feature(details, IPADIC_POS) === "名詞" &&
+  feature(details, IPADIC_SUBCATEGORY1) === "非自立" &&
+  ["一般", "副詞可能"].includes(feature(details, IPADIC_SUBCATEGORY2)) &&
+  surface !== "の" &&
+  surface !== "ん";
+
 export const segment = async (text: string): Promise<DetailedSegment[]> => {
   const tokenizer = await getTokenizer();
   const tokens = tokenizer.tokenize(text);
   const segments: DetailedSegment[] = [];
+  /** Whether the last segment is a noun of time (昨日), which する does not make a verb: 昨日した is "did it yesterday". */
+  let afterTime = false;
   for (const token of tokens) {
     const { details, surface } = token;
     const baseForm = feature(details, IPADIC_BASE_FORM);
@@ -203,9 +218,9 @@ export const segment = async (text: string): Promise<DetailedSegment[]> => {
     // segment, so a "segment" is a searchable unit (勉強する, not 勉強 + し + ます).
     const isSuffix =
       pos === "auxiliary" ||
-      baseForm === "する" ||
+      (baseForm === "する" && !afterTime) ||
       subcategory1 === "接尾" ||
-      subcategory1 === "非自立";
+      (subcategory1 === "非自立" && !standsAlone(surface, details));
     if (isSuffix && prev && prev.pos !== "particle") {
       prev.surface += surface;
       // The reading has to grow with the surface: furigana alignment reads the WHOLE segment
@@ -224,6 +239,7 @@ export const segment = async (text: string): Promise<DetailedSegment[]> => {
       pos,
       parts: [morpheme]
     });
+    afterTime = pos === "noun" && subcategory1 === "副詞可能";
   }
   return segments;
 };

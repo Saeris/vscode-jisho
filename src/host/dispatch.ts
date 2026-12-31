@@ -51,10 +51,11 @@ const analyzeQuery = async (query: string): Promise<QueryAnalysis> => {
   const all = await timed("tokenize query", async () => segment(trimmed));
   const lemmas = all
     .filter((s) => s.pos !== "particle" && s.pos !== "auxiliary")
-    .map((s) => s.lemma)
+    // 三人 is folded onto 三, and is a word itself.
+    .flatMap((s) => (s.pos === "noun" ? [s.surface, s.lemma] : [s.lemma]))
     .filter((l) => l !== "" && l !== trimmed);
   const segments = contentSegmentCount(all) > 1 ? all : [];
-  return { segments, lemmas };
+  return { segments, lemmas: [...new Set(lemmas)] };
 };
 
 const answerOne = async <T extends RequestType>(

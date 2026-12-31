@@ -52,7 +52,7 @@ const fakeEditor = (
   const applied: string[] = [];
   editors.active = {
     document,
-    selection: { isEmpty: true },
+    selections: [{ isEmpty: true }],
     edit: async (
       build: (edit: { replace: (range: unknown, text: string) => void }) => void
     ) => {
@@ -76,6 +76,92 @@ const fakeEditor = (
     }
   };
 };
+
+/** A transform whose result shows which text it was given. */
+const mark = async (text: string): Promise<string> => `[${text}]`;
+
+/** An editor over several lines, with the given selections as [line, character] pairs. */
+const selecting = (
+  lines: string[],
+  selections: [[number, number], [number, number]][]
+): string[] => {
+  const replaced: string[] = [];
+  editors.active = {
+    document: {
+      version: 1,
+      lineCount: lines.length,
+      lineAt: (line: number) => ({ text: lines[line] }),
+      getText: (range: { startLine: number; endLine: number }) =>
+        lines.slice(range.startLine, range.endLine + 1).join("\n")
+    },
+    selections: selections.map(([start, end]) => ({
+      isEmpty: start.join(",") === end.join(","),
+      start: { line: start[0], character: start[1] },
+      end: { line: end[0], character: end[1] }
+    })),
+    edit: async (
+      build: (edit: { replace: (range: unknown, text: string) => void }) => void
+    ) => {
+      build({ replace: (_range, next) => replaced.push(next) });
+      return true;
+    }
+  };
+  return replaced;
+};
+
+describe("choosing what to rewrite", () => {
+  const lines = ["一", "二", "三", "四"];
+  it("leaves out the line after a whole-line selection", async () => {
+    // WHY: selecting line 1 by its number, or with Shift+Down, ends the selection at the start of line 2. That line was rewritten too, though nothing on it was highlighted.
+    const replaced = selecting(lines, [
+      [
+        [0, 0],
+        [1, 0]
+      ]
+    ]);
+    await transformEditorText(mark);
+    expect(replaced).toEqual(["[一]"]);
+  });
+
+  it("rewrites every selection, and nothing else", async () => {
+    // WHY: only the first cursor was read. When that one was empty, the whole document was rewritten.
+    const replaced = selecting(lines, [
+      [
+        [2, 1],
+        [2, 1]
+      ],
+      [
+        [3, 0],
+        [3, 1]
+      ],
+      [
+        [0, 0],
+        [0, 1]
+      ]
+    ]);
+    await transformEditorText(mark);
+    expect(replaced).toEqual(["[一]", "[四]"]);
+  });
+
+  it("edits a line with two selections once", async () => {
+    // WHY: VS Code refuses overlapping edits, and the whole command with them.
+    const replaced = selecting(
+      ["本を読む", "二"],
+      [
+        [
+          [0, 0],
+          [0, 1]
+        ],
+        [
+          [0, 2],
+          [0, 4]
+        ]
+      ]
+    );
+    await transformEditorText(mark);
+    expect(replaced).toEqual(["[本を読む]"]);
+  });
+});
 
 describe("rewriting the editor's text", () => {
   beforeEach(() => {
