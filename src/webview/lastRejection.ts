@@ -21,6 +21,7 @@ export const noteRejection = (reason: unknown): void => {
   last = reason instanceof Error ? reason.message : String(reason);
   // The console is where a contributor sees this during development. Not silenced, because a
   // rejection nobody handles is still a defect even when it is invisible to the user.
+  // oxlint-disable-next-line no-console -- see above
   console.error("Jisho: unhandled rejection", reason);
 };
 

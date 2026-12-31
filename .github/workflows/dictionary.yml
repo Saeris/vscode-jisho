@@ -43,7 +43,7 @@ on:
 concurrency: dictionary-release
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   plan:
@@ -59,7 +59,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
           node-version: "lts"
           cache: true
@@ -78,6 +78,9 @@ jobs:
     name: Schema ${{ matrix.schema }} (${{ matrix.ref }})
     needs: plan
     runs-on: ubuntu-latest
+    # Only this job uploads.
+    permissions:
+      contents: write
     strategy:
       # Each schema serves different installed versions: one failing to refresh must not stop the rest.
       fail-fast: false
@@ -95,7 +98,7 @@ jobs:
         with:
           ref: ${{ matrix.ref }}
 
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
           node-version: "lts"
           cache: true

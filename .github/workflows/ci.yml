@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
           node-version: "24.22"
           cache: true
@@ -74,7 +74,7 @@ jobs:
       #
       # Raise this in lockstep with `engines.vscode`. VSCode has never shipped Node 26, so 24 is
       # both the floor and the ceiling today.
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
           node-version: "24.22"
           cache: true
@@ -153,7 +153,7 @@ jobs:
       # Node 26, not the host's 24.22: the recognizer bench cannot run on Node 24 at all. Its patterns
       # decode with `Uint8Array.fromBase64` (Chromium 148 and Node 25+ only). That code runs in the
       # webview, whose V8 is nearer Node 26's than Node 24's, and the baseline was recorded on Node 26.
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
           node-version: "26"
           cache: true

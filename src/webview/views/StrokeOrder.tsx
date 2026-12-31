@@ -138,7 +138,7 @@ export const StrokeOrder = ({
   // A part is a kanji in its own right (頁) or a radical-only shape (⻌). Route by which detail
   // page can actually exist — a Kanjidic entry wins; otherwise preselect it in the radical picker.
   const openPart = async (part: string): Promise<void> => {
-    const kanji = await queryClient.fetchQuery(kanjiQuery(part));
+    const kanji = await queryClient.query(kanjiQuery(part));
     if (kanji === null) {
       onFindByPart([part]);
     } else {

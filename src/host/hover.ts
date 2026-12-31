@@ -236,29 +236,9 @@ export const wordsOfRun = async (
 };
 
 /**
- * A compact reading of a conjugated group's structure, e.g.
- * `食べたくなかった = 食べる + 〜たい (want to) + 〜ない (negation) + 〜た (past)`.
- * Null when the group is a bare word — nothing to explain.
- */
-export const describeGroup = (group: SegmentGroup): string | null => {
-  if (group.parts.length < 2) return null;
-  const chain = group.parts
-    .slice(1)
-    .map((part) => {
-      const gloss = AUX_GLOSS[part.lemma];
-      return gloss === undefined
-        ? `〜${part.lemma}`
-        : `〜${part.lemma} (${gloss})`;
-    })
-    .join(" + ");
-  return `${group.surface} = ${group.parts[0].lemma || group.parts[0].surface} + ${chain}`;
-};
-
-/**
- * Like `describeGroup`, but each auxiliary is an `<ins title="…">〜lemma</ins>` tag: the short form
- * stays inline and its meaning ("want to", "past") rides in the tooltip rather than crowding the
- * line with parentheticals. For the HTML word hover. The plain `describeGroup` stays for any caller
- * that cannot render HTML.
+ * A compact reading of a conjugated group's structure: `食べたくなかった = 食べる + 〜たい + 〜ない + 〜た`. Null when the group is a bare word, because there is nothing to explain.
+ *
+ * Each auxiliary is an `<ins title="…">〜lemma</ins>` tag: the short form stays inline and its meaning ("want to", "past") is in the tooltip.
  */
 export const describeGroupHtml = (group: SegmentGroup): string | null => {
   if (group.parts.length < 2) return null;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  describeGroup,
   describeGroupHtml,
   auxiliaryAt,
   groupSegments,
@@ -197,35 +196,6 @@ describe("wordsOfRun", () => {
   });
 });
 
-describe("describeGroup", () => {
-  it("reads a conjugation chain back as base + labelled auxiliaries", () => {
-    // WHY (user request): the hover should say what the DETECTED form means in context, not just
-    // define the base word — 食べたくなかった carries desire+negation+past on top of 食べる.
-    const [group] = groupSegments([
-      { surface: "食べ", lemma: "食べる", pos: "verb" },
-      { surface: "たく", lemma: "たい", pos: "auxiliary" },
-      { surface: "なかっ", lemma: "ない", pos: "auxiliary" },
-      { surface: "た", lemma: "た", pos: "auxiliary" }
-    ]);
-    expect(describeGroup(group)).toBe(
-      "食べたくなかった = 食べる + 〜たい (want to) + 〜ない (negation) + 〜た (past)"
-    );
-  });
-
-  it("labels unknown auxiliaries with their lemma alone, and bare words with nothing", () => {
-    // WHY: a wrong grammar label is worse than none; a plain word has nothing to explain.
-    const [group] = groupSegments([
-      { surface: "行っ", lemma: "行く", pos: "verb" },
-      { surface: "けれ", lemma: "けり", pos: "auxiliary" }
-    ]);
-    expect(describeGroup(group)).toBe("行っけれ = 行く + 〜けり");
-    const [bare] = groupSegments([
-      { surface: "写真", lemma: "写真", pos: "noun" }
-    ]);
-    expect(describeGroup(bare)).toBeNull();
-  });
-});
-
 describe("describeGroupHtml", () => {
   it("wraps each known auxiliary in an <ins title> tag instead of a parenthetical", () => {
     // The gloss ("want to") moves from an inline "(…)" into the tooltip, so the breakdown line
@@ -269,8 +239,8 @@ describe("groupSegments with pre-folded segments", () => {
         ]
       }
     ]);
-    expect(describeGroup(group)).toBe(
-      "食べたくなかった = 食べる + 〜たい (want to) + 〜ない (negation) + 〜た (past)"
+    expect(describeGroupHtml(group)).toBe(
+      '食べたくなかった = 食べる + <ins title="want to">〜たい</ins> + <ins title="negation">〜ない</ins> + <ins title="past">〜た</ins>'
     );
   });
 });

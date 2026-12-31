@@ -272,7 +272,7 @@ const writeReleaseAsset = async (
 /**
  * `fetch` with bounded retry, used for every source download.
  *
- * The build pulls from five independent hosts (api.github.com, ftp.edrdg.org,
+ * The build pulls from five independent hosts (api.github.com, www.edrdg.org,
  * downloads.tatoeba.org, lars.yencken.org, raw.githubusercontent.com) and previously had no retry at
  * all, so one transient blip on any of them killed a multi-minute run. That now also fails a release:
  * full-test.yml builds both databases before a publish is allowed.
@@ -438,7 +438,7 @@ const YENCKEN_RADICAL_URL = `${YENCKEN_BASE}/jyouyou__yehAndLiRadical.csv`;
 // Caveat worth remembering (see BACKLOG #26): wordfreq is a NEWSPAPER corpus, so it carries a
 // newspaper's skew — 端 ("edge") outranks 箸 ("chopsticks") because edges make the news and
 // chopsticks don't. It fixes the worst cases, not every case.
-const JMDICT_XML_URL = "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz";
+const JMDICT_XML_URL = "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz";
 
 // Pitch accent (Kanjium, CC-BY-SA-4.0). `accents.txt` is a TSV of `word ⇥ reading ⇥ pattern(s)`
 // (124,137 rows). Reading is empty when the word is already kana; patterns are comma-separated

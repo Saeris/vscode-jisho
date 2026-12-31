@@ -16,17 +16,18 @@ const grammar = {
   }
 } as unknown as IGrammar;
 
-/** A 2,500-line code file with a JSDoc fence opened at line 10 and never closed. */
+/** A 2,500-line code file with a fence in a doc comment opened at line 10 and never closed. */
 const document = (
   version = 1,
-  uri = "file:///long.ts"
+  uri = "file:///long.ts",
+  fence = " * ```ts"
 ): Parameters<InstanceType<typeof LineStates>["at"]>[0] =>
   ({
     uri: { toString: () => uri },
     version,
     lineCount: 2500,
     lineAt: (line: number) => ({
-      text: line === 10 ? " * ```ts" : "// 日本語のコメント"
+      text: line === 10 ? fence : "// 日本語のコメント"
     })
   }) as never;
 
@@ -69,6 +70,20 @@ describe("rule stacks at checkpoints", () => {
     expect(states.at(document(), grammar, 2000).fenced).toBe(true);
     expect(states.at(document(), grammar, 2050).fenced).toBe(true);
   });
+
+  it.for(["/// ```rust", "//! ```", "// ```", "# ~~~"])(
+    "sees the fence in a comment written as `%s`",
+    (fence) => {
+      // WHY: Rust writes its documentation after `///` and `//!`, so the code examples in it were coloured as prose.
+      const states = new LineStates();
+      const { fenced } = states.at(
+        document(1, "file:///lib.rs", fence),
+        grammar,
+        20
+      );
+      expect(fenced).toBe(true);
+    }
+  );
 
   it("keeps each document's checkpoints apart", () => {
     // WHY: a checkpoint from one file is meaningless in another.
