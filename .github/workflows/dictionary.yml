@@ -183,6 +183,18 @@ jobs:
           TAGS: ${{ matrix.tags }}
         run: |
           set -euo pipefail
+
+          # GitHub answered one upload with a 500 on 2026-12-31. The job stopped there, with the new checksums beside the old archives, and no install could verify its download until they were put back. `--clobber` replaces whatever an earlier attempt left.
+          upload() {
+            for wait in 10 30 60 0; do
+              if gh release upload "$@" --clobber; then return 0; fi
+              echo "The upload to $1 failed."
+              sleep "$wait"
+            done
+            echo "::error::The upload to $1 stopped half way, so its checksums may not match its archives and new installs may fail. Run this workflow again now."
+            return 1
+          }
+
           for tag in $TAGS; do
             gh release view "$tag" >/dev/null 2>&1 || \
               gh release create "$tag" --latest=false \
@@ -190,11 +202,11 @@ jobs:
                 --notes "JMdict/JMnedict databases downloaded by the extension on first run."
 
             # Sidecars first (small), archives last (large) — see the note above.
-            gh release upload "$tag" --clobber \
+            upload "$tag" \
               assets/jisho-full.db.zst.sha256 assets/jisho-full.db.zst.version \
               assets/jisho-common.db.zst.sha256 assets/jisho-common.db.zst.version \
               assets/jisho-names.db.zst.sha256 assets/jisho-names.db.zst.version
-            gh release upload "$tag" --clobber \
+            upload "$tag" \
               assets/jisho-full.db.zst \
               assets/jisho-common.db.zst \
               assets/jisho-names.db.zst
