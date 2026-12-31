@@ -69,6 +69,13 @@ import {
   strokeCounts,
   type RegionalSources
 } from "./regional.ts";
+import { glossVariants, withoutNotes, wordsOf } from "./glosses.ts";
+import {
+  entriesOf,
+  parseBLine,
+  type BLineToken,
+  type EntryIndex
+} from "./tatoeba.ts";
 import { fetchFrequencies, type Frequencies } from "./frequency.ts";
 import {
   WIKTIONARY_TAG,
@@ -386,7 +393,7 @@ const CJK_DECOMP_URL = `https://raw.githubusercontent.com/amake/cjk-decomp/${CJK
 // Three per-language exports, joined at build time (all rolling weekly; pinned only by their
 // last-modified date, recorded in `meta`):
 //   jpn_indices  — the word-index: one row per Japanese sentence, `sentence_id ⇥ meaning_id ⇥ B-line`.
-//                  The B-line lists the dictionary head-words the sentence contains (see BLINE_TOKEN).
+//                  The B-line lists the dictionary head-words the sentence contains (see `tatoeba.ts`).
 //   jpn_sentences — `id ⇥ jpn ⇥ text`: the Japanese sentence text, looked up by the index's sentence_id.
 //   eng_sentences — `id ⇥ eng ⇥ text`: English text, looked up by the index's meaning_id (which IS an
 //                  English sentence id; ~98% resolve). Gives each example its translation.
@@ -394,16 +401,6 @@ const TATOEBA_BASE = "https://downloads.tatoeba.org/exports";
 const TATOEBA_JPN_INDICES_URL = `${TATOEBA_BASE}/jpn_indices.tar.bz2`;
 const TATOEBA_JPN_SENTENCES_URL = `${TATOEBA_BASE}/per_language/jpn/jpn_sentences.tsv.bz2`;
 const TATOEBA_ENG_SENTENCES_URL = `${TATOEBA_BASE}/per_language/eng/eng_sentences.tsv.bz2`;
-
-// One head-word token in a B-line: `headword(reading)[NN]{surface}~`, all but the headword optional.
-//   headword   — the dictionary form (kanji or kana) we resolve to a words.id.
-//   (reading)  — disambiguates homographs to the right entry.
-//   [NN]       — 1-based zero-padded SENSE number (present on ~20% of tokens); attaches the sentence
-//                to that specific sense when it resolves in-range, else the word-level pool (-1).
-//   {surface}  — the form as written in the sentence (unused for the pool; we store the whole sentence).
-//   ~          — a "good/checked" marker (ignored).
-const BLINE_TOKEN =
-  /^(?<headword>[^([{~]+)(?:\((?<reading>[^)]*)\))?(?:\[(?<sense>\d+)\])?(?:\{[^}]*\})?~?/u;
 
 // `WORD_LEVEL_SENSE` (the -1 sentinel) is imported from ../src/shared/schema — the build writes it,
 // the host reads it, so the constant lives with the other schema-shape values.
@@ -578,8 +575,8 @@ interface TatoebaExample {
   tatoebaId: number;
   ja: string;
   en: string;
-  /** Head-word tokens found in the sentence: the dictionary form and its optional 1-based sense. */
-  tokens: Array<{ headword: string; reading?: string; sense?: number }>;
+  /** Head-word tokens found in the sentence: see `tatoeba.ts`. */
+  tokens: BLineToken[];
 }
 
 // id → text maps for the two sentence exports (`id ⇥ lang ⇥ text`).
@@ -628,19 +625,7 @@ const fetchTatoeba = async (): Promise<{
     // Need both a Japanese sentence and an English translation to show a useful example.
     if (ja === undefined || en === undefined) continue;
 
-    const tokens: TatoebaExample["tokens"] = [];
-    for (const raw of bline.split(/\s+/)) {
-      if (raw === "") continue;
-      const g = BLINE_TOKEN.exec(raw)?.groups;
-      if (!g?.headword) continue;
-      // Named groups are typed `string` but are optional at runtime; coerce the sense, leave the
-      // rest as-is (empty/absent reading is handled by the resolver).
-      tokens.push({
-        headword: g.headword,
-        reading: g.reading || undefined,
-        sense: g.sense ? Number(g.sense) : undefined
-      });
-    }
+    const tokens = parseBLine(bline);
     if (tokens.length === 0) continue;
     examples.push({ tatoebaId: Number(sentenceId), ja, en, tokens });
   }
@@ -1225,13 +1210,8 @@ const makeResolver =
  * Each key maps to ALL entries that expose it (a surface can belong to several entries); the pool
  * sentence is attached to each, since it genuinely contains that word.
  */
-const buildWordIndex = (
-  dict: JMdict
-): {
-  byKanjiReading: Map<string, WordRef[]>;
-  byKanji: Map<string, WordRef[]>;
-  byReading: Map<string, WordRef[]>;
-} => {
+const buildWordIndex = (dict: JMdict): EntryIndex<WordRef> => {
+  const byId = new Map<string, WordRef>();
   const byKanjiReading = new Map<string, WordRef[]>();
   const byKanji = new Map<string, WordRef[]>();
   const byReading = new Map<string, WordRef[]>();
@@ -1248,12 +1228,16 @@ const buildWordIndex = (
     const ref: WordRef = {
       id: word.id,
       senseCount: word.sense.length,
+      writtenInKana:
+        word.kanji.length === 0 ||
+        word.sense.some((sense) => sense.misc.includes("uk")),
       pos: new Set(word.sense.flatMap((s) => s.partOfSpeech)),
       forms: new Set([
         ...word.kanji.map((k) => k.text),
         ...word.kana.map((k) => k.text)
       ])
     };
+    byId.set(word.id, ref);
     const readings = word.kana.map((k) => k.text);
     for (const reading of readings) push(byReading, reading, ref);
     for (const k of word.kanji) {
@@ -1263,7 +1247,7 @@ const buildWordIndex = (
       }
     }
   }
-  return { byKanjiReading, byKanji, byReading };
+  return { byId, byKanjiReading, byKanji, byReading };
 };
 
 /** Cap on inline (Tanaka) example sentences kept per sense — the source averages ~1, bound defensively. */
@@ -1408,17 +1392,13 @@ const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
       );
       // Many JMdict glosses carry parenthetical clarifications — "water (esp. cool or cold)" —
       // which block exact/whole-word matching on the bare word. Index a stripped variant too so
-      // "water" matches 水 exactly.
-      const stripped = gloss.text
-        .replaceAll(/\s*\([^)]*\)/g, "")
-        .replaceAll(/\s+/g, " ")
-        .trim();
-      if (stripped !== "" && stripped !== gloss.text) {
+      // "water" matches 水 exactly, and one without marks so "Tohoku" matches Tōhoku.
+      for (const variant of glossVariants(gloss.text)) {
         s.insTerm.run(
           word.id,
           "gloss",
-          stripped,
-          stripped.toLowerCase(),
+          variant,
+          variant.toLowerCase(),
           wordCommon,
           isPrimary,
           breadth,
@@ -1427,12 +1407,7 @@ const importWord = async (word: JMdictWord, s: Stmts): Promise<number> => {
       }
       // Index each word of the gloss so "eat" finds "to eat" via an *exact* word-row match —
       // the index-friendly replacement for word-boundary LIKE scans over whole glosses.
-      const words = new Set(
-        (stripped === "" ? gloss.text : stripped)
-          .toLowerCase()
-          .split(/[^a-z0-9']+/)
-          .filter((w) => w.length > 1)
-      );
+      const words = wordsOf(withoutNotes(gloss.text) || gloss.text);
       for (const w of words) {
         s.insTerm.run(
           word.id,
@@ -1537,13 +1512,7 @@ const importKanji = (char: Kanjidic2Character, s: KanjiStmts): void => {
   );
   // Each meaning word, so an English query ("eat") surfaces the character. Mirrors how word
   // glosses are tokenized into `word` rows — exact/prefix index hits, no LIKE scan.
-  const words = new Set(
-    meanings
-      .join(" ")
-      .toLowerCase()
-      .split(/[^a-z0-9']+/)
-      .filter((w) => w.length > 1)
-  );
+  const words = wordsOf(meanings.join(" "));
   for (const w of words) {
     s.insKanjiTerm.run(char.literal, "kanji_meaning", w, w, isCommon, 0);
   }
@@ -1728,26 +1697,12 @@ const importTatoebaPool = async (
   const pending = new Map<string, Pending[]>();
   const seenIds = new Map<string, Set<number>>();
 
-  const resolve = (token: TatoebaExample["tokens"][number]): WordRef[] => {
-    if (token.reading !== undefined) {
-      const exact = index.byKanjiReading.get(
-        `${token.headword}\t${token.reading}`
-      );
-      if (exact) return exact;
-    }
-    return (
-      index.byKanji.get(token.headword) ??
-      index.byReading.get(token.headword) ??
-      []
-    );
-  };
-
   for (const ex of examples) {
     // A sentence may list a word more than once (repeated token, or kanji+reading both resolving);
     // attach it at most once per word, at the most specific sense we saw for it.
     const targets = new Map<string, number>(); // word_id → chosen sense_position
     for (const token of ex.tokens) {
-      for (const ref of resolve(token)) {
+      for (const ref of entriesOf(token, index)) {
         const inRange =
           token.sense !== undefined &&
           token.sense >= 1 &&
@@ -1854,8 +1809,8 @@ const atLeast = (label: string, actual: number, floor: number): void => {
  * When a figure legitimately falls — an upstream source shrinks — move the floor and say why.
  */
 const FLOORS = {
-  /** 22,624 common / ~218k full. */
-  entries: 18_000,
+  /** 22,624 common / ~218k full. The full build has its own floor: with the common one, a dictionary that lost nine words in ten still passed. */
+  entries: FULL ? 190_000 : 18_000,
   /** 10,384 — Kanjidic, variant-independent. */
   kanjiCharacters: 9000,
   /** 22,429 (word, reading) rows. */
@@ -2524,6 +2479,8 @@ interface Stmts {
 interface WordRef {
   id: string;
   senseCount: number;
+  /** Whether a sentence that writes this word in kana can mean it: it has no kanji, or is usually written without. */
+  writtenInKana: boolean;
   /**
    * Every JMdict POS code across all of this entry's senses, for POS-aware resolution.
    *
@@ -2597,13 +2554,7 @@ const importName = (name: JMnedictWord, s: NameStmts): void => {
     const texts = t.translation.map((tt) => tt.text);
     s.insTrans.run(name.id, i, JSON.stringify(t.type), JSON.stringify(texts));
     // Index each word of each translation so an English query ("Tanaka") finds the name.
-    const words = new Set(
-      texts
-        .join(" ")
-        .toLowerCase()
-        .split(/[^a-z0-9']+/)
-        .filter((w) => w.length > 1)
-    );
+    const words = wordsOf(texts.join(" "));
     for (const w of words) {
       s.insTerm.run(name.id, "trans", w, w, 0);
     }

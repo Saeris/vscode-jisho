@@ -140,7 +140,7 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const taberu = results.findIndex((r) => r.headword === "食べる");
     const kissuru = results.findIndex((r) => r.headword === "喫する");
     expect(taberu).toBeGreaterThanOrEqual(0);
-    if (kissuru >= 0) expect(taberu).toBeLessThan(kissuru);
+    expect(kissuru).toBeGreaterThan(taberu);
   });
 
   test("ranks a frequent homophone above rarer ones", async () => {
@@ -150,7 +150,7 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const park = results.findIndex((r) => r.headword === "公園");
     const lecture = results.findIndex((r) => r.headword === "講演");
     expect(park).toBeGreaterThanOrEqual(0);
-    if (lecture >= 0) expect(park).toBeLessThan(lecture);
+    expect(lecture).toBeGreaterThan(park);
   });
 
   test("keeps an exact match ahead of a more frequent prefix match", async () => {
@@ -202,12 +202,26 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
   test("ranks eat-verbs above compounds that merely mention eating", async () => {
     // WHY: whole-word gloss matching ("to eat" ends with the word "eat") must beat substring
     // noise like 飲食 ("food and drink" / "eating and drinking").
-    const results = await dict.search("eat");
+    const results = await dict.search("eat", 100);
     const taberu = results.findIndex((r) => r.headword === "食べる");
     const inshoku = results.findIndex((r) => r.headword === "飲食");
     expect(taberu).toBeGreaterThanOrEqual(0);
     expect(taberu).toBeLessThan(5);
-    if (inshoku !== -1) expect(taberu).toBeLessThan(inshoku);
+    expect(inshoku).toBeGreaterThan(taberu);
+  });
+
+  test("puts the plain word first when its gloss carries a nested note", async () => {
+    // WHY: 犬 is glossed "dog (Canis (lupus) familiaris)". The build removed only the inner note, so 犬 was no match for "dog" itself and came below "pet dog".
+    const [first] = await dict.search("dog");
+    expect(first.headword).toBe("犬");
+  });
+
+  test("finds a gloss with accents by plain letters", async () => {
+    // WHY: "café" was indexed as "caf" and "Tōhoku" as "hoku", so neither word was found by the letters on an English keyboard.
+    const cafe = await dict.search("cafe");
+    expect(cafe[0].headword).toBe("カフェ");
+    const tohoku = await dict.search("tohoku");
+    expect(tohoku.map((r) => r.headword)).toContain("東北");
   });
 
   // ── Deinflection (M2 #3) ──────────────────────────────────────────────────
