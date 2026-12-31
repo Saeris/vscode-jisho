@@ -7,7 +7,7 @@
   gap: 4px;
   max-width: 240px;
   padding: 6px 8px;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   line-height: 1.4;
   color: var(--vscode-editorHoverWidget-foreground, var(--jisho-fg));
   background: var(--vscode-editorHoverWidget-background, var(--jisho-input-bg));

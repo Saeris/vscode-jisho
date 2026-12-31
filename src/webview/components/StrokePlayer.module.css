@@ -64,7 +64,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
 }
 
 .canvas {
@@ -194,18 +194,21 @@
 
 .controls {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   justify-content: center;
 }
 
 .control {
-  padding: 3px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
   border-radius: var(--jisho-radius);
   border: 1px solid var(--jisho-border);
   background: transparent;
   color: var(--jisho-fg);
   font: inherit;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   cursor: pointer;
 }
 
@@ -230,7 +233,7 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 0.8em;
+  font-size: var(--jisho-text-small);
 }
 
 .sliderLabel {

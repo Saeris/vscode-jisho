@@ -24,7 +24,7 @@ export const About = (): React.ReactElement => {
       <DetailHeader onBack={back} />
       <div className={styles.body}>
         <div className={styles.section}>
-          <h2>Jisho — Japanese Dictionary</h2>
+          <h2>Jisho: Japanese Dictionary</h2>
           <p>
             An offline Japanese dictionary for VSCode, inspired by{" "}
             <a href="https://ricoapps.com/">Shirabe Jisho</a>.
@@ -124,8 +124,8 @@ export const About = (): React.ReactElement => {
             <a href="https://ftp.gnu.org/non-gnu/chinese-fonts-truetype/LICENSE">
               Arphic Public License
             </a>
-            . Its kana drawings carry a different licence — the{" "}
-            <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL v3</a> —
+            . Its kana drawings carry a different licence, the{" "}
+            <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL v3</a>,
             and ship separately for that reason.
           </p>
           <p>
@@ -136,7 +136,8 @@ export const About = (): React.ReactElement => {
             (© Lars Yencken, used under{" "}
             <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>
             ) for the jōyō kanji, with a component-overlap heuristic filling in
-            the rest — an approximation, not curated confusable pairs.
+            the rest. That part is an approximation, not curated confusable
+            pairs.
           </p>
           <p>
             Regional forms follow the method of{" "}

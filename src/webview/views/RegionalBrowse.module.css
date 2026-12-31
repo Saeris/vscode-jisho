@@ -28,44 +28,6 @@
   outline-offset: -1px;
 }
 
-/* Chips wrap at any sidebar width rather than scroll sideways. */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.chip {
-  padding: 2px 8px;
-  background: transparent;
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: inherit;
-  font: inherit;
-  font-size: 0.9em;
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .chip[data-hovered] {
-    background: var(--jisho-hover-bg);
-  }
-}
-
-.chip[data-pressed] {
-  background: var(--jisho-hover-bg);
-}
-
-.chip[data-selected] {
-  background: var(--jisho-input-bg);
-  border-color: var(--jisho-focus);
-}
-
-.chip[data-focus-visible] {
-  outline: 1px solid var(--jisho-focus);
-  outline-offset: -1px;
-}
-
 .more {
   display: grid;
   gap: 8px;
@@ -79,7 +41,7 @@
 .moreTrigger {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 2px 0;
   background: transparent;
   border: none;
@@ -97,7 +59,7 @@
 }
 
 .moreChevron {
-  display: inline-block;
+  display: inline-flex;
 }
 
 .more[data-expanded] .moreChevron {
@@ -114,12 +76,6 @@
   overscroll-behavior: contain;
 }
 
-.hint {
-  margin: -4px 0 0;
-  color: var(--jisho-muted);
-  font-size: 0.85em;
-}
-
 .slider {
   display: grid;
   gap: 4px;
@@ -129,7 +85,7 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   color: var(--jisho-muted);
 }
 
@@ -216,7 +172,7 @@
 .strip {
   display: flex;
   flex: 1;
-  gap: 14px;
+  gap: 16px;
   min-inline-size: 0;
   overflow: clip;
 }
@@ -225,26 +181,37 @@
 .form {
   display: grid;
   justify-items: center;
-  gap: 1px;
+  gap: 2px;
   padding-block-end: 2px;
   border-block-end: 2px solid var(--ink);
 }
 
 .formChar {
-  font-size: 1.35em;
+  font-size: var(--jisho-text-headword);
   line-height: 1.1;
 }
 
 .formRegions {
   color: var(--jisho-muted);
-  font-size: 0.75em;
-  letter-spacing: 0.03em;
+  font-size: var(--jisho-text-caption);
   white-space: nowrap;
 }
 
 .value {
   color: var(--jisho-muted);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.hint {
+  margin: -4px 0 0;
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-small);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--jisho-gap);
+  color: var(--jisho-muted);
 }

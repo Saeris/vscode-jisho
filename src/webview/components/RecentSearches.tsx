@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
 import { clearRecentSearches } from "../bridge";
 import { recentSearchesQuery } from "../queries";
+import heading from "./Heading.module.css";
 import styles from "./RecentSearches.module.css";
 
 /**
@@ -36,7 +37,7 @@ export const RecentSearches = ({
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.title}>Recent</span>
+        <h2 className={`${heading.section} ${styles.title}`}>Recent</h2>
         <Button
           className={styles.clear}
           onPress={() => clear.mutate()}

@@ -10,26 +10,7 @@
    is what removes the height difference between this view and the level above it. */
 
 .orderRow {
-  display: flex;
-  gap: 4px;
   padding: 8px var(--jisho-gap);
-}
-
-.orderButton {
-  font: inherit;
-  font-size: 0.85em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--jisho-border);
-  background: transparent;
-  color: var(--jisho-muted);
-  cursor: pointer;
-}
-
-.orderButton[data-selected] {
-  color: var(--jisho-fg);
-  border-color: var(--jisho-focus);
-  background: var(--jisho-input-bg);
 }
 
 /* The list and its rail sit side by side; only the LIST scrolls, so the rail stays reachable at
@@ -46,12 +27,12 @@
 .list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 var(--jisho-gap) var(--jisho-gap);
 }
 
 .empty {
+  margin: 0;
+  padding: var(--jisho-gap);
   color: var(--jisho-muted);
-  padding-top: 8px;
 }
 
 /*
@@ -64,44 +45,9 @@
  * the true one (verified: 137545px initially, exactly 112000px once scrolled through). A bare
  * `100% 56px` collapses the scroll height instead — do not use it here.
  */
-.item {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--jisho-border);
-  cursor: pointer;
+.list [role="option"] {
   content-visibility: auto;
   contain-intrinsic-size: auto 56px;
-}
-
-.item[data-focused],
-.item[data-hovered] {
-  background: var(--jisho-input-bg);
-}
-
-.itemTop {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.headword {
-  font-size: 1.05em;
-}
-
-.reading {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-}
-
-.gloss {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A kana section heading. Sticky, so the heading of whatever you are scrolling through stays
@@ -110,7 +56,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 3px 8px;
+  padding: 4px var(--jisho-gap);
   /*
    * A filled band, derived from the panel's own background rather than tinted with the foreground.
    *
@@ -128,7 +74,7 @@
   border-top: 1px solid var(--jisho-border);
   border-bottom: 1px solid var(--jisho-border);
   color: var(--jisho-fg);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   font-weight: 600;
 }
 
@@ -209,59 +155,4 @@
   color: var(--jisho-muted);
   opacity: 0.35;
   cursor: default;
-}
-
-/* A kanji row in a browsed character list (`#kanji`, #27). Deliberately the same literal-then-
-   meaning-then-readings shape as the search view's kanji rows: a browsed kanji and a searched one
-   are the same thing arrived at two ways, and a reader should not have to re-learn the layout. */
-.kanjiItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--jisho-border);
-  cursor: pointer;
-  /* Same reasoning as `.item` above; measured at 57px for the taller kanji glyph. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 57px;
-}
-
-.kanjiItem[data-focused],
-.kanjiItem[data-hovered] {
-  background: var(--jisho-input-bg);
-}
-
-.kanjiLiteral {
-  font-size: 1.8em;
-  line-height: 1;
-}
-
-.kanjiInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.kanjiMeaning {
-  font-size: 0.9em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kanjiReadings {
-  font-size: 0.85em;
-  color: var(--jisho-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The name-type annotation (place name, surname…) on a browsed name row. Quiet: it is metadata
-   beside the headword, not a second heading. */
-.nameType {
-  font-size: 0.8em;
-  color: var(--jisho-muted);
-  font-style: italic;
 }

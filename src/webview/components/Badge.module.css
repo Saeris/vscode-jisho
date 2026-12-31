@@ -1,36 +1,12 @@
+/* A quiet marker beside a word or a kanji. Every badge looks the same: they stand next to each other, and what they say already tells them apart. The shape is the word page's tag pill. */
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--jisho-radius);
-  font-size: 0.75em;
+  padding: 0 6px;
+  border: 1px solid var(--jisho-border);
+  border-radius: 999px;
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-caption);
   line-height: 1.6;
   white-space: nowrap;
-  border: 1px solid transparent;
-}
-
-/* common: a word most learners will encounter — use the accent badge color */
-.common {
-  background: var(--jisho-badge-bg);
-  color: var(--jisho-badge-fg);
-}
-
-/* pos: grammatical part-of-speech — subdued, outlined */
-.pos {
-  color: var(--jisho-muted);
-  border-color: var(--jisho-border);
-}
-
-/* misc: usage notes / fields — same subdued treatment, italicized to distinguish */
-.misc {
-  color: var(--jisho-muted);
-  border-color: var(--jisho-border);
-  font-style: italic;
-}
-
-/* jlpt: word-level JLPT (unofficial estimate) — a distinct outlined level marker, using a chart
-   color so it reads as a level indicator without competing with the accent "common" badge. */
-.jlpt {
-  color: var(--vscode-charts-purple, var(--jisho-muted));
-  border-color: var(--vscode-charts-purple, var(--jisho-border));
 }

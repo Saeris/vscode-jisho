@@ -1,15 +1,3 @@
-.container {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--jisho-gap);
-}
-
 .writing {
   margin-bottom: 12px;
 }
@@ -32,15 +20,16 @@
 .headActions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  /* Room to click, not space: a wrapped pair starts where the text does. */
+  margin-inline-start: -4px;
 }
 
 .headKana {
-  font-size: 1.8em;
+  font-size: var(--jisho-text-glyph);
 }
 
 .headWritings {
-  font-size: 1.4em;
+  font-size: var(--jisho-text-headword);
   color: var(--jisho-muted);
   /* Break between writings (at the comma), never inside one. */
   word-break: keep-all;
@@ -62,22 +51,8 @@
   color: var(--jisho-link);
 }
 
-.tagRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 4px 0;
-}
-
 .senses {
   margin: 0;
-}
-
-/* The grammar line governing the senses below it (until the next one). */
-.posLine {
-  margin: 8px 0 2px;
-  color: var(--jisho-muted);
-  font-size: 0.95em;
 }
 
 /* Marker column + gloss paragraph. The circled letter hangs in its own column so wrapped gloss
@@ -99,7 +74,6 @@
 /* Muted inline annotation: usage notes and cross-references ride along in parens. */
 .senseNote {
   color: var(--jisho-muted);
-  font-size: 0.95em;
 }
 
 /* Tappable cross-reference: link-colored with hover underline so interactivity is visible —
@@ -130,7 +104,7 @@
   padding: 0;
   margin-top: 4px;
   font: inherit;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   color: var(--jisho-link);
   cursor: pointer;
 }
@@ -139,40 +113,13 @@
   text-decoration: underline;
 }
 
-/* Word-level "More examples" link into the pool page — same affordance as the kanji page's
-   stroke-order / component-tree links. */
-.moreExamplesLink {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin-top: 12px;
-  padding: 8px 10px;
-  background: var(--jisho-input-bg);
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: var(--jisho-fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.moreExamplesLink:hover {
-  border-color: var(--jisho-focus);
-}
-
-.chevron {
-  margin-inline-start: auto;
-  color: var(--jisho-muted);
-}
-
 .exampleList {
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .example {
@@ -180,13 +127,9 @@
   flex-direction: column;
 }
 
-.exampleJa {
-  font-size: 1.05em;
-}
-
 .exampleEn {
   color: var(--jisho-muted);
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 /* The conjugation section is additionally a size container so the table can drop to its stacked
@@ -195,31 +138,20 @@
   container-type: inline-size;
 }
 
-/* Section heading, matching the app-wide convention (StrokeOrder's Chart heading). */
-.sectionHeading {
-  margin: 0 0 6px;
-  font-size: 0.85em;
-  font-weight: normal;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--jisho-muted);
-}
-
 /* The part of a form that differs from the dictionary form. */
 .inflection {
   color: var(--jisho-inflection);
 }
 
 .conjTable {
-  margin-top: 6px;
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 .conjTable th,
 .conjTable td {
-  padding: 3px 8px 3px 0;
+  padding: 4px 8px 4px 0;
   text-align: start;
   vertical-align: baseline;
   border-bottom: 1px solid var(--jisho-border);
@@ -228,7 +160,6 @@
 .conjTable thead th {
   color: var(--jisho-muted);
   font-weight: normal;
-  font-size: 0.9em;
 }
 
 /* Row headers (the form names) stay quiet next to the Japanese cells. */
@@ -267,7 +198,7 @@
     /* Affirmative hugs its content so the (usually longer) negative gets the slack — an even
        split wrapped 食べませんでした while the left column sat half empty. */
     grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-    column-gap: 14px;
+    column-gap: 16px;
   }
 
   .conjTable tbody th {
@@ -281,7 +212,7 @@
 
 .pageSection {
   margin-top: 16px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--jisho-border);
 }
 
@@ -295,7 +226,7 @@
 .legend {
   margin-top: 8px;
   color: var(--jisho-muted);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
 }
 
 .legend p {
@@ -322,53 +253,26 @@
   margin: 0;
 }
 
-/* One tappable row per kanji: big literal, meanings + readings stack, chevron. */
-.kanjiRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
-  width: 100%;
-  padding: 6px 0;
-  background: transparent;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+/* The kanji rows reach both edges of the panel, as rows do everywhere else. */
+.kanjiRows {
+  margin-inline: calc(-1 * var(--jisho-gap));
 }
 
-.kanjiRow:hover {
-  background: var(--jisho-hover-bg);
+/* The next section draws its own line. */
+.kanjiRows > :last-child {
+  border-bottom: none;
 }
 
-.kanjiRow + .kanjiRow {
+/* The one link to the examples page. Its row draws the line below it, so the section that follows draws none. */
+.links {
+  margin-top: 12px;
+}
+
+.links > ul {
   border-top: 1px solid var(--jisho-border);
 }
 
-.kanjiRowLiteral {
-  font-size: 1.9em;
-  line-height: 1.1;
-}
-
-.kanjiRowInfo {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Shirabe truncates long meaning lists with an ellipsis rather than wrapping the row taller. */
-.kanjiRowMeanings {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kanjiRowReadings {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-}
-
-.kanjiRowChevron {
-  color: var(--jisho-muted);
-  font-size: 1.2em;
+.links + .pageSection {
+  padding-top: 0;
+  border-top: none;
 }

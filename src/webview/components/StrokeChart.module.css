@@ -31,7 +31,7 @@
   position: absolute;
   inset-block-start: 1px;
   inset-inline-start: 3px;
-  font-size: 0.6em;
+  font-size: var(--jisho-text-caption);
   line-height: 1;
   color: var(--jisho-muted);
   font-variant-numeric: tabular-nums;

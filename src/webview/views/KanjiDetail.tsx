@@ -10,6 +10,10 @@ import { RegionalSummary } from "../components/RegionalSummary";
 import { SequencePlayButton } from "../components/PlayButton";
 import { Term } from "../components/Term";
 import { WaniKaniLink } from "../components/WaniKaniLink";
+import { KanjiTile, KanjiTiles } from "../components/KanjiTile";
+import { NavRow, NavRows } from "../components/NavRow";
+import { WordLink } from "../components/ResultRow";
+import heading from "../components/Heading.module.css";
 import styles from "./KanjiDetail.module.css";
 
 interface KanjiDetailProps {
@@ -69,18 +73,14 @@ const KanjiBody = ({
       </CopyButton>
       <div className={styles.badges}>
         {kanji.strokeCount === null ? null : (
-          <Badge kind="pos">{kanji.strokeCount} strokes</Badge>
+          <Badge>{kanji.strokeCount} strokes</Badge>
         )}
         {kanji.grade === null ? null : (
-          <Badge kind="pos" title="School grade">
-            grade {kanji.grade}
-          </Badge>
+          <Badge title="School grade">grade {kanji.grade}</Badge>
         )}
-        {kanji.jlpt === null ? null : (
-          <Badge kind="common">JLPT N{kanji.jlpt}</Badge>
-        )}
+        {kanji.jlpt === null ? null : <Badge>JLPT N{kanji.jlpt}</Badge>}
         {kanji.frequency === null ? null : (
-          <Badge kind="misc" title="Newspaper frequency rank">
+          <Badge title="Newspaper frequency rank">
             freq #{kanji.frequency}
           </Badge>
         )}
@@ -96,38 +96,26 @@ const KanjiBody = ({
     <ReadingRow label="Kun" readings={kanji.kun} />
     <ReadingRow label="Nanori" readings={kanji.nanori} />
 
-    <Button
-      className={styles.strokeLink}
-      onPress={() => openStrokeOrder(kanji.literal)}
-    >
-      <span aria-hidden="true">✏️</span>
-      Stroke order
-      <span className={styles.chevron} aria-hidden="true">
-        ›
-      </span>
-    </Button>
-
-    {kanji.hasTree ? (
-      <Button
-        className={styles.strokeLink}
-        onPress={() => openComponentTree(kanji.literal)}
-      >
-        <span aria-hidden="true">🌳</span>
-        Component tree
-        <span className={styles.chevron} aria-hidden="true">
-          ›
-        </span>
-      </Button>
-    ) : null}
-
-    <RegionalSummary literal={kanji.literal} onOpen={openRegionalForms} />
+    <div className={styles.links}>
+      <NavRows>
+        <NavRow onPress={() => openStrokeOrder(kanji.literal)}>
+          Stroke order
+        </NavRow>
+        {kanji.hasTree ? (
+          <NavRow onPress={() => openComponentTree(kanji.literal)}>
+            Component tree
+          </NavRow>
+        ) : null}
+        <RegionalSummary literal={kanji.literal} onOpen={openRegionalForms} />
+      </NavRows>
+    </div>
 
     {kanji.components.length > 0 ? (
       <div className={styles.section}>
         {/* "Parts", not "Radicals" — Kradfile is a visual decomposition, not the classical 214
             Kangxi radicals, and Jisho uses the same wording for the same data. Calling these
             radicals would overclaim. */}
-        <h2>Parts</h2>
+        <h2 className={heading.section}>Parts</h2>
         <div className={styles.componentGrid} lang="ja">
           {kanji.components.map((c) => (
             <Button
@@ -160,52 +148,32 @@ const KanjiBody = ({
             reads as "kanji that look alike but MEAN different things" — distinct from the Parts grid.
             Tap to open its detail and compare. An approximation, so the heading says "similar", not
             "confused with". */}
-        <h2>Similar kanji</h2>
-        <div className={styles.similarGrid}>
+        <h2 className={heading.section}>Similar kanji</h2>
+        <KanjiTiles>
           {kanji.similar.map((s) => (
-            <Button
+            <KanjiTile
               key={s.literal}
-              className={styles.similar}
-              onPress={() => openKanji(s.literal)}
-              aria-label={
+              literal={s.literal}
+              meaning={s.meaning}
+              label={
                 s.meaning
                   ? `Open ${s.literal} (${s.meaning})`
                   : `Open ${s.literal}`
               }
-            >
-              <span className={styles.similarLiteral} lang="ja">
-                {s.literal}
-              </span>
-              {s.meaning ? (
-                <span className={styles.similarMeaning}>{s.meaning}</span>
-              ) : null}
-            </Button>
+              onPress={() => openKanji(s.literal)}
+            />
           ))}
-        </div>
+        </KanjiTiles>
       </div>
     ) : null}
 
     {kanji.words.length > 0 ? (
       <div className={styles.section}>
-        <h2>Words</h2>
+        <h2 className={heading.section}>Words</h2>
         <ul className={styles.wordList}>
           {kanji.words.map((w) => (
             <li key={w.id}>
-              <Button
-                className={styles.word}
-                onPress={() => openWord(w.id)}
-                aria-label={`Open ${w.headword}`}
-              >
-                <span className={styles.wordHead} lang="ja">
-                  {w.headword}
-                </span>
-                {w.reading ? (
-                  <span className={styles.wordReading} lang="ja">
-                    {w.reading}
-                  </span>
-                ) : null}
-                <span className={styles.wordGloss}>{w.glossPreview}</span>
-              </Button>
+              <WordLink item={w} onPress={() => openWord(w.id)} />
             </li>
           ))}
         </ul>

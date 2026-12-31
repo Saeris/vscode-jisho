@@ -33,6 +33,8 @@ import {
   type NoteRow,
   type UsageRow
 } from "../regionalForms";
+import choice from "../components/Choice.module.css";
+import heading from "../components/Heading.module.css";
 import styles from "./RegionalForms.module.css";
 
 type Mode = "stack" | "separate";
@@ -270,7 +272,7 @@ const Details = ({
     <KanjiLinks.Provider
       value={{ links: new Set(group.kanjiLinks), open: openKanji }}
     >
-      <h3 className={styles.subheading}>Details</h3>
+      <h3 className={`${heading.section} ${styles.subheading}`}>Details</h3>
       {across.length > 0 ? (
         <section>
           <h4 className={styles.language}>Across languages</h4>
@@ -464,7 +466,7 @@ export const RegionalForms = ({
       context="regional forms"
       isEmpty={(groups) => groups.length === 0}
       above={
-        <h1 className={styles.title}>
+        <h1 className={heading.title}>
           <span lang="ja">{literal}</span> regional forms
         </h1>
       }
@@ -474,7 +476,7 @@ export const RegionalForms = ({
           <div className={styles.controls}>
             <ToggleButtonGroup
               aria-label="Show the forms"
-              className={styles.toggle}
+              className={choice.group}
               selectionMode="single"
               disallowEmptySelection
               selectedKeys={new Set([mode])}
@@ -484,15 +486,15 @@ export const RegionalForms = ({
                 if (next === "stack" || next === "separate") switchMode(next);
               }}
             >
-              <ToggleButton id="stack" className={styles.toggleButton}>
+              <ToggleButton id="stack" className={choice.choice}>
                 Overprint
               </ToggleButton>
-              <ToggleButton id="separate" className={styles.toggleButton}>
+              <ToggleButton id="separate" className={choice.choice}>
                 Separate
               </ToggleButton>
             </ToggleButtonGroup>
             <ToggleButton
-              className={styles.toggleButton}
+              className={choice.choice}
               isSelected={outline}
               onChange={setOutline}
             >

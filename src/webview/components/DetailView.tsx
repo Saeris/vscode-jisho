@@ -1,5 +1,6 @@
 import { useNavigate } from "../navigation";
 import { DetailHeader } from "./DetailHeader";
+import { Loading } from "./Loading";
 import { LoadError } from "./LoadError";
 import styles from "./DetailView.module.css";
 
@@ -75,7 +76,7 @@ export const DetailView = <T,>({
       <div className={styles.body}>
         {above}
         {isPending ? (
-          <p>Loading…</p>
+          <Loading />
         ) : isError ? (
           <LoadError
             error={error}

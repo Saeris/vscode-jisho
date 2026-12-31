@@ -11,6 +11,8 @@ import { COLUMN_LANGS, asWritten, columnNames } from "../regionalForms";
 import { DetailView } from "../components/DetailView";
 import { StrokeChart } from "../components/StrokeChart";
 import { StrokePlayer } from "../components/StrokePlayer";
+import choice from "../components/Choice.module.css";
+import heading from "../components/Heading.module.css";
 import styles from "./StrokeOrder.module.css";
 
 /**
@@ -52,7 +54,7 @@ const StrokeBody = ({
         onOpenPart={onOpenPart}
       />
       <section className={styles.section}>
-        <h2 className={styles.heading}>
+        <h2 className={`${heading.section} ${styles.heading}`}>
           Chart
           <span className={styles.count}>{strokeCount} strokes</span>
         </h2>
@@ -81,7 +83,7 @@ const RegionalStrokes = ({
     <>
       <ToggleButtonGroup
         aria-label="Whose stroke order"
-        className={styles.regions}
+        className={`${choice.group} ${styles.regions}`}
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={new Set([String(chosen)])}
@@ -95,7 +97,7 @@ const RegionalStrokes = ({
           <ToggleButton
             key={`${option.char}-${option.columns.join("")}`}
             id={String(index)}
-            className={styles.region}
+            className={choice.choice}
           >
             {columnNames(option.columns)}
           </ToggleButton>
@@ -152,8 +154,8 @@ export const StrokeOrder = ({
       // Not every character in the dictionary has an AnimCJK drawing (rare/variant forms).
       empty="No stroke-order drawing is available for this character."
       above={
-        <h1 className={styles.literal} lang="ja">
-          {literal}
+        <h1 className={heading.title}>
+          <span lang="ja">{literal}</span> stroke order
         </h1>
       }
     >

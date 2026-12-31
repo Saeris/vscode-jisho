@@ -265,7 +265,7 @@ test("capture: drawing a kanji to find it", async () => {
     await frame
       .getByRole("button", { name: /draw a kanji to search/i })
       .click();
-    const canvas = frame.locator("svg").first();
+    const canvas = frame.locator("svg[class*='canvas']");
     await expect(canvas).toBeVisible();
     const box = await canvas.boundingBox();
     if (!box) throw new Error("the drawing canvas has no box");

@@ -1,27 +1,13 @@
-.title {
-  font-size: 1.1em;
-  margin: 0 0 12px;
-}
-
-.title span[lang="ja"] {
-  font-size: 1.4em;
-  vertical-align: middle;
-}
-
-.status {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-}
-
+/* The rows' own padding is room for the hover fill, so it goes outside the page's edge and the characters line up with the title. */
 .tree {
   list-style: none;
-  margin: 0;
+  margin: 0 -4px;
   padding: 0;
 }
 
 /* Nested levels indent and draw a connector rail down the left, like the reference's tree lines. */
 .node .tree {
-  margin-inline-start: 14px;
+  margin-inline: 16px 0;
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--jisho-border);
 }
@@ -33,10 +19,10 @@
 .row {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   text-align: left;
-  padding: 5px 4px;
+  padding: 4px;
   background: transparent;
   border: none;
   border-radius: var(--jisho-radius);
@@ -55,7 +41,7 @@
 }
 
 .glyph {
-  font-size: 1.6em;
+  font-size: var(--jisho-text-glyph);
   line-height: 1;
   flex: 0 0 auto;
 }
@@ -63,18 +49,18 @@
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   min-width: 0; /* let the meaning ellipsize instead of overflowing the sidebar */
 }
 
 .meaning {
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .reading {
-  font-size: 0.8em;
+  font-size: var(--jisho-text-small);
   color: var(--jisho-muted);
 }

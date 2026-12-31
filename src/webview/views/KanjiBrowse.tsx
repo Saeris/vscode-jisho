@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, ListBox, ListBoxItem } from "react-aria-components";
+import { ListBox, ListBoxItem } from "react-aria-components";
 import {
   KANJI_LIST_BY_ID,
   KANJI_LIST_GROUPS,
@@ -11,6 +11,10 @@ import { kanjiListQuery } from "../queries";
 import { BrowseHeader } from "../components/BrowseHeader";
 import { LoadError } from "../components/LoadError";
 import { RegionalBrowse } from "./RegionalBrowse";
+import { Loading } from "../components/Loading";
+import { NavRow, NavRows } from "../components/NavRow";
+import heading from "../components/Heading.module.css";
+import tile from "../components/KanjiTile.module.css";
 import styles from "./Browse.module.css";
 import kanjiStyles from "./KanjiBrowse.module.css";
 
@@ -33,48 +37,36 @@ const GroupList = ({
   onOpenRegional: () => void;
 }): React.ReactElement => (
   <div className={styles.body}>
-    <h1 className={styles.title}>Kanji</h1>
+    <h1 className={heading.title}>Kanji</h1>
     {KANJI_LIST_GROUPS.map((group) => (
-      <section key={group.id}>
-        <h2 className={kanjiStyles.groupTitle}>{group.label}</h2>
+      <section key={group.id} className={kanjiStyles.group}>
+        <h2 className={heading.section}>{group.label}</h2>
         {/* The JLPT group carries the two caveats a reader comparing us against another resource
             would otherwise read as our error — see shared/classifiers. */}
         {group.note === undefined ? null : (
           <p className={styles.note}>{group.note}</p>
         )}
-        <ul className={styles.list}>
+        <NavRows>
           {group.lists.map((l) => (
-            <li key={l.id}>
-              <Button
-                className={styles.row}
-                onPress={() => onOpen(l.id)}
-                aria-label={`Browse ${l.label} kanji`}
-              >
-                <span className={styles.rowLabel}>{l.label}</span>
-                <span className={styles.chevron} aria-hidden="true">
-                  ›
-                </span>
-              </Button>
-            </li>
+            <NavRow
+              key={l.id}
+              label={`Browse ${l.label} kanji`}
+              onPress={() => onOpen(l.id)}
+            >
+              {l.label}
+            </NavRow>
           ))}
-        </ul>
+        </NavRows>
       </section>
     ))}
-    <section>
-      <h2 className={kanjiStyles.groupTitle}>Regional forms</h2>
+    <section className={kanjiStyles.group}>
+      <h2 className={heading.section}>Regional forms</h2>
       <p className={styles.note}>
         How China, Hong Kong, Taiwan and Japan each write a character.
       </p>
-      <ul className={styles.list}>
-        <li>
-          <Button className={styles.row} onPress={onOpenRegional}>
-            <span className={styles.rowLabel}>Regional differences</span>
-            <span className={styles.chevron} aria-hidden="true">
-              ›
-            </span>
-          </Button>
-        </li>
-      </ul>
+      <NavRows>
+        <NavRow onPress={onOpenRegional}>Regional differences</NavRow>
+      </NavRows>
     </section>
   </div>
 );
@@ -115,7 +107,9 @@ const KanjiList = ({
     return (
       <>
         {header}
-        <p className={styles.note}>Loading…</p>
+        <div className={styles.body}>
+          <Loading />
+        </div>
       </>
     );
   }
@@ -123,21 +117,23 @@ const KanjiList = ({
     return (
       <>
         {header}
-        <LoadError
-          error={error}
-          context="opening a kanji list"
-          onRetry={(): void => void refetch()}
-        />
+        <div className={styles.body}>
+          <LoadError
+            error={error}
+            context="opening a kanji list"
+            onRetry={(): void => void refetch()}
+          />
+        </div>
       </>
     );
   }
   return (
     <>
       {header}
-      <div className={kanjiStyles.body}>
+      <div className={styles.body}>
         <ListBox
           aria-label={`${label} kanji`}
-          className={kanjiStyles.grid}
+          className={tile.grid}
           layout="grid"
           selectionMode="none"
           onAction={(key) => openKanji(String(key))}
@@ -147,12 +143,12 @@ const KanjiList = ({
             <ListBoxItem
               id={item.literal}
               textValue={item.literal}
-              className={kanjiStyles.cell}
+              className={tile.tile}
             >
-              <span className={kanjiStyles.literal} lang="ja">
+              <span className={tile.literal} lang="ja">
                 {item.literal}
               </span>
-              <span className={kanjiStyles.meaning}>{item.meaningPreview}</span>
+              <span className={tile.meaning}>{item.meaningPreview}</span>
             </ListBoxItem>
           )}
         </ListBox>

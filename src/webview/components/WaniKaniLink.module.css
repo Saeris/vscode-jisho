@@ -2,9 +2,9 @@
 .link {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--jisho-radius);
-  font-size: 0.75em;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--jisho-text-caption);
   line-height: 1.6;
   white-space: nowrap;
   text-decoration: none;

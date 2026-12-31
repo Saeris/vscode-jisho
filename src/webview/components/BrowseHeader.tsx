@@ -1,4 +1,5 @@
 import { Breadcrumb, Breadcrumbs, Link } from "react-aria-components";
+import { Icon, type IconName } from "./Icon";
 import styles from "./BrowseHeader.module.css";
 
 /** One step in the trail. The last crumb is the current page and gets no `onPress`. */
@@ -6,8 +7,8 @@ export interface Crumb {
   label: string;
   /** Omitted on the current (last) crumb, which is where you already are. */
   onPress?: () => void;
-  /** Announce something other than the visible label — used by the graph-traversal home icon. */
-  ariaLabel?: string;
+  /** Shown in place of the label, which then only names the crumb: the graph-traversal home icon. */
+  icon?: IconName;
 }
 
 /**
@@ -45,8 +46,8 @@ export const BrowseHeader = ({
                 a stray "›" before the first crumb on the earlier attempt. Rendering it only
                 BETWEEN crumbs makes the rule impossible to get wrong. */}
             {i > 0 ? (
-              <span className={styles.separator} aria-hidden="true">
-                ›
+              <span className={styles.separator}>
+                <Icon name="chevron-right" />
               </span>
             ) : null}
             {isCurrent || crumb.onPress === undefined ? (
@@ -57,10 +58,14 @@ export const BrowseHeader = ({
               <Link
                 className={styles.link}
                 onPress={crumb.onPress}
-                aria-label={crumb.ariaLabel}
+                aria-label={crumb.icon === undefined ? undefined : crumb.label}
                 data-view-start={i === 0 ? "" : undefined}
               >
-                {crumb.label}
+                {crumb.icon === undefined ? (
+                  crumb.label
+                ) : (
+                  <Icon name={crumb.icon} />
+                )}
               </Link>
             )}
           </Breadcrumb>

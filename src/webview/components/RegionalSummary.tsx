@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "react-aria-components";
 import { regionalFormsQuery } from "../queries";
+import { NavRow } from "./NavRow";
 import styles from "./RegionalSummary.module.css";
 
 interface RegionalSummaryProps {
@@ -28,18 +28,10 @@ export const RegionalSummary = ({
   );
   if (!differs) {
     return (
-      <p className={styles.same}>
+      <li className={styles.same}>
         Written the same way in China, Hong Kong, Taiwan and Japan
-      </p>
+      </li>
     );
   }
-  return (
-    <Button className={styles.summary} onPress={() => onOpen(literal)}>
-      <span aria-hidden="true">🌏</span>
-      Regional forms
-      <span className={styles.chevron} aria-hidden="true">
-        ›
-      </span>
-    </Button>
-  );
+  return <NavRow onPress={() => onOpen(literal)}>Regional forms</NavRow>;
 };

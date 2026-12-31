@@ -26,6 +26,7 @@ import {
   insertAsPaste,
   readClipboardText
 } from "./webviewShortcuts";
+import { Icon } from "./Icon";
 import styles from "./TagSearchField.module.css";
 
 interface TagSearchFieldProps {
@@ -497,7 +498,7 @@ export const TagSearchField = ({
                   title={`Remove ${segment.value?.label ?? segment.text}`}
                   aria-hidden="true"
                 >
-                  ×
+                  <Icon name="close" />
                 </span>
               </Token>
             )}
@@ -519,7 +520,7 @@ export const TagSearchField = ({
               boxRef.current?.focus();
             }}
           >
-            ×
+            <Icon name="close" />
           </button>
         ) : null}
       </div>

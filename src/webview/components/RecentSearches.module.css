@@ -20,10 +20,7 @@
 }
 
 .title {
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--jisho-muted);
+  margin: 0;
 }
 
 .clear {
@@ -32,7 +29,7 @@
   color: var(--jisho-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   padding: 0 2px;
 }
 
@@ -70,11 +67,12 @@
 }
 
 .headword {
-  font-size: 1.05em;
+  font-size: var(--jisho-text-title);
+  font-weight: 600;
 }
 
 /* Shown only when it differs from the headword — e.g. searching `taberu`, opening 食べる. */
 .query {
   color: var(--jisho-muted);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
 }

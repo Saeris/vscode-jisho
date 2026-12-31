@@ -2,9 +2,12 @@
 
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding: 6px var(--jisho-gap);
+  /* The same height as DetailHeader. */
+  box-sizing: border-box;
+  min-block-size: 40px;
+  padding: 4px var(--jisho-gap);
   border-bottom: 1px solid var(--jisho-border);
 }
 
@@ -19,27 +22,29 @@
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   min-width: 0;
   margin: 0;
   padding-inline-start: 0;
   list-style: none;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 .crumb {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
 .separator {
+  display: flex;
   color: var(--jisho-muted);
 }
 
 .link {
+  display: flex;
   color: var(--jisho-link);
   cursor: pointer;
   white-space: nowrap;
@@ -71,6 +76,6 @@
 .count {
   flex: none;
   color: var(--jisho-muted);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   font-variant-numeric: tabular-nums;
 }

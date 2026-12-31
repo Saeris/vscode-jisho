@@ -43,9 +43,9 @@
 
 .tab {
   flex: 1;
-  padding: 6px 4px;
+  padding: 8px 4px;
   text-align: center;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   color: var(--jisho-muted);
   cursor: pointer;
   /* Reserve the selected indicator's space on every tab, so selecting one does not shift the row. */

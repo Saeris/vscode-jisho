@@ -100,14 +100,14 @@ test("a word list keeps its order under an opened word, and gives way to another
   await tabs.getByRole("tab", { name: "Vocab" }).click();
   await frame.getByRole("button", { name: "Browse JLPT level" }).click();
   await frame.getByRole("button", { name: /^N5,/u }).click();
-  const byFrequency = frame.getByRole("button", { name: "By frequency" });
+  const byFrequency = frame.getByRole("radio", { name: "By frequency" });
   await byFrequency.click();
   const list = frame.getByRole("listbox", { name: /N5 words/u });
   const row = list.getByRole("option").nth(30);
   await row.scrollIntoViewIfNeeded();
   await row.click();
   await frame.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(byFrequency).toHaveAttribute("aria-pressed", "true");
+  await expect(byFrequency).toBeChecked();
   await expect(row).toBeInViewport();
 
   await tabs.getByRole("tab", { name: "Kanji" }).click();

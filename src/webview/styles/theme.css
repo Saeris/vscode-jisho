@@ -48,6 +48,13 @@
   --jisho-ink-3: oklch(0.74 0.13 145);
   --jisho-ink-4: oklch(0.74 0.13 25);
 
+  /* Text sizes: the panel's own text, and these. Each is relative to the text around it, so set them on siblings, not inside one another. `caption` is the size of VS Code's section headers, and `glyph` is for a character that has to be read stroke by stroke. */
+  --jisho-text-caption: 0.8em;
+  --jisho-text-small: 0.9em;
+  --jisho-text-title: 1.15em;
+  --jisho-text-headword: 1.4em;
+  --jisho-text-glyph: 1.8em;
+
   --jisho-radius: 4px;
   --jisho-gap: 8px;
 }

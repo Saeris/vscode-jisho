@@ -95,7 +95,7 @@ This walkthrough covers one lookup, start to finish.
 
 **3. Select a result** to open its page. Every entry gives you its readings, meanings grouped by part of speech, and example sentences.
 
-**4. Select any Japanese word in an example** to jump to its entry, and **← Back** to return.
+**4. Select any Japanese word in an example** to jump to its entry, and **Back** to return.
 
 That is the whole loop: search, read, follow a link, go back.
 
@@ -121,7 +121,7 @@ The search field takes four kinds of input, and you do not have to tell it which
 
 Results are ranked by relevance, so the word you probably meant comes first.
 
-The four buttons beside the field are, in order: **部** for the radical picker, the pencil for handwriting, the gear for settings, and the ⓘ for the About page.
+The four buttons beside the field are, in order: **部** for the radical picker, the pencil for handwriting, the gear for settings, and the information icon for the About page.
 
 ### Conjugated words
 
@@ -163,7 +163,7 @@ The line above the reading is its **pitch accent**: where the pitch drops, which
 
 Tags mark what the word is and how common it is. Select a tag to see every other word that carries it.
 
-Beside each reading are two buttons. The 🔊 button speaks the reading aloud, and appears only when your system has a Japanese voice installed. The copy button is covered under [Copying](#copying) below.
+Beside each reading are two buttons. The speaker button reads the reading aloud, and appears only when your system has a Japanese voice installed. The copy button is covered under [Copying](#copying) below.
 
 <br clear="right" /><br/>
 
@@ -178,7 +178,7 @@ A few examples sit inline under each meaning. Select **more examples** for the f
 
 Every sentence has furigana over its kanji, so a word you cannot yet read is still pronounceable. Each is paired with an English translation.
 
-Every Japanese word in a sentence is a link to its own entry, which makes the examples a way to read outward from a word rather than a list to skim. Following one and coming back with **← Back** is the loop the panel is built around.
+Every Japanese word in a sentence is a link to its own entry, which makes the examples a way to read outward from a word rather than a list to skim. Following one and coming back with **Back** is the loop the panel is built around.
 
 <br clear="left" /><br/>
 

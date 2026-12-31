@@ -5,6 +5,7 @@ import type { RadicalDto } from "../../shared/messages";
 import { radicalQuery } from "../queries";
 import { DetailHeader } from "../components/DetailHeader";
 import { LoadError } from "../components/LoadError";
+import { KanjiTile, KanjiTiles } from "../components/KanjiTile";
 import styles from "./RadicalPicker.module.css";
 
 interface RadicalPickerProps {
@@ -64,11 +65,13 @@ export const RadicalPicker = ({
       </DetailHeader>
 
       {error === null ? null : (
-        <LoadError
-          error={error}
-          context="looking up radicals"
-          onRetry={(): void => void refetch()}
-        />
+        <div className={styles.error}>
+          <LoadError
+            error={error}
+            context="looking up radicals"
+            onRetry={(): void => void refetch()}
+          />
+        </div>
       )}
       <div className={styles.picker} lang="ja">
         {groups.map(([strokeCount, radicals]) => (
@@ -101,27 +104,17 @@ export const RadicalPicker = ({
           data && data.matches.length === 0 ? (
             <p className={styles.hint}>No kanji match this combination.</p>
           ) : (
-            (data?.matches ?? []).map((k) => (
-              <Button
-                key={k.literal}
-                className={styles.match}
-                onPress={() => onOpenKanji(k.literal)}
-                aria-label={`Open ${k.literal}: ${k.meaningPreview}`}
-              >
-                <span className={styles.matchLiteral} lang="ja">
-                  {k.literal}
-                </span>
-                {/* The meaning was already on the wire and already in the aria-label — it was just
-                  never shown. A wall of bare characters makes the reader open each one to find out
-                  what it is; the meaning under the glyph is what makes the list scannable, and it
-                  matches the Similar kanji tiles on the detail page. */}
-                {k.meaningPreview ? (
-                  <span className={styles.matchMeaning}>
-                    {k.meaningPreview}
-                  </span>
-                ) : null}
-              </Button>
-            ))
+            <KanjiTiles>
+              {(data?.matches ?? []).map((k) => (
+                <KanjiTile
+                  key={k.literal}
+                  literal={k.literal}
+                  meaning={k.meaningPreview}
+                  label={`Open ${k.literal}: ${k.meaningPreview}`}
+                  onPress={() => onOpenKanji(k.literal)}
+                />
+              ))}
+            </KanjiTiles>
           )
         ) : (
           <p className={styles.hint}>Select radicals to find kanji.</p>

@@ -4,6 +4,7 @@ import { useNavigate } from "../navigation";
 import { moreExamplesQuery } from "../queries";
 import { DetailView } from "../components/DetailView";
 import { ExampleSentence } from "../components/ExampleSentence";
+import heading from "../components/Heading.module.css";
 import styles from "./MoreExamples.module.css";
 
 interface MoreExamplesProps {
@@ -55,7 +56,7 @@ export const MoreExamples = ({ id }: MoreExamplesProps): React.ReactElement => (
   >
     {(data) => (
       <>
-        <h1 className={styles.title}>
+        <h1 className={heading.title}>
           Examples for <span lang="ja">{data.headword}</span>
         </h1>
         {data.senses.map((group, i) => (

@@ -2,7 +2,7 @@
 .offer {
   margin: var(--jisho-gap) 0 0;
   color: var(--jisho-muted);
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 .action,

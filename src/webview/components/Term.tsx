@@ -13,8 +13,8 @@ import styles from "./Term.module.css";
  * Chinese readings).
  */
 const GLOSSARY: Record<string, string | undefined> = {
-  On: "On'yomi — the reading derived from the original Chinese pronunciation, used mostly in compound words.",
-  Kun: "Kun'yomi — the native Japanese reading, used when the kanji stands alone or with kana endings.",
+  On: "On'yomi: the reading derived from the original Chinese pronunciation, used mostly in compound words.",
+  Kun: "Kun'yomi: the native Japanese reading, used when the kanji stands alone or with kana endings.",
   Nanori:
     "Readings used only in names (people and places), often differing from the on/kun readings.",
   Mandarin:

@@ -7,6 +7,7 @@ import { useNavigate } from "../navigation";
 import { kanjiPreviewsQuery } from "../queries";
 import type { Point } from "../recognizer/types";
 import { useStrokeCapture } from "../useStrokeCapture";
+import { KanjiTile, KanjiTiles } from "../components/KanjiTile";
 import styles from "./Handwriting.module.css";
 
 /** Turn a raw stroke's points into a closed SVG path via perfect-freehand's variable-width outline. */
@@ -90,35 +91,27 @@ export const Handwriting = (): React.ReactElement => {
         </div>
 
         {candidates.length > 0 ? (
-          <div className={styles.candidates}>
+          <KanjiTiles>
             {candidates.map((char) => (
-              <Button
+              // The meaning fills in when the host answers; the tile does NOT wait for it. The
+              // recognizer is local and instant, so gating the candidates on a round trip would
+              // trade the one thing this view has, an immediate answer, for a label.
+              <KanjiTile
                 key={char}
-                className={styles.candidate}
-                onPress={() => appendToSearch(char)}
-                aria-label={
+                literal={char}
+                meaning={meanings.get(char)}
+                label={
                   meanings.get(char)
                     ? `${char}: ${meanings.get(char)}`
                     : undefined
                 }
-              >
-                <span className={styles.candidateLiteral} lang="ja">
-                  {char}
-                </span>
-                {/* The meaning fills in when the host answers; the tile does NOT wait for it. The
-                    recognizer is local and instant, so gating the candidates on a round trip would
-                    trade the one thing this view has — an immediate answer — for a label. */}
-                {meanings.get(char) ? (
-                  <span className={styles.candidateMeaning}>
-                    {meanings.get(char)}
-                  </span>
-                ) : null}
-              </Button>
+                onPress={() => appendToSearch(char)}
+              />
             ))}
-          </div>
+          </KanjiTiles>
         ) : (
           <p className={styles.hint}>
-            Draw a kanji above — stroke order and count don&apos;t matter.
+            Draw a kanji. Stroke order and count don&apos;t matter.
           </p>
         )}
       </div>

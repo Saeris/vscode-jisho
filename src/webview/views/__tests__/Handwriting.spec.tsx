@@ -73,7 +73,7 @@ const drawStroke = (canvas: Element, points: [number, number][]): void => {
 };
 
 const getCanvas = (): Element => {
-  const svg = document.querySelector("svg");
+  const svg = document.querySelector("svg[class*='canvas']");
   if (svg === null) throw new Error("no drawing canvas");
   return svg;
 };
@@ -170,6 +170,8 @@ describe("handwriting view", () => {
     ]);
     await screen.findByRole("button", { name: "日" });
     fireEvent.click(screen.getByRole("button", { name: /undo/i }));
-    expect(document.querySelectorAll("svg path")).toHaveLength(1);
+    expect(document.querySelectorAll("svg[class*='canvas'] path")).toHaveLength(
+      1
+    );
   });
 });

@@ -21,7 +21,7 @@
 .item {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   padding: 4px 8px;
   border-radius: var(--jisho-radius);
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 
 .itemLabel {
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   color: var(--jisho-muted);
 }
 

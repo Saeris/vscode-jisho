@@ -1,0 +1,54 @@
+/*
+ * `auto-fill` with a minimum rather than a fixed column count: the sidebar's width is the user's to
+ * choose, and a fixed count either overflows when narrow or wastes space when wide.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5em, 1fr));
+  gap: 4px;
+  outline: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 2px;
+  background: transparent;
+  border: none;
+  border-radius: var(--jisho-radius);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tile[data-focused],
+.tile[data-hovered] {
+  background: var(--jisho-hover-bg);
+}
+
+.tile[data-focus-visible] {
+  outline: 1px solid var(--jisho-focus);
+  outline-offset: -1px;
+}
+
+/* The character is the tile's identity, so it gets the size; `line-height: 1` keeps the tile tight around it. */
+.literal {
+  font-size: var(--jisho-text-glyph);
+  line-height: 1;
+}
+
+/* Two lines at most, so a long first meaning ("sign of the ram…") can not stretch its row of tiles. */
+.meaning {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-caption);
+  line-height: 1.2;
+}
