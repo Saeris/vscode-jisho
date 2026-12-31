@@ -87,6 +87,7 @@ const downloadMock = vi.fn<
   await swap?.(`${destPath}.part`, destPath);
   return "remote";
 });
+let remoteChecks = 0;
 let remoteVersion: string | undefined =
   `full schema${SCHEMA_VERSION} 2026-08-01`;
 vi.mock(import("../download"), () => ({
@@ -98,7 +99,10 @@ vi.mock(import("../download"), () => ({
     _prefix: unknown,
     swap?: SwapFn
   ) => (swap ? downloadMock(destPath, swap) : downloadMock(destPath)),
-  fetchRemoteVersion: async () => remoteVersion,
+  fetchRemoteVersion: async () => {
+    remoteChecks++;
+    return remoteVersion;
+  },
   readVersionSidecar: async (dbPath: string) => files.get(`${dbPath}.version`)
 }));
 
@@ -133,6 +137,7 @@ describe("dictionaryUpdate", () => {
     state.globalState = new Map();
     state.executedCommands = [];
     remoteVersion = `full schema${SCHEMA_VERSION} 2026-08-01`;
+    remoteChecks = 0;
     downloadMock.mockClear();
   });
 
@@ -314,6 +319,15 @@ describe("dictionaryUpdate", () => {
       );
       await checkForDictionaryUpdate(context, { manual: false });
       expect(state.infoMessages).toHaveLength(0);
+    });
+
+    it("does not reach the network by itself while no dictionary is installed", async () => {
+      // WHY: the Markdown preview activates the extension for every Markdown file, so this check runs for people who have never opened Jisho. There is nothing to update for them.
+      await checkForDictionaryUpdate(context, { manual: false });
+      expect(remoteChecks).toBe(0);
+      files.set(CACHED_VERSION, `full schema${SCHEMA_VERSION} 2026-08-01`);
+      await checkForDictionaryUpdate(context, { manual: false });
+      expect(remoteChecks).toBe(1);
     });
 
     it("ignores the throttle for a manual check", async () => {

@@ -18,8 +18,8 @@ import {
   codeCommentsEnabled,
   isProse
 } from "./hostSettings";
-import { japaneseRuns, stripRuby } from "./hover";
-import { hasKanji } from "../shared/japanese";
+import { stripRuby } from "./hover";
+import { hasKanji, japaneseRuns } from "../shared/japanese";
 import { segment } from "./tokenizer";
 import { log } from "./log";
 import {

@@ -5,17 +5,7 @@
  */
 import { AUX_GLOSS } from "../shared/grammar";
 import { glossTag } from "../shared/hoverHtml";
-
-/** Kana, CJK ideographs (+ compat), the prolonged-sound mark and iteration marks. */
-const JA_CHAR = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]/;
-/** Same class, as whole runs (fresh regex per call — a shared /g regex carries lastIndex state). */
-const jaRuns = (): RegExp => /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
-
-export interface JaRun {
-  text: string;
-  /** Offset of the run's first character within the line. */
-  start: number;
-}
+import { isJapaneseChar, type JaRun } from "../shared/japanese";
 
 /**
  * The contiguous Japanese run containing `character` in `line`, or null. A cursor sitting just
@@ -26,7 +16,7 @@ export const japaneseRunAt = (
   character: number
 ): JaRun | null => {
   const at = (i: number): boolean =>
-    i >= 0 && i < line.length && JA_CHAR.test(line[i]);
+    i >= 0 && i < line.length && isJapaneseChar(line[i]);
   let anchor = character;
   if (!at(anchor)) {
     if (!at(anchor - 1)) return null;
@@ -38,10 +28,6 @@ export const japaneseRunAt = (
   while (at(end)) end++;
   return { text: line.slice(start, end), start };
 };
-
-/** Every Japanese run in a line, in order — the semantic-highlighting walk. */
-export const japaneseRuns = (line: string): JaRun[] =>
-  [...line.matchAll(jaRuns())].map((m) => ({ text: m[0], start: m.index }));
 
 /**
  * A line with mirrordown ruby markup ({食|た}べます) reduced to its base text AND inline markdown

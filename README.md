@@ -448,7 +448,15 @@ Comment boundaries come from the same grammar your editor uses for syntax highli
 
 Hover cards give you the reading, the meaning, and, for a conjugated word, how it was formed. **Open in Jisho** takes you to the full entry.
 
-To turn hovers off, set `vscode-jisho.hover.enabled` to `false`.
+The same cards appear in VS Code's **Markdown preview**. Hovers there cover pages that contain kana, so a page of Chinese is left alone. The first time you follow **Open in Jisho** from the preview, VS Code asks whether Jisho may open the link.
+
+The hovers use the dictionary that Jisho downloads when you first open its panel, so open the panel once if a preview shows none.
+
+The preview cannot ask for one word at a time, so Jisho looks up every Japanese word on the page when it is rendered. Words you add while the preview is open get their hovers with your next edit, or about ten seconds after you stop. In that second case the preview reloads, which closes any section you opened in it.
+
+If that gets in your way, or a long document is slow to preview, run **Jisho: Toggle Hovers in Markdown Preview** or set `vscode-jisho.hover.markdownPreview` to `false`. Jisho then leaves the preview alone, and hovers in the editor keep working.
+
+To turn all hovers off, set `vscode-jisho.hover.enabled` to `false`.
 
 ### Add furigana to a selection
 
@@ -487,6 +495,7 @@ Run these from the Command Palette, or from the **Jisho** submenu in the editor'
 | **Jisho: Add Word Spacing (分かち書き)**       | Puts spaces between words                       |
 | **Jisho: Remove Word Spacing**                 | Takes them back out                             |
 | **Jisho: Toggle Parts of Speech Highlighting** | Turns the part-of-speech colors on or off       |
+| **Jisho: Toggle Hovers in Markdown Preview**   | Turns the Markdown preview's hovers on or off   |
 | **Jisho: Open Settings**                       | Opens Jisho's settings                          |
 | **Jisho: Check for Dictionary Updates**        | Checks for newer dictionary data                |
 | **Jisho: Report an Issue**                     | Files a bug report with your setup filled in    |
@@ -497,7 +506,8 @@ Reach these through **Jisho: Open Settings**, or the gear button in the panel.
 
 | Setting                                  | Default    | What it controls                                                      |
 | ---------------------------------------- | ---------- | --------------------------------------------------------------------- |
-| `vscode-jisho.hover.enabled`             | `true`     | Dictionary hovers over Japanese in Markdown and plain-text files      |
+| `vscode-jisho.hover.enabled`             | `true`     | Dictionary hovers in Markdown, its preview, and plain-text files      |
+| `vscode-jisho.hover.markdownPreview`     | `true`     | Whether the Markdown preview gets those hovers too                    |
 | `vscode-jisho.highlighting.enabled`      | `false`    | Part-of-speech coloring in those same files                           |
 | `vscode-jisho.highlighting.codeComments` | `false`    | Extends that coloring to comments in JavaScript and TypeScript files  |
 | `vscode-jisho.grammar.enabled`           | `true`     | Grammar explanations in hovers and the conjugation table              |

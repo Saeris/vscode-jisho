@@ -113,8 +113,13 @@ const wordDefinitionMarkdown = (
   return md;
 };
 
+/** All the hover reads of a document. The Markdown preview asks about text that is not in one. */
+export interface HoverText {
+  lineAt: (line: number) => { text: string };
+}
+
 export const provideHover = async (
-  document: vscode.TextDocument,
+  document: HoverText,
   position: vscode.Position,
   token: vscode.CancellationToken,
   deps: HoverDeps

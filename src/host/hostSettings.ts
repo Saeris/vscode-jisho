@@ -99,6 +99,17 @@ const toggleBoolean = async (key: string): Promise<boolean> => {
   return next;
 };
 
+/**
+ * Whether the Markdown preview gets hovers. Its own setting because the preview looks up every word of a page beforehand and is reloaded to show the answers, which the editor's hover never does.
+ */
+export const previewHoversEnabled = (): boolean =>
+  vscode.workspace
+    .getConfiguration("vscode-jisho")
+    .get<boolean>("hover.markdownPreview", true);
+
+export const togglePreviewHovers = async (): Promise<boolean> =>
+  toggleBoolean("hover.markdownPreview");
+
 export const toggleHighlighting = async (): Promise<boolean> =>
   toggleBoolean("highlighting.enabled");
 

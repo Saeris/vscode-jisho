@@ -29,7 +29,7 @@ import {
 import { classifyFailure } from "./failure";
 import { DictionaryError, DictionaryLifecycle } from "./lifecycle";
 import { openRemote, type Remote } from "./remote";
-import { provideHover } from "./hoverProvider";
+import { provideHover, type HoverDeps } from "./hoverProvider";
 import type { CommentScopes } from "./grammar";
 import { mark, timed } from "./log";
 import type { NamesDictionary } from "./names";
@@ -44,6 +44,7 @@ import {
 } from "./regionalStrokes";
 import type {
   Answer,
+  DictionaryStatus,
   DictionaryStatusPush,
   Handlers,
   HostPush,
@@ -121,6 +122,9 @@ export class JishoViewProvider
   #warmedTokenizer = false;
   /** One handler per request type, checked against the protocol — see `#buildHandlers`. */
   readonly #handlers: Handlers;
+  readonly #wordsState = new vscode.EventEmitter<DictionaryStatus["state"]>();
+  /** The word dictionary changed state. */
+  readonly onWordsState = this.#wordsState.event;
 
   constructor(context: vscode.ExtensionContext) {
     this.#context = context;
@@ -153,7 +157,10 @@ export class JishoViewProvider
         }),
       rename,
       classify: classifyFailure,
-      onStatus
+      onStatus: ({ state }) => {
+        onStatus();
+        this.#wordsState.fire(state);
+      }
     });
     this.#names = new DictionaryLifecycle<Remote<NamesDictionary>>({
       exists: async (): Promise<boolean> => namesDatabaseExists(context),
@@ -267,20 +274,27 @@ export class JishoViewProvider
       if (!(await scopes.isComment(document, position))) return undefined;
       if (token.isCancellationRequested) return undefined;
     }
-    return provideHover(document, position, token, {
-      hoverEnabled: () =>
-        vscode.workspace
-          .getConfiguration("vscode-jisho")
-          .get<boolean>("hover.enabled", true),
-      grammarEnabled,
-      segment,
-      search: async (lookup, limit) =>
-        (await this.#dict()).search(lookup, limit),
-      resolveByLemma: async (lemma, pos, reading) =>
-        (await this.#dict()).resolveByLemma(lemma, pos, reading),
-      getWord: async (id) => (await this.#dict()).getWord(id)
-    });
+    return provideHover(document, position, token, this.hoverDeps);
   }
+
+  /**
+   * What a hover needs, shared by the editor's hover and the Markdown preview's.
+   *
+   * A hover never downloads the dictionary: nobody who points at a word, or opens a preview, has asked for that.
+   */
+  readonly hoverDeps: HoverDeps = {
+    hoverEnabled: () =>
+      vscode.workspace
+        .getConfiguration("vscode-jisho")
+        .get<boolean>("hover.enabled", true),
+    grammarEnabled,
+    segment,
+    search: async (lookup, limit) =>
+      (await this.#installedDict()).search(lookup, limit),
+    resolveByLemma: async (lemma, pos, reading) =>
+      (await this.#installedDict()).resolveByLemma(lemma, pos, reading),
+    getWord: async (id) => (await this.#installedDict()).getWord(id)
+  };
 
   /**
    * Kick off the tokenizer build once per session, shortly after the sidebar first opens.
@@ -305,11 +319,24 @@ export class JishoViewProvider
   }
 
   /**
+   * Open the word dictionary ahead of the first query, if it is installed.
+   *
+   * It never downloads one: the Markdown preview activates the extension for every Markdown file, and that is no request for a dictionary. `#provisionDictionary` downloads it, when the panel opens.
+   */
+  async warmDictionary(): Promise<void> {
+    try {
+      await this.#words.acquireIfInstalled();
+    } catch {
+      // As below: the dictionary's status already shows it.
+    }
+  }
+
+  /**
    * Provision and open the word dictionary ahead of the first query. Fire-and-forget: the lifecycle
    * shares one attempt, so a search arriving mid-warm joins it rather than starting a second, and a
    * failure is recorded in its state — which the panel shows — rather than lost.
    */
-  async warmDictionary(): Promise<void> {
+  async #provisionDictionary(): Promise<void> {
     try {
       await this.#words.acquire();
     } catch {
@@ -336,6 +363,13 @@ export class JishoViewProvider
 
   async #dict(): Promise<Remote<Dictionary>> {
     return this.#words.acquire();
+  }
+
+  /** The word dictionary if it is installed. Never downloads. */
+  async #installedDict(): Promise<Remote<Dictionary>> {
+    const words = await this.#words.acquireIfInstalled();
+    if (words !== undefined) return words;
+    throw new DictionaryError("not-ready", "The dictionary is not installed.");
   }
 
   /**
@@ -380,6 +414,8 @@ export class JishoViewProvider
     // this (a deferred timer, tied to sidebar reveal) is now over-engineered for what it defers.
     // Left in place because it is harmless and correct; simplify it deliberately, not incidentally.
     this.#warmTokenizerOnce();
+    // The first time, this is what downloads the dictionary: opening the panel is asking for it.
+    void this.#provisionDictionary();
     this.#view = view;
     this.#ready = false;
     view.onDidDispose(() => {
@@ -550,7 +586,7 @@ export class JishoViewProvider
       dictionaryAction: async ({ action }) => {
         if (action === "retry") {
           // A fresh attempt; its progress and outcome reach the panel as status.
-          void this.warmDictionary();
+          void this.#provisionDictionary();
         } else if (action === "update") {
           await vscode.commands.executeCommand(
             "vscode-jisho.checkForDictionaryUpdates"
@@ -676,6 +712,7 @@ export class JishoViewProvider
   }
 
   async dispose(): Promise<void> {
+    this.#wordsState.dispose();
     await Promise.all(
       [this.#words, this.#names].map(async (lifecycle) => {
         try {

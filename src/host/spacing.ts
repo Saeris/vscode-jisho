@@ -4,9 +4,9 @@
  * BETWEEN word groups (a conjugated verb stays whole; particles separate), ruby markup survives
  * ({食|た}べる is atomic inside its word), and removal is the inverse. BACKLOG #38.
  */
-import { groupSegments, japaneseRuns, stripRuby } from "./hover";
+import { groupSegments, stripRuby } from "./hover";
 import { segment } from "./tokenizer";
-import { hasKanji } from "../shared/japanese";
+import { hasKanji, japaneseRuns } from "../shared/japanese";
 
 const JA_OR_RUBY_EDGE = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ{}]/;
 

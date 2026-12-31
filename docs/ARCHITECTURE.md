@@ -12,7 +12,7 @@ For the rules of working in the codebase, see [CONVENTIONS.md](CONVENTIONS.md). 
 | **Dictionary worker**           | A Node `worker_thread` in the extension host                    | Both dictionaries (`node:sqlite`, synchronous) — [dictionaryWorker.ts](../src/host/dictionaryWorker.ts), reached through [remote.ts](../src/host/remote.ts) | `vscode` (it exists only on the main thread); arguments and results must be plain, structured-clone data |
 | **Webview**                     | Chromium 148 (Electron)                                         | The sidebar UI (React, React Aria, TanStack Query, XState), speech, handwriting recognition                                                                 | Node APIs; it reaches the host only through the bridge                                                   |
 
-The two Node-and-Chromium runtimes are not interchangeable: `Uint8Array.fromBase64` exists only in Chromium (and Node 25+), and Vitest runs a webview `.ts` spec under Node unless it is listed in `BROWSER_ONLY` in [vite.config.ts](../vite.config.ts). `vp pack` builds the host and the worker (`dist/extension.cjs`, `dist/dictionaryWorker.cjs`, and the chunk they share, `dist/db.cjs`); `vp build` builds the webview.
+The two Node-and-Chromium runtimes are not interchangeable: `Uint8Array.fromBase64` exists only in Chromium (and Node 25+), and Vitest runs a webview `.ts` spec under Node unless it is listed in `BROWSER_ONLY` in [vite.config.ts](../vite.config.ts). `vp pack` builds the host and the worker (`dist/extension.cjs`, `dist/dictionaryWorker.cjs`, and the chunk they share, `dist/db.cjs`) and the Markdown preview's script; `vp build` builds the webview.
 
 ## The bridge
 
@@ -23,6 +23,14 @@ The webview asks the host for everything it shows, over `postMessage`.
 - **Webview side.** [bridge.ts](../src/webview/bridge.ts) sends with random request ids, times out a request that gets no answer (60 s), and buffers pushes that arrive before anything subscribes. [queries.ts](../src/webview/queries.ts) wraps the requests as TanStack Query options.
 - **Pushes.** The host also pushes, unasked: `hostSettings`, `dictionaryStatus` (both dictionaries' lifecycle state) and `hostPush` (editor commands such as "Look Up Selection").
 - **A hidden panel.** The view keeps its context when hidden (`retainContextWhenHidden`), but a hidden webview receives nothing. The host holds answers and pushes in an outbox and delivers them when the view is visible again.
+
+## The Markdown preview
+
+VS Code's built-in preview is a webview we do not own. It loads our script ([src/preview](../src/preview/index.ts), built to `dist/preview/index.js` by `vp pack`) but gives it no way to message the host, and its CSP blocks requests. So the host does the lookups before anyone points at a word.
+
+- **Host side.** [previewHovers.ts](../src/host/previewHovers.ts) wraps the preview's markdown-it renderer. It finds the Japanese runs in the rendered page, answers each character with the editor's own `provideHover`, and embeds the answers in a hidden element. The cards are rendered by a new engine made from the preview's own, so we ship no Markdown renderer. It keeps each distinct card once and remembers the dictionary's answers, so a word is fetched once in a session; turning the preview's hovers off releases all of it, and from then on nothing we do refreshes a preview. The first render has none yet. When they are ready it runs `markdown.preview.refresh`. That command reloads the page where an edit patches it, so a page that had its hovers until it was edited gets the new ones with its next edit, and is reloaded only if it is left alone. The word dictionary's state reaches it as events: `ready` draws the pages that waited for it, and an update drops the old answers.
+- **Page side.** The script finds the run under the pointer and shows its card, which it sanitizes first: no VS Code hover widget does that here. Both sides must cut the page into the same runs, so the rules live once, in [shared/previewHovers.ts](../src/shared/previewHovers.ts).
+- **Activation.** `markdown.markdownItPlugins` makes VS Code activate the extension for every Markdown file, Japanese or not. So neither activation nor a hover may download anything: only opening the panel downloads the dictionary ([webviewHost.ts](../src/host/webviewHost.ts), `#provisionDictionary`), and the daily update check stays off the network until one is installed.
 
 ## State machines
 
@@ -38,7 +46,7 @@ Each moving part has one owner, with its states written down.
 
 1. **Build.** [build-data.ts](../scripts/build-data.ts) turns JMdict, JMnedict, Kanjidic, Tatoeba and the rest into SQLite databases shaped by [schema.sql](../src/data/schema.sql): the full word dictionary, the common one (tests and contributors), and the optional names dictionary. Each comes with a `.zst` archive, its `.sha256`, and a `.version` sidecar that names the schema (`full schema7 …`).
 2. **Publish.** The "Dictionary Data" workflow ([dictionary.yml](../.github/workflows/dictionary.yml)) builds every schema that a published release still reads, each from the newest code that reads it ([data-builds.ts](../scripts/data-builds.ts)), and publishes each to its own release tag, `dictionary-v{schema}`. `dictionary-latest` is frozen at schema 6 for versions 0.1–0.3 ([schema.ts](../src/shared/schema.ts)).
-3. **Download.** On first use the extension downloads its own schema's archive ([download.ts](../src/host/download.ts), `DATA_RELEASE_BASE`), driven by the lifecycle ([ensureDatabase.ts](../src/host/ensureDatabase.ts)).
+3. **Download.** The first time the panel opens, the extension downloads its own schema's archive ([download.ts](../src/host/download.ts), `DATA_RELEASE_BASE`), driven by the lifecycle ([ensureDatabase.ts](../src/host/ensureDatabase.ts)).
 4. **Update.** A daily, offline-safe check compares the remote `.version` with the installed one and offers an update; it never offers a schema this build cannot read ([dictionaryUpdate.ts](../src/host/dictionaryUpdate.ts)).
 
 ### What happens if the download fails halfway?

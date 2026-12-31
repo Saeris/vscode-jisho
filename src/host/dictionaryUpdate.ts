@@ -170,7 +170,13 @@ export const checkForDictionaryUpdate = async (
     return;
   }
 
+  const target = vscode.Uri.joinPath(context.globalStorageUri, DB_NAME);
+  const installed = await readVersionSidecar(target.fsPath);
+
   if (!manual) {
+    // Nothing installed, nothing to update. The Markdown preview activates the extension for every
+    // Markdown file, and that alone must not reach the network.
+    if (installed === undefined) return;
     // Respect the opt-out and the throttle for the automatic path only.
     const autoCheck = vscode.workspace
       .getConfiguration()
@@ -182,8 +188,6 @@ export const checkForDictionaryUpdate = async (
     await context.globalState.update(LAST_CHECK_KEY, Date.now());
   }
 
-  const target = vscode.Uri.joinPath(context.globalStorageUri, DB_NAME);
-  const installed = await readVersionSidecar(target.fsPath);
   const remote = await fetchRemoteVersion(DATA_RELEASE_BASE, "jisho-full.db");
 
   if (remote === undefined) {

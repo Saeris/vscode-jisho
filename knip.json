@@ -3,6 +3,7 @@
   "entry": [
     "src/extension.ts",
     "src/webview/index.tsx",
+    "src/preview/index.ts",
     "scripts/*.ts",
     "e2e/**/*.e2e.ts",
     "**/__tests__/**/*.{ts,tsx}",

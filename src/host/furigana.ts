@@ -3,10 +3,10 @@
  * ({食|た}べる) using the tokenizer's readings, and strip it back off. The counterpart to
  * spacing.ts — same whole-line, ruby-aware, right-to-left splicing shape. BACKLOG #33.
  */
-import { groupSegments, japaneseRuns, stripRuby } from "./hover";
+import { groupSegments, stripRuby } from "./hover";
 import { stripRubyText, toRubyMarkdown } from "../shared/ruby";
 import { segment } from "./tokenizer";
-import { hasKanji } from "../shared/japanese";
+import { hasKanji, japaneseRuns } from "../shared/japanese";
 
 /**
  * Annotate every kanji-bearing word group in a line. Words that already carry ruby markup are

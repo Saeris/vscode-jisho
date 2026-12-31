@@ -59,6 +59,10 @@
     "test": "vp test --fileParallelism"
   },
   "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": [
+      "./dist/preview/index.js"
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -96,6 +100,11 @@
       {
         "command": "vscode-jisho.toggleCodeComments",
         "title": "Toggle Japanese in Code Comments",
+        "category": "Jisho"
+      },
+      {
+        "command": "vscode-jisho.togglePreviewHovers",
+        "title": "Toggle Hovers in Markdown Preview",
         "category": "Jisho"
       },
       {
@@ -155,7 +164,12 @@
         "vscode-jisho.hover.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a dictionary hover (reading, meanings, conjugation breakdown) over Japanese text in Markdown and plain-text files.\n\nTo extend hovers into code comments as well, see `#vscode-jisho.highlighting.codeComments#`."
+          "markdownDescription": "Show a dictionary hover (reading, meanings, conjugation breakdown) over Japanese text in Markdown and plain-text files, and in the Markdown preview.\n\nTo extend hovers into code comments as well, see `#vscode-jisho.highlighting.codeComments#`."
+        },
+        "vscode-jisho.hover.markdownPreview": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the dictionary hover in VS Code's Markdown preview as well.\n\nThe preview cannot ask for one word at a time, so every Japanese word on the page is looked up when the page is rendered. New words that you type get their hovers with your next edit, or about ten seconds after you stop. That second case reloads the preview, which closes any section you opened in it.\n\nTurn this off if the reload gets in your way, or if a long document is slow to preview. Jisho then leaves the preview alone. **Jisho: Toggle Hovers in Markdown Preview** switches it too. Requires `#vscode-jisho.hover.enabled#`."
         },
         "vscode-jisho.grammar.enabled": {
           "type": "boolean",
