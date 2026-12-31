@@ -5,30 +5,17 @@
  */
 import { AUX_GLOSS } from "../shared/grammar";
 import { glossTag } from "../shared/hoverHtml";
-import { hasKanji, isJapaneseChar, type JaRun } from "../shared/japanese";
+import { hasKanji, japaneseRuns, type JaRun } from "../shared/japanese";
 import type { PartOfSpeech } from "../shared/messages";
 
 /**
  * The contiguous Japanese run containing `character` in `line`, or null. A cursor sitting just
  * past the last character of a run (hover at word end) still counts.
  */
-export const japaneseRunAt = (
-  line: string,
-  character: number
-): JaRun | null => {
-  const at = (i: number): boolean =>
-    i >= 0 && i < line.length && isJapaneseChar(line[i]);
-  let anchor = character;
-  if (!at(anchor)) {
-    if (!at(anchor - 1)) return null;
-    anchor -= 1;
-  }
-  let start = anchor;
-  while (at(start - 1)) start--;
-  let end = anchor + 1;
-  while (at(end)) end++;
-  return { text: line.slice(start, end), start };
-};
+export const japaneseRunAt = (line: string, character: number): JaRun | null =>
+  japaneseRuns(line).find(
+    ({ text, start }) => character >= start && character <= start + text.length
+  ) ?? null;
 
 /**
  * A line with mirrordown ruby markup ({食|た}べます) reduced to its base text AND inline markdown

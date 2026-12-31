@@ -11,7 +11,7 @@
  */
 import * as vscode from "vscode";
 import type { Dictionary } from "./db";
-import { hasKanji } from "../shared/japanese";
+import { hasKanji, normalizeQuery } from "../shared/japanese";
 import { CLASSIFIER_BY_ID, isKanjiListId } from "../shared/classifiers";
 import { timed } from "./log";
 import type { NamesDictionary } from "./names";
@@ -42,12 +42,11 @@ interface QueryAnalysis {
  * single conjugated word (食べました) yields one lemma (食べる) for the search merge but no breakdown.
  */
 const analyzeQuery = async (query: string): Promise<QueryAnalysis> => {
-  const trimmed = query.trim();
+  const trimmed = normalizeQuery(query);
   if (trimmed.length < 2 || !hasKanji(trimmed)) {
     return { segments: [], lemmas: [] };
   }
-  // The tokenizer's first call pays a WASM + IPADIC init (~200ms locally, but it is a 12MB
-  // dictionary and cold disk can be far worse) — and `search` awaits it BEFORE querying, so any
+  // The tokenizer's first call loads its dictionary, and `search` awaits it BEFORE querying, so any
   // stall here delays word results while the names query, which skips tokenizing, answers first.
   const all = await timed("tokenize query", async () => segment(trimmed));
   const lemmas = all

@@ -264,6 +264,44 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     expect(results.some((r) => r.headword === "食べる")).toBe(true);
   });
 
+  test("ranks the tokenizer's reading above the rules' guesses", async () => {
+    // WHY: the rules see 行った and can only offer 行う, 分かった and offer 分かつ. The tokenizer reads the whole word and is right, but both scored the same, so the guess often came first.
+    for (const [typed, lemma] of [
+      ["行った", "行く"],
+      ["分かった", "分かる"],
+      ["勝った", "勝つ"]
+    ]) {
+      const [first] = await dict.search(typed, 10, [lemma]);
+      expect(first?.headword).toBe(lemma);
+    }
+  });
+
+  test("finds the noun of a noun + する that has no verb sense", async () => {
+    // WHY: people write 宿題した, but JMdict calls 宿題 only a noun. The rules' "must be a する verb" was applied to the tokenizer's 宿題 too, so the search found nothing.
+    const results = await dict.search("宿題しました", 10, ["宿題"]);
+    expect(results.map((r) => r.headword)).toContain("宿題");
+  });
+
+  test("finds a word whatever the width of its letters", async () => {
+    // WHY: the dictionary writes Ｔシャツ. Nobody types that T.
+    for (const typed of ["Tシャツ", "ﾃﾚﾋﾞ", "ＴＡＢＥＲＵ"]) {
+      await expect(dict.search(typed, 5)).resolves.not.toEqual([]);
+    }
+  });
+
+  test("puts the word normally written in kana first", async () => {
+    // WHY: する led with 擦る "to rub", いく with 幾 "some", はい with 肺 "lung": each reading ties, so the most frequent kanji won and an everyday word came after it.
+    for (const [typed, gloss] of [
+      ["する", /to do/u],
+      ["いく", /to go/u],
+      ["はい", /yes/u],
+      ["suru", /to do/u]
+    ] as const) {
+      const [first] = await dict.search(typed, 5);
+      expect(first?.glossPreview).toMatch(gloss);
+    }
+  });
+
   test("deinflection never displaces an exact match", async () => {
     // WHY: a literal exact match of the typed text must always beat generated candidates —
     // 食べる typed exactly stays first even though rules produce candidates from it.

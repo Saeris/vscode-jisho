@@ -7,8 +7,8 @@
  * previously the distinction existed only as a subtly different character class in each file.
  */
 
-/** CJK ideographs plus the compatibility block. Neither iteration marks nor kana. */
-const KANJI_CLASS = /[㐀-鿿豈-﫿]/u;
+/** CJK ideographs, the rare ones beyond U+FFFF included (𠮟, 𩸽), plus the compatibility block. Neither iteration marks nor kana. */
+const KANJI_CLASS = /[㐀-鿿豈-﫿\u{20000}-\u{323AF}]/u;
 
 /**
  * Does this text contain at least one kanji?
@@ -35,22 +35,16 @@ export const isKanjiChar = (character: string): boolean =>
 /**
  * Is this character kanji FOR THE PURPOSE OF READING ALIGNMENT?
  *
- * Includes the iteration marks 々 and 〆, which is the one place they belong: 々 repeats the
+ * Includes the iteration marks 々 and 〆 and the zero 〇 (二〇二四), which is the one place they belong: 々 repeats the
  * preceding kanji and therefore carries a reading (人々 → ひとびと), so furigana alignment has to
  * treat it as part of a kanji run or the reading splits in the wrong place. Excluding it here would
  * annotate 人 and leave 々 bare.
  */
 export const isKanjiForReading = (character: string): boolean =>
-  /[㐀-鿿豈-﫿々〆]/u.test(character);
+  /[々〆〇]/u.test(character) || isKanjiChar(character);
 
-/** Kana, CJK ideographs (+ compat), the prolonged-sound mark and iteration marks. */
-const JA_CHAR = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]/;
-/** The same class, as whole runs. */
-const JA_RUN = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ]+/g;
-
-/** Is this single character part of Japanese text? */
-export const isJapaneseChar = (character: string): boolean =>
-  JA_CHAR.test(character);
+/** Runs of kana, CJK ideographs (+ rare and compat), the prolonged-sound mark, iteration marks and 〇. */
+const JA_RUN = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿\u{20000}-\u{323AF}々〆〇ヶ]+/gu;
 
 export interface JaRun {
   text: string;
@@ -61,3 +55,17 @@ export interface JaRun {
 /** Every Japanese run in a text, in order. The editor, the host and the preview's script all cut text with this, because the preview finds a word's hover by its run. */
 export const japaneseRuns = (text: string): JaRun[] =>
   [...text.matchAll(JA_RUN)].map((m) => ({ text: m[0], start: m.index }));
+
+/**
+ * A search query in the spelling the dictionary uses. JMdict writes Latin letters and digits inside
+ * Japanese words full-width (Ｔシャツ) and katakana never half-width, while people type Tシャツ and
+ * paste ﾃﾚﾋﾞ. NFKC also joins the separate voicing marks that macOS file names carry.
+ */
+export const normalizeQuery = (raw: string): string => {
+  const query = raw.normalize("NFKC").trim();
+  return japaneseRuns(query).length > 0
+    ? query.replaceAll(/[A-Za-z0-9]/g, (c) =>
+        String.fromCodePoint(c.codePointAt(0)! + 0xfee0)
+      )
+    : query;
+};

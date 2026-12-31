@@ -78,6 +78,30 @@ describe("deinflect", () => {
     expect(deinflect("来て")).toContain("来る");
   });
 
+  it("knows that 行く does not follow the other く verbs", () => {
+    // WHY: いった and いって are among the most used forms in the language, and the rules offered 言う, 入る and 要る for them but never 行く.
+    for (const form of ["いった", "いって"]) {
+      expect(deinflect(form)).toContain("いく");
+    }
+    expect(deinflect("もっていった")).toContain("もっていく");
+  });
+
+  it("resolves what learners attach to a verb", () => {
+    // WHY: none of these had a rule, so a search for them found nothing at all.
+    for (const form of [
+      "たべろ",
+      "たべながら",
+      "たべなさい",
+      "たべちゃった",
+      "たべてしまった",
+      "たべてください"
+    ]) {
+      expect(deinflect(form)).toContain("たべる");
+    }
+    expect(deinflect("のんじゃった")).toContain("のむ");
+    expect(deinflect("しろ")).toContain("する");
+  });
+
   it("offers the サ変 base noun, since that IS the JMdict dictionary form", () => {
     // WHY: a する-verb's JMdict entry is the stem NOUN (勉強, a vs sense), not 勉強する — searching
     // 勉強する finds nothing. The deinflection of 勉強しました must reach 勉強.

@@ -13,7 +13,7 @@ import {
 } from "../deinflect";
 import { anyPosMatches } from "../../shared/pos";
 import { toHiragana } from "../../shared/ruby";
-import { hasKanji, isKanjiChar } from "../../shared/japanese";
+import { hasKanji, isKanjiChar, normalizeQuery } from "../../shared/japanese";
 import { byFrequency, parseCodes, parseStrings, stripHonorific } from "./parse";
 
 /**
@@ -141,7 +141,7 @@ export const search = async (
   limit = 50,
   extraLemmas: string[] = []
 ): Promise<SearchResultDto[]> => {
-  const query = rawQuery.trim();
+  const query = normalizeQuery(rawQuery);
   if (query === "") return [];
 
   // Latin (English/romaji) queries match case-insensitively against `term_lower`; any query
@@ -163,6 +163,9 @@ export const search = async (
   //   - primary: the word's main surface (first writing/reading, or first gloss of the first
   //     sense) outranks the same match buried in a later gloss — this puts 水 first for "water".
   //   - common: a mild bonus, not the primary key.
+  //   - kana spelling: a reading typed exactly most likely means the word normally WRITTEN that
+  //     way. する is 為る before 擦る, and はい is "yes" before 肺. Common entries only, because most
+  //     short readings have a rare kana-only homophone.
   //   - length penalty (capped): shorter matched terms are closer matches, so 勉強 beats 勉強家.
   //   - breadth penalty (capped): a gloss sharing its sense with many near-synonyms is a weaker
   //     signal. 食べる's first sense is just "to eat"; 喫する's is "to eat, to drink, to smoke,
@@ -202,6 +205,11 @@ export const search = async (
               END
               + CASE WHEN st.is_primary = 1 THEN 10 ELSE 0 END
               + CASE WHEN st.is_common = 1 THEN 5 ELSE 0 END
+              + CASE
+                  WHEN ${column} = ?1 AND kind IN ('kana', 'romaji') AND st.is_common = 1
+                   AND (w.is_uk = 1 OR NOT EXISTS (SELECT 1 FROM kanji k WHERE k.word_id = w.id))
+                  THEN 3 ELSE 0
+                END
               - MIN(LENGTH(${column}) - LENGTH(?1), 15)
               - MIN(st.sense_breadth - 1, 6)
             ) AS score,
@@ -225,7 +233,11 @@ export const search = async (
   // reached as several classes (れば → any verb) keeps the union. Extra lemmas from the tokenizer
   // carry no conditions (they're already the right word), so they bypass POS validation.
   const byTerm = new Map<string, Condition[]>();
+  // The tokenizer read the whole query, so its lemmas need no validating and rank above the rules'
+  // guesses: 行った is 行く, while the rules can only offer 行う.
+  const fromTokenizer = new Set(extraLemmas);
   const addCandidate = (c: Candidate): void => {
+    if (fromTokenizer.has(c.term)) return;
     const existing = byTerm.get(c.term);
     if (existing) existing.push(...c.conditions);
     else byTerm.set(c.term, [...c.conditions]);
@@ -243,6 +255,9 @@ export const search = async (
     for (const c of deinflectCandidates(needle)) addCandidate(c);
   }
   byTerm.delete(needle);
+  // A few entries are written in the very forms that `normalizeQuery` replaces (㍻, ﾀﾋ).
+  const typed = rawQuery.trim();
+  if (typed !== query) byTerm.set(typed, []);
 
   interface Ranked {
     score: number;
@@ -263,11 +278,6 @@ export const search = async (
     // Fetch matched entries WITH the term that matched and the entry's POS codes, so a deinflection
     // is only accepted when the entry's part of speech is compatible with the conjugation that
     // produced it — rejecting して → 汁 (a noun) or きます → any non-verb, while keeping して → する.
-    //
-    // `term = ? OR term = ?` rather than `term IN (…)`: Turso does not use the index for IN, and
-    // measured 0.3788ms against 0.0200ms for the equivalent OR chain on this table — a 19x
-    // full-scan penalty on the common subset, which grows with the table. Same index-friendliness
-    // rule as the LIKE ban in CONVENTIONS.md.
     const deinflected = await store.all<{
       word_id: string;
       term: string;
@@ -283,7 +293,7 @@ export const search = async (
          FROM search_terms st
          JOIN words w ON w.id = st.word_id
         WHERE kind IN ('kanji', 'kana')
-          AND (${list.map(() => "term = ?").join(" OR ")})
+          AND term IN (${list.map(() => "?").join(",")})
         GROUP BY st.word_id, st.term
         LIMIT ?`,
       ...list,
@@ -299,7 +309,8 @@ export const search = async (
           continue;
         }
       }
-      const score = 90 + (row.common === 1 ? 5 : 0);
+      const score =
+        90 + (fromTokenizer.has(row.term) ? 6 : 0) + (row.common === 1 ? 5 : 0);
       const existing = merged.get(row.word_id);
       if (!existing || existing.score < score) {
         merged.set(row.word_id, {

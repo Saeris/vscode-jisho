@@ -102,10 +102,9 @@ export const radicalLookup = (store: SqliteStore): RadicalLookup => {
         kun_json: string;
         meanings_json: string;
       }>(
-        // OR chain, not IN — Turso does not index-optimize IN (see the deinflection query).
         `SELECT literal, stroke_count, grade, jlpt, frequency, on_json, kun_json, meanings_json
            FROM kanji_characters
-          WHERE (${literals.map(() => "literal = ?").join(" OR ")})
+          WHERE literal IN (${literals.map(() => "?").join(",")})
           ORDER BY frequency IS NULL, frequency
           LIMIT 100`,
         ...literals

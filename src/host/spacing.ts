@@ -8,7 +8,9 @@ import { groupSegments, stripRuby } from "./hover";
 import { segment } from "./tokenizer";
 import { hasKanji, japaneseRuns } from "../shared/japanese";
 
-const JA_OR_RUBY_EDGE = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ{}]/;
+/** Whether text beside a space is Japanese, or the brace of a ruby group. */
+const isJaOrRubyEdge = (text: string): boolean =>
+  /[{}]/u.test(text) || japaneseRuns(text).length > 0;
 
 /**
  * Insert a space at each word-group boundary inside a line's Japanese runs. Pure-kana runs are
@@ -54,9 +56,10 @@ export const removeSpacingFromLine = (line: string): string => {
       while (end < line.length && (line[end] === " " || line[end] === "　")) {
         end++;
       }
-      const prev = result.at(-1) ?? "";
-      const next = end < line.length ? line[end] : "";
-      if (JA_OR_RUBY_EDGE.test(prev) && JA_OR_RUBY_EDGE.test(next)) {
+      // Two code units, because a rare kanji takes both.
+      const prev = Array.from(result.slice(-2)).at(-1) ?? "";
+      const next = Array.from(line.slice(end, end + 2)).at(0) ?? "";
+      if (isJaOrRubyEdge(prev) && isJaOrRubyEdge(next)) {
         i = end; // drop the whole space run
         continue;
       }
