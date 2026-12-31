@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
@@ -90,7 +90,22 @@ describe("downloadDatabase", () => {
       /checksum mismatch/
     );
     await expect(stat(dest)).rejects.toThrow();
-    await expect(stat(`${dest}.part`)).rejects.toThrow();
+    await expect(readdir(dir)).resolves.toEqual([]);
+  });
+
+  it("lets two windows download at once", async () => {
+    // WHY: the windows share one storage folder. They also shared one `.part` file, so the first to finish renamed it away and the second failed after its whole download.
+    stubFetch();
+    const parts: string[] = [];
+    const swap = async (part: string): Promise<void> => {
+      parts.push(part);
+    };
+    await Promise.all(
+      [1, 2].map(async () =>
+        downloadDatabase(dest, () => {}, BASE, undefined, swap)
+      )
+    );
+    expect(new Set(parts).size).toBe(2);
   });
 
   it("rejects with a useful error on a missing asset", async () => {

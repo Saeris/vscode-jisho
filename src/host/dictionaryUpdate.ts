@@ -19,11 +19,14 @@ import {
 import { SCHEMA_VERSION, schemaOfVersion } from "../shared/schema";
 import type { DictionaryStatus } from "../shared/messages";
 import type { Closable, DictionaryLifecycle } from "./lifecycle";
+import { log } from "./log";
 
 const DB_NAME = "jisho.db";
 const NAMES_DB_NAME = "jisho-names.db";
 const LAST_CHECK_KEY = "dictionary.lastUpdateCheck";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // once per day
+/** No download runs this long, so a `.part` file this old was left by one that never finished. */
+const ABANDONED_MS = 24 * 60 * 60 * 1000;
 const AUTO_CHECK_SETTING = "vscode-jisho.dictionary.autoCheck";
 
 /** Whether a bundled DB ships alongside the extension — i.e. we are in F5 dev, not an install. */
@@ -82,6 +85,12 @@ const replace = async (
   if (lifecycle?.status.state === "failed") await lifecycle.acquire();
 };
 
+/** Whether a file could not be replaced because a program has it open, which Windows refuses. */
+const isHeldOpen = (error: unknown): boolean =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "EPERM" || error.code === "EBUSY");
+
 /**
  * Download the current dictionary over the installed one. `downloadDatabase` writes to a `.part` temp
  * file and only renames it into place after its checksum verifies, so a failed or interrupted update
@@ -109,35 +118,46 @@ export const updateDictionary = async (
   const namesTarget = vscode.Uri.joinPath(storageDir, NAMES_DB_NAME);
   const namesProvisioned = await uriExists(namesTarget);
 
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: "Jisho: updating dictionary…",
-      cancellable: false
-    },
-    async (progress) => {
-      const report = (received: number, total: number): void => {
-        if (total <= 0) return;
-        progress.report({
-          message: `${Math.floor((received / total) * 100)}%`
-        });
-      };
-      await replace(
-        dictionaries?.words,
-        target.fsPath,
-        "jisho-full.db",
-        report
-      );
-      if (namesProvisioned) {
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "Jisho: updating dictionary…",
+        cancellable: false
+      },
+      async (progress) => {
+        const report = (received: number, total: number): void => {
+          if (total <= 0) return;
+          progress.report({
+            message: `${Math.floor((received / total) * 100)}%`
+          });
+        };
         await replace(
-          dictionaries?.names,
-          namesTarget.fsPath,
-          "jisho-names.db",
+          dictionaries?.words,
+          target.fsPath,
+          "jisho-full.db",
           report
         );
+        if (namesProvisioned) {
+          await replace(
+            dictionaries?.names,
+            namesTarget.fsPath,
+            "jisho-names.db",
+            report
+          );
+        }
       }
-    }
-  );
+    );
+  } catch (error) {
+    // The old dictionary is still in place. Nobody waits for the automatic check, so this message is the only word the user gets.
+    log().warn(`dictionary update failed: ${String(error)}`);
+    void vscode.window.showWarningMessage(
+      isHeldOpen(error)
+        ? "Jisho: the dictionary couldn't be updated, because another VS Code window is using it. Close the other windows and try again."
+        : "Jisho: the dictionary couldn't be updated. Check your connection and try again. The dictionary you have was not changed."
+    );
+    return;
+  }
 
   // No reload. The swap reopened the new file in place, and the schema check above guarantees this
   // build can read it — the reload used to be the "simplest correct reset" for a shape change that
@@ -172,6 +192,13 @@ export const checkForDictionaryUpdate = async (
 
   const target = vscode.Uri.joinPath(context.globalStorageUri, DB_NAME);
   const installed = await readVersionSidecar(target.fsPath);
+
+  if (manual && !(await uriExists(target))) {
+    void vscode.window.showInformationMessage(
+      "Jisho: no dictionary is installed yet. Open the Jisho panel to download it."
+    );
+    return;
+  }
 
   if (!manual) {
     // Nothing installed, nothing to update. The Markdown preview activates the extension for every
@@ -218,7 +245,7 @@ export const checkForDictionaryUpdate = async (
     return;
   }
 
-  if (installed === undefined || remote === installed) {
+  if (remote === installed) {
     if (manual) {
       void vscode.window.showInformationMessage(
         "Jisho: your dictionary is up to date."
@@ -285,9 +312,13 @@ export const sweepDictionaryStorage = async (
     await Promise.all(
       dead.map(async (name) => {
         try {
-          await vscode.workspace.fs.delete(
-            vscode.Uri.joinPath(storageDir, name)
-          );
+          const uri = vscode.Uri.joinPath(storageDir, name);
+          // A recent `.part` is a download in progress, here or in another window. Opening the panel activates the extension, so on a first run this sweep starts seconds after the download.
+          if (name.endsWith(".part")) {
+            const { mtime } = await vscode.workspace.fs.stat(uri);
+            if (Date.now() - mtime < ABANDONED_MS) return;
+          }
+          await vscode.workspace.fs.delete(uri);
         } catch {
           // A file we can't delete now (locked/racing) is retried on the next activation.
         }

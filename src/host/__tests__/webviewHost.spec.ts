@@ -179,6 +179,8 @@ describe("webview host", () => {
     await expect(provider.hoverDeps.getWord("1")).rejects.toMatchObject({
       code: "not-ready"
     });
+    // Nor must reporting an issue, which names the installed dictionary.
+    await expect(provider.dictionaryMeta()).resolves.toBeUndefined();
     expect(words.provisions).toBe(0);
     provider.resolveWebviewView(fakeView().view);
     await vi.waitFor(() => expect(words.provisions).toBe(1));

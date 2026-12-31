@@ -6,7 +6,7 @@
  */
 import { createWriteStream } from "node:fs";
 import { rename, rm, readFile, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createZstdDecompress } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
@@ -79,7 +79,8 @@ export const downloadDatabase = async (
     }
   });
 
-  const tempPath = `${destPath}.part`;
+  // Its own name, because every VS Code window can download at once, and one window's end would take the shared file from the other.
+  const tempPath = `${destPath}.${randomUUID()}.part`;
   try {
     // Readable.from accepts any async iterable — including the fetch body's web ReadableStream —
     // which sidesteps the DOM-vs-node stream type mismatch that Readable.fromWeb trips over.

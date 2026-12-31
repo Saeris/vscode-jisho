@@ -4,6 +4,8 @@ import { SCHEMA_VERSION } from "../../shared/schema";
 // In-memory stand-in for the slice of the vscode API dictionaryUpdate uses. Files are keyed by
 // fsPath; directory listings are derived from the keys under /storage.
 const files = new Map<string, string>();
+/** When a file was last written. Those not named here were written long ago. */
+const written = new Map<string, number>();
 
 const uri = (fsPath: string) => ({ fsPath, toString: () => fsPath });
 
@@ -61,7 +63,7 @@ vi.mock("vscode", () => ({
     fs: {
       stat: async (u: { fsPath: string }) => {
         if (!files.has(u.fsPath)) throw new Error("ENOENT");
-        return { type: 1 };
+        return { type: 1, mtime: written.get(u.fsPath) ?? 0 };
       },
       readDirectory: async (dir: { fsPath: string }) => {
         const prefix = `${dir.fsPath}/`;
@@ -90,6 +92,7 @@ const downloadMock = vi.fn<
 let remoteChecks = 0;
 let remoteVersion: string | undefined =
   `full schema${SCHEMA_VERSION} 2026-08-01`;
+vi.mock("../log", () => ({ log: () => ({ warn: () => undefined }) }));
 vi.mock(import("../download"), () => ({
   DATA_RELEASE_BASE: "https://example.test/release",
   downloadDatabase: async (
@@ -128,6 +131,8 @@ const BUNDLED_DB = "/ext/assets/jisho.db";
 describe("dictionaryUpdate", () => {
   beforeEach(() => {
     files.clear();
+    written.clear();
+    files.set(CACHED_DB, "installed");
     state.infoMessages = [];
     state.warnMessages = [];
     state.infoResponse = undefined;
@@ -321,6 +326,31 @@ describe("dictionaryUpdate", () => {
       expect(state.infoMessages).toHaveLength(0);
     });
 
+    it("says so when an update fails", async () => {
+      // WHY: nobody awaits the automatic check, so a failed update was an unhandled rejection and the user, who had pressed Update, heard nothing. On Windows the usual cause is another window, and only closing it helps.
+      files.set(CACHED_VERSION, `full schema${SCHEMA_VERSION} 2026-07-01`);
+      state.infoResponse = "Update";
+      downloadMock.mockRejectedValueOnce(new Error("fetch failed"));
+      await checkForDictionaryUpdate(context, { manual: false });
+      expect(state.warnMessages.join(",")).toMatch(/couldn't be updated/u);
+
+      downloadMock.mockRejectedValueOnce(
+        Object.assign(new Error("rename"), { code: "EPERM" })
+      );
+      await checkForDictionaryUpdate(context, { manual: true });
+      expect(state.warnMessages.at(-1)).toMatch(/another VS Code window/u);
+      expect(state.infoMessages.join(",")).not.toMatch(/dictionary updated/u);
+    });
+
+    it("does not call a missing dictionary up to date", async () => {
+      // WHY: the command can be run before the panel was ever opened.
+      files.clear();
+      await checkForDictionaryUpdate(context, { manual: true });
+      expect(state.infoMessages.join(",")).toMatch(
+        /no dictionary is installed/u
+      );
+    });
+
     it("does not reach the network by itself while no dictionary is installed", async () => {
       // WHY: the Markdown preview activates the extension for every Markdown file, so this check runs for people who have never opened Jisho. There is nothing to update for them.
       await checkForDictionaryUpdate(context, { manual: false });
@@ -428,6 +458,14 @@ describe("dictionaryUpdate", () => {
       expect(files.has("/storage/jisho-full.db@v1.db")).toBe(false);
       expect(files.has("/storage/jisho.db.part")).toBe(false);
       expect(files.has("/storage/unrelated.txt")).toBe(true);
+    });
+
+    it("leaves a download that is still running alone", async () => {
+      // WHY: a first run opens the panel, which starts the download AND activates the extension, whose sweep runs three seconds later. It deleted the file being written, so a new user's first download failed at the end.
+      files.set("/storage/jisho.db.1234.part", "downloading");
+      written.set("/storage/jisho.db.1234.part", Date.now() - 3000);
+      await sweepDictionaryStorage(context);
+      expect(files.has("/storage/jisho.db.1234.part")).toBe(true);
     });
 
     it("is a no-op when the storage directory has nothing of ours", async () => {
