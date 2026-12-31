@@ -34,6 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     // The console is the only place this is recoverable from during development — the panel has
     // already been replaced by the fallback, so a devtools log is what a contributor reads.
+    // oxlint-disable-next-line no-console -- see above
     console.error("Jisho panel crashed", error, info.componentStack);
   }
 

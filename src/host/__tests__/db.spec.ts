@@ -323,6 +323,51 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     expect(results[0]?.headword).toBe("食べる");
   });
 
+  test.each([
+    ["I", "私"],
+    ["no", "いいえ"],
+    ["son", "息子"],
+    ["take", "撮る"]
+  ])(
+    "leads with a word for %s, not one that is spelled that way in romaji",
+    async (query, word) => {
+      // WHY: 私 was not among the first results for "I", because 胃, 医 and 位 are all "i".
+      const [first] = await dict.search(query);
+      expect(first.headword).toBe(word);
+    }
+  );
+
+  test.each([
+    ["cut", "切る"],
+    ["go", "行く"],
+    ["world", "世界"]
+  ])(
+    "finds the everyday word for %s without its to or the",
+    async (query, word) => {
+      // WHY: JMdict writes "to cut" and "the world", so a plain "cut" gave カット and three nouns, and "world" had no 世界.
+      const results = await dict.search(query, 3);
+      expect(results.map((r) => r.headword)).toContain(word);
+    }
+  );
+
+  test("prefers the everyday word to a loanword of the same meaning", async () => {
+    // WHY: 会社 and カンパニー are both first glossed "company", and the loanword won the tie.
+    const [first] = await dict.search("company");
+    expect(first.headword).toBe("会社");
+  });
+
+  test("still leads with the romaji word when the English is not an everyday word for something else", async () => {
+    // WHY: romaji is how many people type Japanese, so English must not take over every spelling they share.
+    for (const [query, word] of [
+      ["sake", "酒"],
+      ["are", "あれ"],
+      ["made", "まで"]
+    ]) {
+      const [first] = await dict.search(query);
+      expect(first.headword).toBe(word);
+    }
+  });
+
   test("parenthetical gloss clarifications don't block exact matching", async () => {
     // WHY: 水's first gloss is "water (esp. cool or cold)" and 猫's is "cat (esp. the domestic
     // cat...)"; the build indexes a stripped variant so the bare word still matches exactly.

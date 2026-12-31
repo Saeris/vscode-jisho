@@ -46,9 +46,12 @@ interface Manifest {
 const isManifest = (value: unknown): value is Manifest =>
   typeof value === "object" &&
   value !== null &&
-  typeof (value as Record<string, unknown>).name === "string" &&
-  typeof (value as Record<string, unknown>).version === "string" &&
-  typeof (value as Record<string, unknown>).publisher === "string";
+  "name" in value &&
+  typeof value.name === "string" &&
+  "version" in value &&
+  typeof value.version === "string" &&
+  "publisher" in value &&
+  typeof value.publisher === "string";
 
 const parsed: unknown = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8")
@@ -114,10 +117,9 @@ const alreadyPublished = async (version: string): Promise<Set<string>> => {
       }
     );
     if (!response.ok) return new Set();
-    // `unknown`, then read through optional chaining: every hop below is already guarded, so an
+    // Read through optional chaining: every hop below is already guarded, so an
     // unexpected shape yields an empty set rather than throwing inside a release.
-    const body: unknown = await response.json();
-    const gallery = body as GalleryResponse;
+    const gallery: GalleryResponse = await response.json();
     const versions = gallery.results?.[0]?.extensions?.[0]?.versions ?? [];
     return new Set(
       versions
@@ -172,6 +174,12 @@ class PublishError extends Error {
   }
 }
 
+/** What a failed command wrote to one of its streams. */
+const printed = (error: unknown, stream: "stdout" | "stderr"): string => {
+  const text: unknown = Reflect.get(new Object(error), stream);
+  return typeof text === "string" ? text : "";
+};
+
 const run = (cmd: string, args: string[]): string => {
   console.log(`$ ${cmd} ${args.join(" ")}`);
   if (DRY_RUN) return "";
@@ -187,14 +195,12 @@ const run = (cmd: string, args: string[]): string => {
     process.stdout.write(out);
     return out;
   } catch (error) {
-    const e = error as { stdout?: string; stderr?: string };
-    const text = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+    const text = printed(error, "stdout") + printed(error, "stderr");
     process.stdout.write(text);
     throw new PublishError(text);
   }
 };
 
-/** A version the Marketplace already has. Not a failure to recover from — the work is done. */
 /**
  * A rejection that means "this version is already there", from either registry.
  *

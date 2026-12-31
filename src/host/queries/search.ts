@@ -60,6 +60,14 @@ export const byRank = (a: RankKeys, b: RankKeys): number =>
   byFrequency(a.freqRank, b.freqRank) ||
   b.common - a.common;
 
+/**
+ * What an English query adds to a word whose first meaning it is, by the word's JLPT level.
+ *
+ * The words of N5 and N4 are the ones people meet first, so they lead even the words that the query spells in romaji: "I" is 私 before 胃, and "son" is 息子 before 損. N3 only settles a tie, and puts 情報 before インフォメーション.
+ */
+const EVERYDAY_BONUS =
+  "CASE w.jlpt WHEN 5 THEN 28 WHEN 4 THEN 25 WHEN 3 THEN 4 ELSE 0 END";
+
 /** The four correlated lookups a result row needs, as columns on `words`. */
 const RESULT_COLUMNS = `w.id AS id, w.jlpt AS jlpt, w.is_uk AS uk,
     (SELECT text FROM kanji WHERE word_id = w.id ORDER BY position LIMIT 1) AS kanji,
@@ -166,6 +174,8 @@ export const search = async (
   //   - kana spelling: a reading typed exactly most likely means the word normally WRITTEN that
   //     way. する is 為る before 擦る, and はい is "yes" before 肺. Common entries only, because most
   //     short readings have a rare kana-only homophone.
+  //   - everyday word: English is a hint at a word someone knows, so the words learned first lead
+  //     for it. See EVERYDAY_BONUS.
   //   - length penalty (capped): shorter matched terms are closer matches, so 勉強 beats 勉強家.
   //   - breadth penalty (capped): a gloss sharing its sense with many near-synonyms is a weaker
   //     signal. 食べる's first sense is just "to eat"; 喫する's is "to eat, to drink, to smoke,
@@ -181,9 +191,14 @@ export const search = async (
   // Single-character latin queries stay exact-only: an "e%" range spans a huge slice of the
   // index and a 1-letter English prefix search is meaningless anyway.
   const exactOnly = isLatin && needle.length < 2;
-  const where = exactOnly
+  const inRange = exactOnly
     ? `${column} = ?1`
     : `${column} >= ?1 AND ${column} < ?2`;
+  // JMdict writes "to cut" and "the world", so "cut" found every noun and loanword before 切る, and "world" did not find 世界.
+  const isExact = isLatin
+    ? `${column} IN (?1, 'to ' || ?1, 'the ' || ?1)`
+    : `${column} = ?1`;
+  const where = isLatin ? `(${inRange} OR ${isExact})` : inRange;
   const rows = await store.all<{
     word_id: string;
     score: number;
@@ -193,7 +208,7 @@ export const search = async (
     `SELECT st.word_id AS word_id,
             MAX(
               CASE
-                WHEN ${column} = ?1 THEN
+                WHEN ${isExact} THEN
                   CASE kind
                     WHEN 'word' THEN 70
                     WHEN 'char' THEN 40
@@ -210,6 +225,10 @@ export const search = async (
                    AND (w.is_uk = 1 OR NOT EXISTS (SELECT 1 FROM kanji k WHERE k.word_id = w.id))
                   THEN 3 ELSE 0
                 END
+              + CASE
+                  WHEN ${isExact} AND kind = 'gloss' AND st.is_primary = 1 AND st.is_common = 1
+                  THEN ${EVERYDAY_BONUS} ELSE 0
+                END
               - MIN(LENGTH(${column}) - LENGTH(?1), 15)
               - MIN(st.sense_breadth - 1, 6)
             ) AS score,
@@ -221,7 +240,9 @@ export const search = async (
       GROUP BY st.word_id
       ORDER BY ${RANK_ORDER_BY}
       LIMIT ?3`,
-    ...(exactOnly ? [needle, needle, limit] : [needle, `${needle}￿`, limit])
+    needle,
+    exactOnly ? needle : `${needle}￿`,
+    limit
   );
 
   // Deinflection pass: expand a conjugated query (はなします) into candidate dictionary forms

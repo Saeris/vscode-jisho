@@ -156,10 +156,10 @@ const discoverGrammars = (): GrammarIndex => {
  * A fenced code block's delimiter, inside a doc comment.
  *
  * ```` * ```ts ```` and ```` * ``` ```` both match, as does the bare form in a `#`-comment language.
- * The leading comment furniture (`*`, `//`, `#`) is skipped before looking, since a fence inside a
+ * The leading comment furniture (`*`, `//`, `///`, `//!`, `#`) is skipped before looking, since a fence inside a
  * JSDoc block is indented behind it.
  */
-const FENCE = /^\s*(?:[*]|\/\/|#|--)?\s*(?:```|~~~)/u;
+const FENCE = /^\s*(?:[*]|\/\/[/!]?|#|--)?\s*(?:```|~~~)/u;
 
 const isFence = (line: string): boolean => FENCE.test(line);
 
@@ -350,7 +350,7 @@ export class CommentScopes implements vscode.Disposable {
       position.line,
       position.line
     );
-    return (spans ?? []).some(
+    return spans.some(
       (span) =>
         position.character >= span.start && position.character < span.end
     );

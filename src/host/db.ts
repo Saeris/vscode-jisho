@@ -114,7 +114,6 @@ export class Dictionary {
     return this.#radicals.lookupRadicals(selected);
   }
 
-  // Thin delegates so the ~50 call sites below read unchanged; the caching and typing live in
   /**
    * Everything below delegates to `./queries/*`, one module per vertical.
    *

@@ -5,6 +5,7 @@
  * + prefix range scans over `name_search_terms`, never unanchored LIKE) and typed read helpers.
  */
 import { normalizeQuery } from "../shared/japanese";
+import { parseStrings } from "./queries/parse";
 import { DisposableStore, SqliteStore } from "./store";
 import type {
   NameDetailDto,
@@ -12,12 +13,6 @@ import type {
   NameTranslationDto,
   TagDto
 } from "../shared/messages";
-
-/** Parse a JSON-encoded string array from a DB column, tolerating malformed data. */
-const parseStrings = (json: string): string[] => {
-  const value: unknown = JSON.parse(json);
-  return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
-};
 
 export class NamesDictionary {
   #store: SqliteStore;
