@@ -38,6 +38,8 @@ const names = vi.hoisted(() => ({
   available: false,
   offered: true,
   found: [] as NameResultDto[],
+  /** Whether the names search never answers. */
+  pending: false,
   searches: 0,
   installs: 0,
   declines: 0
@@ -102,8 +104,9 @@ vi.mock("../../queries", () => ({
   }),
   namesQuery: (query: string) => ({
     queryKey: ["names", query],
-    queryFn: () => {
+    queryFn: async () => {
       names.searches++;
+      if (names.pending) await new Promise<never>(() => {});
       return names.found;
     },
     enabled: query.trim().length > 0
@@ -271,7 +274,12 @@ describe("search results keyboard hand-off", () => {
 describe("what an empty search says", () => {
   afterEach(() => {
     results.current = null;
-    Object.assign(names, { available: false, found: [], searches: 0 });
+    Object.assign(names, {
+      available: false,
+      found: [],
+      pending: false,
+      searches: 0
+    });
   });
 
   it("does not say there is nothing above a list of names", async () => {
@@ -290,6 +298,16 @@ describe("what an empty search says", () => {
     renderView({ query: "田中" });
     await screen.findByText("Tanaka");
     expect(screen.queryByText(/No results/u)).toBeNull();
+  });
+
+  it("waits for the names only when there is nothing else to show", async () => {
+    // WHY: names are the slower search. "Searching…" above words that are already there says they are not the answer, and moves them when it goes.
+    names.available = true;
+    names.pending = true;
+    renderView();
+    await resultRows();
+    await vi.waitFor(() => expect(names.searches).toBeGreaterThan(0));
+    expect(screen.queryByText("Searching…")).toBeNull();
   });
 
   it("says when no word has all the tags", async () => {

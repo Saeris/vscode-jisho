@@ -324,10 +324,9 @@ export const SearchResults = ({
       : words.filter((w) => w.id !== fullMatch.id);
 
   // Names arrive after the words, and a name can be the only match: 田中さん's search is not empty while they are on their way.
+  const found = words.length + kanji.length + nameResults.length;
   const count =
-    data && !namesLoading
-      ? words.length + kanji.length + nameResults.length
-      : undefined;
+    data === undefined || (found === 0 && namesLoading) ? undefined : found;
 
   // Keyboard hand-off between the search input and the results list (BACKLOG #12): ↓ from the
   // input focuses the first result option; ↑ at the top of the list or Esc returns to the input.
