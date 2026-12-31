@@ -192,7 +192,7 @@ const SenseList = ({ word }: { word: WordDetailDto }): React.ReactElement => (
       const label = senseLabel(sense);
       const changed = i === 0 || label !== senseLabel(word.senses[i - 1]);
       return (
-        <div key={i} className={styles.senseRun}>
+        <div key={i}>
           {changed ? (
             <TagPills pos={sense.partOfSpeech} usage={sense.misc} />
           ) : null}

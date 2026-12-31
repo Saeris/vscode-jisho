@@ -26,7 +26,7 @@ media/**
 **/*.ts
 !dist/**/*.d.ts
 vite.config.*
-tsconfig.json
+tsconfig*.json
 yarn.lock
 # Contributor-facing docs. vsce excludes CONTRIBUTING.md by default, but the intent is stated here
 # so it does not depend on that. THIRD_PARTY_NOTICES.md deliberately DOES ship — several of the

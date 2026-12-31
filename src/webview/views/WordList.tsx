@@ -346,11 +346,7 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
               >
                 {order === "gojuon"
                   ? sections.map((section) => (
-                      <ListBoxSection
-                        key={section.row}
-                        id={section.row}
-                        className={styles.section}
-                      >
+                      <ListBoxSection key={section.row} id={section.row}>
                         <Header
                           className={styles.sectionHeader}
                           data-row={section.row}

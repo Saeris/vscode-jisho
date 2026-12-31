@@ -1,0 +1,7 @@
+{
+  // Checks class names against the CSS modules they come from: `vp run check:css`. A misspelled one is `undefined` at runtime, and nothing else reports it.
+  //
+  // Apart from tsconfig.json because a content mapper needs `--runExternalCode`, and `vp check` cannot pass it yet (https://github.com/voidzero-dev/vite-plus/issues/3476). When it can, move `contentMappers` there and delete this file, and editors get the names too.
+  "extends": "./tsconfig.json",
+  "contentMappers": [{ "package": "css-modules-content-mapper" }]
+}
