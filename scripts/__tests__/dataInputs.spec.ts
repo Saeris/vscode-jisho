@@ -21,7 +21,11 @@ const modulesOf = (path: string, seen = new Set<string>()): Set<string> => {
   return seen;
 };
 
-const inputs = [...modulesOf("scripts/build-data.ts")];
+const inputs = [
+  ...modulesOf("scripts/build-data.ts"),
+  // Which Lindera splits the example sentences. The build does not import it.
+  "scripts/lindera-dict.ts"
+];
 
 describe("the workflows that build the dictionary", () => {
   it("finds the modules of the build", () => {

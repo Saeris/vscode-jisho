@@ -107,9 +107,9 @@ IPADIC misses some slang (きもい, うざい, エモい), which the lattice ot
 
 ### Regenerating the tokenizer binary
 
-This is rare and needs Rust. The binary is not built here — the prebuilt `lindera-nodejs` is consumed from npm. Only a _custom_ build (a WASM build for a future web extension, say) would bring Rust and `wasm-pack` into the toolchain; the investigation and recipe are in [docs/specs/14](./docs/specs/14-custom-lindera-wasm.md).
+This is rare and needs Rust. The binary is not built here — the prebuilt `lindera` is consumed from npm. Only a _custom_ build (a WASM build for a future web extension, say) would bring Rust and `wasm-pack` into the toolchain; the investigation and recipe are in [docs/specs/14](./docs/specs/14-custom-lindera-wasm.md).
 
-The dictionary version is **pinned** to the `lindera-nodejs` package version, because the compiled format is version-locked. Bump both together.
+The dictionary version is **pinned** to the `lindera` package version, because the compiled format is version-locked. Bump both together.
 
 ## Stroke-order data
 

@@ -4,6 +4,9 @@ import { contentSegmentCount, segment } from "../tokenizer";
 const surfacesOf = async (text: string): Promise<string[]> =>
   (await segment(text)).map((s) => s.surface);
 
+const readingOf = async (text: string): Promise<string> =>
+  (await segment(text)).map((s) => s.reading).join("");
+
 // These run against the real Lindera WASM (loaded synchronously at require in the node env).
 describe("tokenizer.segment", () => {
   it("segments a multi-word sentence into content units and particles", async () => {
@@ -62,5 +65,21 @@ describe("tokenizer.segment", () => {
     expect(
       contentSegmentCount(await segment("日本語を勉強します"))
     ).toBeGreaterThan(1);
+  });
+
+  it("does not join する to the punctuation before it", async () => {
+    // WHY: すると after a full stop became one unit with it, 。する, so the hover on すると explained a full stop.
+    const surfaces = (await segment("黙っていた。すると、怒りだした。")).map(
+      (s) => s.surface
+    );
+    expect(surfaces.filter((s) => s.length > 1 && s.includes("。"))).toEqual(
+      []
+    );
+  });
+
+  it("reads common words the usual way", async () => {
+    // WHY: Lindera 5 took the last of two equally likely readings, so Add Furigana wrote すけよう over 助けよう and せわしい over 忙しい.
+    await expect(readingOf("助けよう")).resolves.toBe("タスケヨウ");
+    await expect(readingOf("忙しければ")).resolves.toBe("イソガシケレバ");
   });
 });

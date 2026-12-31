@@ -3,15 +3,15 @@
  *
  * Run occasionally, not per-build:  vp run build:tokenizer-dict
  *
- * `lindera-nodejs` loads the dictionary from a directory at runtime (it is NOT embedded in the
+ * `lindera` loads the dictionary from a directory at runtime (it is NOT embedded in the
  * native addon). We ship the compiled dictionary that Lindera publishes as a GitHub Release asset,
  * bundled into the .vsix (see .vscodeignore, docs/specs/14). This downloads the pinned release,
  * extracts the 8 dictionary files, and writes them where the extension and the tests expect them.
  *
  * The directory is gitignored (like the DB assets) — it's a provisioned build artifact, not source.
- * The version is PINNED to the `lindera-nodejs` package version: the serialized dictionary format is
+ * The version is PINNED to the `lindera` package version: the serialized dictionary format is
  * version-locked to the lindera core that compiled it (loading a mismatched dict throws
- * `InvalidAutomatonError`), so this MUST match the `lindera-nodejs` dependency in package.json.
+ * `InvalidAutomatonError`), so this MUST match the `lindera` dependency in package.json.
  */
 import {
   copyFileSync,
@@ -23,7 +23,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
-import { DICTIONARY_FILES, linderaVersion } from "./lindera-dict.ts";
+import { verifyDownload } from "./checksum.ts";
+import {
+  DICTIONARY_FILES,
+  LINDERA_DOWNLOADS,
+  linderaVersion
+} from "./lindera-dict.ts";
 
 const root = join(import.meta.dirname, "..");
 const OUT_DIR = join(root, "assets", "lindera-ipadic");
@@ -47,6 +52,7 @@ const main = async (): Promise<void> => {
     );
   }
   const zipped = new Uint8Array(await res.arrayBuffer());
+  verifyDownload(DICT_URL, zipped, LINDERA_DOWNLOADS.dictionary);
   console.log(
     `  downloaded ${(zipped.length / 1e6).toFixed(1)} MB, extracting…`
   );

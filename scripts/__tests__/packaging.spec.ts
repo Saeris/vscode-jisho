@@ -40,7 +40,7 @@ const ALLOWED_EXTERNAL = [
   // Provided by the extension host itself; never on disk.
   "vscode",
   // Loads a platform-specific .node addon BY PACKAGE NAME, so it cannot be bundled.
-  /^lindera-nodejs/
+  /^lindera(?:-|$)/
 ];
 
 const isBuiltin = (id: string): boolean =>
@@ -177,5 +177,19 @@ describe("tokenizer dictionary", () => {
   it("is ready to ship, by the packager's own check", async () => {
     const { dictionaryProblems } = await import("../lindera-dict.ts");
     expect(dictionaryProblems(root)).toEqual([]);
+  });
+
+  it("has a checksum for everything a release downloads", async () => {
+    // WHY: a Lindera upgrade that leaves the old checksums would fail in the Publish job, after the merge. The dictionary's is checked when CI provisions it, but the other platforms' addons are downloaded only there.
+    const { LINDERA_DOWNLOADS, linderaVersion } =
+      await import("../lindera-dict.ts");
+    const manifest: { optionalDependencies: Record<string, string> } =
+      JSON.parse(
+        readFileSync(join(root, "node_modules/lindera/package.json"), "utf8")
+      );
+    expect(LINDERA_DOWNLOADS.version).toBe(linderaVersion(root));
+    expect(Object.keys(LINDERA_DOWNLOADS.packages).toSorted()).toEqual(
+      Object.keys(manifest.optionalDependencies).toSorted()
+    );
   });
 });

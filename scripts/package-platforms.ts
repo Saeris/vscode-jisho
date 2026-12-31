@@ -1,7 +1,7 @@
 /**
  * Build one platform-specific .vsix per supported target, all from a single machine.
  *
- * Each .vsix must contain exactly its target's native binary: the `lindera-nodejs` tokenizer addon
+ * Each .vsix must contain exactly its target's native binary: the `lindera` tokenizer addon
  * (~5MB). It ships as prebuilt per-platform npm packages, so no native toolchain is needed: for each
  * target this script fetches the matching package tarball from the npm registry, swaps it into
  * node_modules/ (removing the other platforms'), and runs `vsce package --no-yarn --target <t>`.
@@ -28,7 +28,8 @@ import {
 } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
-import { dictionaryProblems } from "./lindera-dict.ts";
+import { verifyDownload } from "./checksum.ts";
+import { dictionaryProblems, LINDERA_DOWNLOADS } from "./lindera-dict.ts";
 
 const root = join(import.meta.dirname, "..");
 const MODULES_DIR = join(root, "node_modules");
@@ -51,7 +52,7 @@ interface NativeDep {
 }
 
 // vsce --target list. The tokenizer is now the ONLY native dependency — the database is Node's
-// built-in `node:sqlite` — so this is exactly what lindera-nodejs ships. That is what restored
+// built-in `node:sqlite` — so this is exactly what lindera ships. That is what restored
 // darwin-x64 (Intel Mac) and win32-arm64: the old list was capped at four targets because
 // @tursodatabase had no build for either.
 const TARGETS = [
@@ -65,18 +66,18 @@ const TARGETS = [
 
 const NATIVE_DEPS: readonly NativeDep[] = [
   {
-    name: "lindera-nodejs",
+    name: "lindera",
     dir: MODULES_DIR,
     registry: (pkg, version) =>
       `https://registry.npmjs.org/${pkg}/-/${pkg}-${version}.tgz`,
-    versionPkg: join(MODULES_DIR, "lindera-nodejs", "package.json"),
+    versionPkg: join(MODULES_DIR, "lindera", "package.json"),
     pkgFor: {
-      "win32-x64": "lindera-nodejs-win32-x64-msvc",
-      "win32-arm64": "lindera-nodejs-win32-arm64-msvc",
-      "darwin-x64": "lindera-nodejs-darwin-x64",
-      "darwin-arm64": "lindera-nodejs-darwin-arm64",
-      "linux-x64": "lindera-nodejs-linux-x64-gnu",
-      "linux-arm64": "lindera-nodejs-linux-arm64-gnu"
+      "win32-x64": "lindera-win32-x64-msvc",
+      "win32-arm64": "lindera-win32-arm64-msvc",
+      "darwin-x64": "lindera-darwin-x64",
+      "darwin-arm64": "lindera-darwin-arm64",
+      "linux-x64": "lindera-linux-x64-gnu",
+      "linux-arm64": "lindera-linux-arm64-gnu"
     }
   }
 ];
@@ -131,7 +132,9 @@ const fetchPlatformPackage = async (
   console.log(`  fetching ${pkg}@${version}…`);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
-  untarTo(dest, new Uint8Array(await res.arrayBuffer()));
+  const tarball = new Uint8Array(await res.arrayBuffer());
+  verifyDownload(url, tarball, LINDERA_DOWNLOADS.packages[pkg]);
+  untarTo(dest, tarball);
 };
 
 /**

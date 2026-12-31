@@ -39,7 +39,29 @@ export const DICTIONARY_FILES = [
 ] as const;
 
 /**
- * The `lindera-nodejs` version from package.json, which the dictionary must match.
+ * The files that a release downloads and ships, as published for `version`: the dictionary, and the native addon of every platform. An upgrade changes all of them together.
+ */
+export const LINDERA_DOWNLOADS = {
+  version: "7.4.3",
+  dictionary: "sha256-ZF9xGz5fF96ugU/+ZKy9szO3MBIuXBeC1h2cIO7MvDA=",
+  packages: {
+    "lindera-win32-x64-msvc":
+      "sha512-cqUuqvkrLdPFiBg8KcexR7QzC5cD+SLGnsyJjBSAzylsoXYCUQ7cZiVYlqWfOl3DelZY8RBWAZRwXvUbMD0R8Q==",
+    "lindera-win32-arm64-msvc":
+      "sha512-FIIB4yFLDuproZh56P3GkI5OFFImaIBZWtg8OTji7DMIwivJBfsqZpA24NGZDNE3CTscrarstOXZUbNhyas56Q==",
+    "lindera-darwin-x64":
+      "sha512-h0QDmYtW42WtQjCAswBeH/CQvu19tZslwBZstdvzEieK+LiyDPo4J9Y5o1sZhK0yzOuHtJvPZ7wVMJMBUAlOgg==",
+    "lindera-darwin-arm64":
+      "sha512-7P/E0ACiCSEHiLOJKwjz5B+QvDHqGueJeQ1nMRZTsEpJJRhOTXcRBdL/3nno5enWadEAq9YcSKGCBLNKlAe2gg==",
+    "lindera-linux-x64-gnu":
+      "sha512-wiQOxFr+RSmyRiEZQAr9iLBiwPn0wmJpcCTZnTRdBSk8DDdwPMhvsk3iIM9g9iL4PJBT/DdvePsUt+/HRP4LUQ==",
+    "lindera-linux-arm64-gnu":
+      "sha512-G5wP0sfbGRsD3DkuAFVdexhB0EiXyZWndEUdtEbjKa4sSZOzeo4/v8crzcrG9xcLswh7a/9jOz/ao9z08IrFeg=="
+  } as Readonly<Record<string, string | undefined>>
+};
+
+/**
+ * The `lindera` version from package.json, which the dictionary must match.
  *
  * The serialized format is version-locked to the Lindera core that compiled it, so a dictionary from
  * another release fails to load ("format version 1, but this build of Lindera reads format version
@@ -55,11 +77,11 @@ export const linderaVersion = (root: string): string => {
     "dependencies" in manifest &&
     typeof manifest.dependencies === "object" &&
     manifest.dependencies !== null &&
-    "lindera-nodejs" in manifest.dependencies
-      ? manifest.dependencies["lindera-nodejs"]
+    "lindera" in manifest.dependencies
+      ? manifest.dependencies["lindera"]
       : undefined;
   if (typeof range !== "string") {
-    throw new TypeError("package.json has no `lindera-nodejs` dependency.");
+    throw new TypeError("package.json has no `lindera` dependency.");
   }
   return range.replace(/^[\^~]/u, "");
 };
@@ -84,7 +106,7 @@ export const dictionaryProblems = (root: string): string[] => {
     : undefined;
   if (have !== want) {
     problems.push(
-      `built for lindera ${have ?? "(unknown)"}, but lindera-nodejs is ${want}`
+      `built for lindera ${have ?? "(unknown)"}, but lindera is ${want}`
     );
   }
   return problems;

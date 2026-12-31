@@ -3580,72 +3580,72 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lindera-nodejs-darwin-arm64@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-darwin-arm64@npm:5.3.0"
+"lindera-darwin-arm64@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-darwin-arm64@npm:7.4.3"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"lindera-nodejs-darwin-x64@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-darwin-x64@npm:5.3.0"
+"lindera-darwin-x64@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-darwin-x64@npm:7.4.3"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"lindera-nodejs-linux-arm64-gnu@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-linux-arm64-gnu@npm:5.3.0"
+"lindera-linux-arm64-gnu@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-linux-arm64-gnu@npm:7.4.3"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"lindera-nodejs-linux-x64-gnu@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-linux-x64-gnu@npm:5.3.0"
+"lindera-linux-x64-gnu@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-linux-x64-gnu@npm:7.4.3"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"lindera-nodejs-win32-arm64-msvc@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-win32-arm64-msvc@npm:5.3.0"
+"lindera-win32-arm64-msvc@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-win32-arm64-msvc@npm:7.4.3"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"lindera-nodejs-win32-x64-msvc@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs-win32-x64-msvc@npm:5.3.0"
+"lindera-win32-x64-msvc@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera-win32-x64-msvc@npm:7.4.3"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"lindera-nodejs@npm:5.3.0":
-  version: 5.3.0
-  resolution: "lindera-nodejs@npm:5.3.0"
+"lindera@npm:7.4.3":
+  version: 7.4.3
+  resolution: "lindera@npm:7.4.3"
   dependencies:
-    lindera-nodejs-darwin-arm64: "npm:5.3.0"
-    lindera-nodejs-darwin-x64: "npm:5.3.0"
-    lindera-nodejs-linux-arm64-gnu: "npm:5.3.0"
-    lindera-nodejs-linux-x64-gnu: "npm:5.3.0"
-    lindera-nodejs-win32-arm64-msvc: "npm:5.3.0"
-    lindera-nodejs-win32-x64-msvc: "npm:5.3.0"
+    lindera-darwin-arm64: "npm:7.4.3"
+    lindera-darwin-x64: "npm:7.4.3"
+    lindera-linux-arm64-gnu: "npm:7.4.3"
+    lindera-linux-x64-gnu: "npm:7.4.3"
+    lindera-win32-arm64-msvc: "npm:7.4.3"
+    lindera-win32-x64-msvc: "npm:7.4.3"
   dependenciesMeta:
-    lindera-nodejs-darwin-arm64:
+    lindera-darwin-arm64:
       optional: true
-    lindera-nodejs-darwin-x64:
+    lindera-darwin-x64:
       optional: true
-    lindera-nodejs-linux-arm64-gnu:
+    lindera-linux-arm64-gnu:
       optional: true
-    lindera-nodejs-linux-x64-gnu:
+    lindera-linux-x64-gnu:
       optional: true
-    lindera-nodejs-win32-arm64-msvc:
+    lindera-win32-arm64-msvc:
       optional: true
-    lindera-nodejs-win32-x64-msvc:
+    lindera-win32-x64-msvc:
       optional: true
-  checksum: 10/71a143e2a64756ed4d829c70b761f5e522b6645807c8b891e44789e5616e08265c66589a60875e64a4deae1b8f19597301ee3980477b1f19a1aa4441e59eb4fa
+  checksum: 10/935b9141b7731dd25caa7b02d1a07309335c5aad411df1cfca10d327e7b65049b6565e894a4a51fd37d47fdd6c70209b900e695c86ddc8a3714f0031b07334f4
   languageName: node
   linkType: hard
 
@@ -5556,7 +5556,7 @@ __metadata:
     css-modules-content-mapper: "npm:^1.0.1"
     deoptkit: "npm:^0.3.1"
     fflate: "npm:^0.8.4"
-    lindera-nodejs: "npm:5.3.0"
+    lindera: "npm:7.4.3"
     ovsx: "npm:1.5.0"
     perfect-freehand: "npm:^1.2.3"
     playwright: "npm:^1.66.1"

@@ -410,7 +410,7 @@ export class JishoViewProvider
     // opening the sidebar is the signal that someone actually intends to search.
     //
     // The cost that justified this scheduling has largely gone. Measured 2026-07-29 the build is
-    // ~27ms, not the 197ms recorded when it was a WASM call — the native lindera-nodejs binding is
+    // ~27ms, not the 197ms recorded when it was a WASM call — the native lindera binding is
     // ~7x cheaper, and a cold `segment()` with no warm at all costs 24ms. So the elaborate part of
     // this (a deferred timer, tied to sidebar reveal) is now over-engineered for what it defers.
     // Left in place because it is harmless and correct; simplify it deliberately, not incidentally.
