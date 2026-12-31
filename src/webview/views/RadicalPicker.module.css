@@ -29,14 +29,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   margin-bottom: 4px;
 }
 
 .strokeLabel {
   flex: 0 0 1.5em;
   color: var(--jisho-muted);
-  font-size: 0.75em;
+  font-size: var(--jisho-text-caption);
   text-align: right;
   margin-right: 4px;
 }
@@ -75,56 +75,13 @@
   flex: 1 1 45%;
   overflow-y: auto;
   padding: var(--jisho-gap);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
-  gap: 4px;
-  align-content: start;
-  justify-items: center;
 }
 
 .hint {
-  color: var(--jisho-muted);
   margin: 0;
-  /* The hint shares the matches grid, so without this it would be squeezed into a single 4.5em
-     column instead of reading across the panel. */
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
-/* Tiles, matching the Similar kanji grid on the detail page: character over a one-word meaning.
-   A bare-character grid reads as a wall of glyphs the user has to open one by one. */
-.match {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: 4.5em;
-  padding: 6px 4px;
-  background: transparent;
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: var(--jisho-fg);
-  cursor: pointer;
-  text-align: center;
-}
-
-.matchLiteral {
-  font-size: 1.6em;
-  line-height: 1;
-}
-
-.matchMeaning {
-  font-size: 0.72em;
-  line-height: 1.15;
   color: var(--jisho-muted);
-  /* Clamp to two lines so a long first-meaning can't distort the tile grid. */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.match:hover {
-  border-color: var(--jisho-focus);
+.error {
+  padding-inline: var(--jisho-gap);
 }

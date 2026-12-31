@@ -1,0 +1,89 @@
+/* Stacked layout: a top line (headword, reading, markers) with the gloss beneath. Stacking keeps rows readable at any sidebar width. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px var(--jisho-gap);
+  border-bottom: 1px solid var(--jisho-border);
+  cursor: pointer;
+}
+
+.row[data-focused],
+.row[data-hovered] {
+  background: var(--jisho-hover-bg);
+}
+
+.row[data-selected] {
+  background: var(--jisho-active-bg);
+  color: var(--jisho-active-fg);
+}
+
+.row[data-focus-visible] {
+  outline: 1px solid var(--jisho-focus);
+  outline-offset: -1px;
+}
+
+/* The same row as a button: only the browser's own button look goes. */
+.link {
+  width: 100%;
+  background: transparent;
+  border-width: 0 0 1px;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+/* Wraps between the headword, the reading and the markers. A word is broken only when it is wider than the row by itself. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.headword {
+  font-size: var(--jisho-text-title);
+  font-weight: 600;
+}
+
+/* The entry for the WHOLE query, above the "Partial matches" it is broken into. The size alone says it is the answer; the labelled list under it says what the rest are. */
+.row[data-full-match] .headword {
+  font-size: var(--jisho-text-headword);
+}
+
+.reading,
+.gloss {
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-small);
+}
+
+.gloss,
+.meaning {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What kind of name it is (surname, place). */
+.note {
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-caption);
+}
+
+/* A kanji row: the character on the left, meaning and readings on the right. */
+.kanji {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.literal {
+  font-size: var(--jisho-text-glyph);
+  line-height: 1;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

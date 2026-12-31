@@ -79,7 +79,7 @@ export const openIssueReport = async (
   if (overBudget) {
     await vscode.env.clipboard.writeText(issueBody(report));
     void vscode.window.showInformationMessage(
-      "The report was too long to prefill. It has been copied to your clipboard — paste it into the issue."
+      "The report was too long to prefill. It has been copied to your clipboard. Paste it into the issue."
     );
   }
   await openUrl(url);

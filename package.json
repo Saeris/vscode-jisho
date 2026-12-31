@@ -297,6 +297,7 @@
     "@varlock/bumpy": "^1.19.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/browser-playwright": "catalog:",
+    "@vscode/codicons": "0.0.45",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "4.1.1",
     "css-modules-content-mapper": "^1.0.1",
@@ -329,7 +330,6 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.10",
     "@xstate/react": "^6.1.0",
-    "class-variance-authority": "^0.7.1",
     "lindera": "7.4.3",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",

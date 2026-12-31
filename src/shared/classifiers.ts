@@ -429,7 +429,7 @@ export const KANJI_LIST_GROUPS: readonly KanjiListGroup[] = [
     id: "jlpt",
     label: "JLPT level",
     // Two things a user comparing us against another resource will otherwise read as our error.
-    note: "Counts are per level, not cumulative — other sites often quote a running total. 172 jōyō kanji (分, 的, and most prefecture names) carry no level at all.",
+    note: "Counts are per level, not cumulative. Other sites often quote a running total. 172 jōyō kanji (分, 的, and most prefecture names) carry no level at all.",
     lists: [
       { id: "kanji-jlpt-n5", label: "N5" },
       { id: "kanji-jlpt-n4", label: "N4" },

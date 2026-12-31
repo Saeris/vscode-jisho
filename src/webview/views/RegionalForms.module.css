@@ -1,66 +1,21 @@
 /* The Regional forms view (spec 22, phase 3). */
 
-.title {
-  font-size: 1.1em;
-  margin: 0 0 12px;
-}
-
-.title span[lang="ja"] {
-  font-size: 1.4em;
-  vertical-align: middle;
-}
-
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-block-end: 12px;
 }
 
-.toggle {
-  display: flex;
-  gap: 4px;
-}
-
-.toggleButton {
-  padding: 5px 10px;
-  background: transparent;
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .toggleButton[data-hovered] {
-    background: var(--jisho-hover-bg);
-  }
-}
-
-.toggleButton[data-pressed] {
-  background: var(--jisho-hover-bg);
-}
-
-.toggleButton[data-selected] {
-  background: var(--jisho-input-bg);
-  border-color: var(--jisho-focus);
-}
-
-.toggleButton[data-focus-visible] {
-  outline: 1px solid var(--jisho-focus);
-  outline-offset: -1px;
-}
-
 .group + .group {
-  margin-block-start: 20px;
+  margin-block-start: 16px;
   padding-block-start: 12px;
   border-block-start: 1px solid var(--jisho-border);
 }
 
 .groupTitle {
   margin: 0 0 4px;
-  font-size: 1.4em;
+  font-size: var(--jisho-text-headword);
   font-weight: 600;
 }
 
@@ -83,7 +38,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 4px;
+  padding: 8px 0;
   border-block-end: 1px solid var(--jisho-border);
 }
 
@@ -102,7 +57,7 @@
 
 .facts {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-inline-size: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -118,14 +73,14 @@
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 10px 0 0;
+  gap: 4px 16px;
+  margin: 12px 0 0;
 }
 
 .link {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
 }
 
 .link a {
@@ -134,23 +89,18 @@
 
 /* A pronunciation line per region (spec 22, phase 5); each rank names its corpus. */
 .subheading {
-  margin: 14px 0 6px;
-  font-size: 0.85em;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--jisho-muted);
+  margin-block-start: 16px;
 }
 
 .usage {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
 }
 
 .usageRow {
   display: grid;
-  gap: 1px;
+  gap: 2px;
 }
 
 .usageRow dd {
@@ -161,14 +111,13 @@
 /* Details: how the forms relate across languages, then one entry per language, each with its
    pronunciation and frequency, meaning and etymology. */
 .language {
-  margin: 14px 0 2px;
-  font-size: 1em;
+  margin: 16px 0 4px;
   font-weight: 600;
 }
 
 .part {
   margin: 8px 0 4px;
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   font-weight: 600;
   color: var(--jisho-muted);
 }
@@ -181,7 +130,7 @@
    and text set against its edge read as running off the view (reported). */
 .note {
   margin: 0 0 8px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-inline-start: 2px solid var(--jisho-border);
 }
 
@@ -206,19 +155,19 @@
 }
 
 .note p {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 /* The page's own lists: 商's six shapes are numbered, a list of cognates is not. */
 .noteList {
   display: grid;
-  gap: 3px;
-  margin: 0 0 6px;
+  gap: 4px;
+  margin: 0 0 8px;
   padding-inline-start: 20px;
 }
 
 .noteList .noteList {
-  margin-block: 3px 0;
+  margin-block: 4px 0;
 }
 
 /* The sense a passage goes on to discuss (侯: "target" > "prince, marquis"). */
@@ -233,8 +182,8 @@
 /* The Chinese meanings: numbered, as Wiktionary numbers them. */
 .meanings {
   display: grid;
-  gap: 3px;
-  margin: 0 0 6px;
+  gap: 4px;
+  margin: 0 0 8px;
   padding-inline-start: 22px;
 }
 
@@ -245,10 +194,10 @@
 
 .noteChar {
   color: var(--jisho-fg);
-  font-size: 1.15em;
+  font-size: var(--jisho-text-title);
 }
 
 .credit {
   margin: 0;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }

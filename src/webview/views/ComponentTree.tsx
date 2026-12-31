@@ -3,6 +3,7 @@ import { Button } from "react-aria-components";
 import type { ComponentTreeDto } from "../../shared/messages";
 import { componentTreeQuery } from "../queries";
 import { DetailView } from "../components/DetailView";
+import heading from "../components/Heading.module.css";
 import styles from "./ComponentTree.module.css";
 
 interface ComponentTreeProps {
@@ -69,7 +70,7 @@ export const ComponentTree = ({
     query={useQuery(componentTreeQuery(literal))}
     empty="No component breakdown for this kanji."
     above={
-      <h1 className={styles.title}>
+      <h1 className={heading.title}>
         <span lang="ja">{literal}</span> component tree
       </h1>
     }

@@ -89,6 +89,11 @@ The direction guides drawn over each stroke (numbered start markers and dashed a
 **[Noto Sans CJK](https://github.com/notofonts/noto-cjk)** — the region fonts that draw how China, Hong Kong, Taiwan and Japan each write a character.
 © 2014-2021 Adobe, used under the [SIL Open Font License 1.1](#sil-open-font-license-11), reproduced in full below. The extension ships subsets of the SC, HK, TC and JP versions, renamed "Jisho Sans SC", "Jisho Sans HK", "Jisho Sans TC" and "Jisho Sans JP" because a modified version should not present itself as the original. Each file keeps the font's copyright and licence records. Noto is a trademark of Google LLC.
 
+## Icons
+
+**[Codicons](https://github.com/microsoft/vscode-codicons)**: VS Code's own icons, used unchanged for the panel's buttons.
+© Microsoft Corporation, [CC BY 4.0](https://github.com/microsoft/vscode-codicons/blob/main/LICENSE).
+
 ## Code
 
 **[KanjiCanvas](http://github.com/asdfjkl/kanjicanvas)** — handwriting recognition.

@@ -5,6 +5,7 @@ import {
   SliderThumb,
   SliderTrack
 } from "react-aria-components";
+import { Icon } from "./Icon";
 import styles from "./StrokePlayer.module.css";
 import { MS_PER_STROKE, useStrokeClock } from "../useStrokeClock";
 
@@ -82,14 +83,16 @@ export const StrokePlayer = ({
           aria-label={playing ? "Pause animation" : "Play animation"}
           onPress={togglePlay}
         >
-          {playing ? "⏸ Pause" : "▶ Play"}
+          <Icon name={playing ? "debug-pause" : "play"} />
+          {playing ? "Pause" : "Play"}
         </Button>
         <Button
           className={styles.control}
           aria-label="Restart animation"
           onPress={replay}
         >
-          ↺ Replay
+          <Icon name="debug-restart" />
+          Replay
         </Button>
       </div>
 

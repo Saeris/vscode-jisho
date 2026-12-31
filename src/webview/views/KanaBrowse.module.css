@@ -1,53 +1,11 @@
 /* The Kana tab (#55 step 3): the gojūon chart, one section per grid. */
 
-.body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--jisho-gap);
-}
-
 .toggle {
-  display: flex;
-  gap: 4px;
-  margin: 0 0 12px;
-}
-
-.toggleButton {
-  flex: 1;
-  padding: 5px 8px;
-  background: transparent;
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.toggleButton[data-hovered] {
-  background: var(--jisho-hover-bg);
-}
-
-.toggleButton[data-selected] {
-  background: var(--jisho-input-bg);
-  border-color: var(--jisho-focus);
-}
-
-.toggleButton[data-focus-visible] {
-  outline: 1px solid var(--jisho-focus);
-  outline-offset: -1px;
+  margin-bottom: 16px;
 }
 
 .section {
   margin-bottom: 16px;
-}
-
-.sectionTitle {
-  font-size: 0.8em;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--jisho-muted);
-  margin: 0 0 6px;
 }
 
 /*
@@ -60,7 +18,7 @@
  */
 .grid {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   outline: none;
 }
 
@@ -69,9 +27,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 6px 2px;
-  border: 1px solid transparent;
+  gap: 2px;
+  padding: 8px 2px;
   border-radius: var(--jisho-radius);
   cursor: pointer;
 }
@@ -79,7 +36,6 @@
 .cell[data-focused],
 .cell[data-hovered] {
   background: var(--jisho-hover-bg);
-  border-color: var(--jisho-border);
 }
 
 /*
@@ -101,7 +57,6 @@
 /* A disabled cell still reads as content, so only the affordance goes — no hover highlight. */
 .cell[data-disabled][data-hovered] {
   background: transparent;
-  border-color: transparent;
 }
 
 .cell[data-focus-visible] {
@@ -112,11 +67,11 @@
 /* The kana is the cell's identity, so it gets the size; `line-height: 1` keeps the cell tight
    around it, matching the kanji grid. */
 .kana {
-  font-size: 1.6em;
+  font-size: var(--jisho-text-glyph);
   line-height: 1;
 }
 
 .romaji {
-  font-size: 0.7em;
+  font-size: var(--jisho-text-caption);
   color: var(--jisho-muted);
 }

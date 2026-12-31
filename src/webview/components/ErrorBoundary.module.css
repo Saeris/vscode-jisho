@@ -10,14 +10,14 @@
 
 .heading {
   margin: 0;
-  font-size: 1.1em;
+  font-size: var(--jisho-text-title);
   font-weight: 600;
 }
 
 .body {
   margin: 0;
   color: var(--jisho-muted);
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 .actions {
@@ -32,7 +32,7 @@
   border-radius: var(--jisho-radius);
   border: 1px solid var(--jisho-border);
   font: inherit;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
   cursor: pointer;
 }
 
@@ -64,6 +64,6 @@
   margin: 0;
   color: var(--jisho-muted);
   font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 0.8em;
+  font-size: var(--jisho-text-small);
   overflow-wrap: anywhere;
 }

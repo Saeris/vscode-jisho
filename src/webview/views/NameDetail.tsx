@@ -36,7 +36,7 @@ const NameBody = ({ name }: { name: NameDetailDto }): React.ReactElement => {
           <li key={i} className={styles.translation}>
             <div className={styles.types}>
               {t.types.map((type) => (
-                <Badge key={type.code} kind="misc" title={type.description}>
+                <Badge key={type.code} title={type.description}>
                   {type.description}
                 </Badge>
               ))}

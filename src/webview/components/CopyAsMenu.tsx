@@ -8,6 +8,7 @@ import {
 import { toRomaji } from "wanakana";
 import { toRubyHtml, toRubyMarkdown } from "../../shared/ruby";
 import { useCopyStatus } from "./useCopyStatus";
+import { Icon } from "./Icon";
 import styles from "./CopyButton.module.css";
 import menuStyles from "./CopyAsMenu.module.css";
 
@@ -83,7 +84,7 @@ export const CopyAsMenu = ({
         aria-label={`Copy ${headword} as…`}
         data-status={status}
       >
-        <span aria-hidden="true">⧉</span>
+        <Icon name="copy" />
         {/* aria-live so the outcome is announced, not just shown. */}
         <span className={styles.feedback} role="status" aria-live="polite">
           {status === "copied" ? "Copied" : status === "failed" ? "Failed" : ""}

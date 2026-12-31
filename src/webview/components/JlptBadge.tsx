@@ -12,10 +12,7 @@ export const JlptBadge = ({
 }): React.ReactElement | null => {
   if (level === null) return null;
   return (
-    <Badge
-      kind="jlpt"
-      title="JLPT level — unofficial estimate (Jonathan Waller / tanos.co.uk)"
-    >
+    <Badge title="JLPT level, an unofficial estimate (Jonathan Waller / tanos.co.uk)">
       N{level}
     </Badge>
   );

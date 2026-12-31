@@ -37,7 +37,7 @@ describe("dictionary notice", () => {
     // WHY: the panel used to show "Searching…" for the whole 119 MB download, with the only
     // progress in a VS Code notification it did not know about (audit SM-10).
     show({ state: "downloading", percent: 40 });
-    expect(screen.getByText(/Downloading the dictionary — 40%/u)).toBeDefined();
+    expect(screen.getByText(/Downloading the dictionary: 40%/u)).toBeDefined();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
       "40"
     );

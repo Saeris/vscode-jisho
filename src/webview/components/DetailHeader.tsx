@@ -1,4 +1,5 @@
 import { Button } from "react-aria-components";
+import { Icon } from "./Icon";
 import styles from "./DetailHeader.module.css";
 
 interface DetailHeaderProps {
@@ -25,7 +26,8 @@ export const DetailHeader = ({
       aria-label="Back"
       data-view-start=""
     >
-      ← Back
+      <Icon name="arrow-left" />
+      Back
     </Button>
     {onHome ? (
       <Button
@@ -33,7 +35,8 @@ export const DetailHeader = ({
         onPress={onHome}
         aria-label="Back to search"
       >
-        ⌂ Home
+        <Icon name="home" />
+        Home
       </Button>
     ) : null}
     <span className={styles.spacer} />

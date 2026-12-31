@@ -19,6 +19,9 @@ import { DetailView } from "../components/DetailView";
 import { ExampleSentence } from "../components/ExampleSentence";
 import { Term } from "../components/Term";
 import { PlayButton } from "../components/PlayButton";
+import { NavRow, NavRows } from "../components/NavRow";
+import { KanjiLink } from "../components/ResultRow";
+import heading from "../components/Heading.module.css";
 import styles from "./WordDetail.module.css";
 import { isKanjiChar } from "../../shared/japanese";
 
@@ -84,7 +87,7 @@ const Examples = ({
       <ul className={styles.exampleList}>
         {visible.map((s, i) => (
           <li key={i} className={styles.example}>
-            <span className={styles.exampleJa} lang="ja">
+            <span lang="ja">
               <ExampleSentence markup={s.jaFurigana} onOpenWord={openWord} />
             </span>
             <span className={styles.exampleEn}>{s.en}</span>
@@ -259,7 +262,7 @@ const Info = ({
   headword: string;
 }): React.ReactElement => (
   <section className={styles.pageSection}>
-    <Heading level={3} className={styles.sectionHeading}>
+    <Heading level={3} className={heading.section}>
       Info
     </Heading>
     <dl className={styles.infoList}>
@@ -288,33 +291,14 @@ const KanjiRow = ({
   // Loading or no Kanjidic entry: no row. The section never dead-ends into "Kanji not found".
   if (data === undefined || data === null) return null;
   return (
-    <Button
-      className={styles.kanjiRow}
+    <KanjiLink
+      literal={literal}
+      meaning={data.meanings.slice(0, 5).join(", ")}
+      readings={[data.kun.slice(0, 5).join(", "), data.on.join(", ")].filter(
+        Boolean
+      )}
       onPress={onOpen}
-      aria-label={`View kanji ${literal}`}
-    >
-      <span className={styles.kanjiRowLiteral} lang="ja">
-        {literal}
-      </span>
-      <span className={styles.kanjiRowInfo}>
-        <span className={styles.kanjiRowMeanings}>
-          {data.meanings.slice(0, 5).join(", ")}
-        </span>
-        {data.kun.length > 0 ? (
-          <span className={styles.kanjiRowReadings} lang="ja">
-            {data.kun.slice(0, 5).join(", ")}
-          </span>
-        ) : null}
-        {data.on.length > 0 ? (
-          <span className={styles.kanjiRowReadings} lang="ja">
-            {data.on.join(", ")}
-          </span>
-        ) : null}
-      </span>
-      <span className={styles.kanjiRowChevron} aria-hidden="true">
-        ›
-      </span>
-    </Button>
+    />
   );
 };
 
@@ -336,12 +320,14 @@ const KanjiSection = ({
   if (chars.length === 0) return null;
   return (
     <section className={styles.pageSection}>
-      <Heading level={3} className={styles.sectionHeading}>
+      <Heading level={3} className={heading.section}>
         Kanji
       </Heading>
-      {chars.map((c) => (
-        <KanjiRow key={c} literal={c} onOpen={() => openKanji(c)} />
-      ))}
+      <div className={styles.kanjiRows}>
+        {chars.map((c) => (
+          <KanjiRow key={c} literal={c} onOpen={() => openKanji(c)} />
+        ))}
+      </div>
     </section>
   );
 };
@@ -397,7 +383,7 @@ const Conjugations = ({
   if (rows === null) return null;
   return (
     <section className={`${styles.pageSection} ${styles.conjugations}`}>
-      <Heading level={3} className={styles.sectionHeading}>
+      <Heading level={3} className={heading.section}>
         Conjugations
       </Heading>
       <table className={styles.conjTable}>
@@ -555,16 +541,13 @@ const WordBody = ({ word }: { word: WordDetailDto }): React.ReactElement => {
           sentences, so nearly half of all taps landed on a blank page. The count is in the label
           rather than left to be discovered, so the tap is always an informed one. */}
       {word.poolExamples >= MIN_POOL_TO_OFFER ? (
-        <Button
-          className={styles.moreExamplesLink}
-          onPress={() => openMoreExamples(word.id)}
-        >
-          <span aria-hidden="true">📖</span>
-          {`${String(word.poolExamples)} more examples`}
-          <span className={styles.chevron} aria-hidden="true">
-            ›
-          </span>
-        </Button>
+        <div className={styles.links}>
+          <NavRows>
+            <NavRow onPress={() => openMoreExamples(word.id)}>
+              {`${String(word.poolExamples)} more examples`}
+            </NavRow>
+          </NavRows>
+        </div>
       ) : null}
 
       <Info word={word} headword={headword} />

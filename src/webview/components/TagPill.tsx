@@ -81,7 +81,7 @@ export const TagPill = ({
   return (
     // The tooltip says what the tag MEANS and what tapping does — the description alone would
     // leave the new affordance undiscoverable.
-    <InfoTip content={`${tag.description} — browse all`}>
+    <InfoTip content={`${tag.description}. Select to browse all.`}>
       <button
         {...shared}
         type="button"
@@ -115,12 +115,7 @@ export const TagPills = ({
 };
 
 /**
- * The word-level "common" marker, as a pill rather than the filled accent Badge it used to be.
- *
- * It sat directly above the grammar pills wearing a completely different treatment — a filled
- * accent background against their outlined tint — so it read as a stray element rather than as one
- * of the word's tags. It stays emphasised relative to them (this is the one marker a learner scans
- * for) but through the accent's own hue, in the shared pill shape.
+ * The word-level "common" marker, in the same quiet pill a word carries in the lists. It used to take the theme's badge colour, which is light grey on a light theme, so the word could hardly be read there.
  *
  * Deliberately not part of `TagPills`: that renders per RUN OF SENSES and repeats whenever the
  * grammar changes, while "common" is a word-level fact that must appear exactly once.
@@ -129,7 +124,7 @@ export const CommonPill = (): React.ReactElement => (
   <p className={styles.row}>
     {/* Native `title` for the same reason as an inert TagPill — a marker, not a widget. */}
     <span
-      className={`${styles.pill} ${styles.common}`}
+      className={styles.pill}
       title="One of the more frequently used words in the language (JMdict common ranking)"
     >
       common

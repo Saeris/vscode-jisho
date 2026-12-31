@@ -2,11 +2,17 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: var(--jisho-gap);
+  /* The breadcrumb header (BrowseHeader) has this height too, so moving between pages never shifts what is under it. */
+  box-sizing: border-box;
+  min-block-size: 40px;
+  padding: 4px var(--jisho-gap);
   border-bottom: 1px solid var(--jisho-border);
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: transparent;
   color: var(--jisho-link);
   border: none;
@@ -17,6 +23,11 @@
 
 .button:hover {
   text-decoration: underline;
+}
+
+/* The button's own padding is room to click, so it goes outside the page's edge and the arrow lines up with the text below. */
+.button:first-child {
+  margin-inline-start: -4px;
 }
 
 /* Pushes any trailing children (e.g. Clear) to the right edge. */

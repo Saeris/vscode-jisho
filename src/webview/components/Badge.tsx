@@ -1,19 +1,6 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import styles from "./Badge.module.css";
 
-const badge = cva(styles.badge, {
-  variants: {
-    kind: {
-      common: styles.common,
-      pos: styles.pos,
-      misc: styles.misc,
-      jlpt: styles.jlpt
-    }
-  },
-  defaultVariants: { kind: "pos" }
-});
-
-interface BadgeProps extends VariantProps<typeof badge> {
+interface BadgeProps {
   children: React.ReactNode;
   /**
    * What the badge means, as a native `title`.
@@ -27,12 +14,8 @@ interface BadgeProps extends VariantProps<typeof badge> {
   title?: string;
 }
 
-export const Badge = ({
-  kind,
-  children,
-  title
-}: BadgeProps): React.ReactElement => (
-  <span className={badge({ kind })} title={title}>
+export const Badge = ({ children, title }: BadgeProps): React.ReactElement => (
+  <span className={styles.badge} title={title}>
     {children}
   </span>
 );

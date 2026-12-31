@@ -184,7 +184,7 @@ export const checkForDictionaryUpdate = async (
   if (await hasBundledDb(context)) {
     if (manual) {
       void vscode.window.showInformationMessage(
-        "Jisho: running from a locally-built dictionary — updates apply automatically when you rebuild it."
+        "Jisho: running from a locally-built dictionary. Updates apply automatically when you rebuild it."
       );
     }
     return;

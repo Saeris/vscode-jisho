@@ -1,5 +1,6 @@
 import { Button } from "react-aria-components";
 import { useCopyStatus } from "./useCopyStatus";
+import { Icon } from "./Icon";
 import styles from "./CopyButton.module.css";
 
 interface CopyButtonProps {
@@ -7,7 +8,7 @@ interface CopyButtonProps {
   value: string;
   /** Accessible name — say what gets copied, e.g. "Copy 願". */
   label: string;
-  /** Rendered as the button's content; defaults to a clipboard glyph. */
+  /** Rendered as the button's content; defaults to the copy icon. */
   children?: React.ReactNode;
   className?: string;
 }
@@ -34,7 +35,7 @@ export const CopyButton = ({
       // workbench context, and the value is not otherwise present in the DOM.
       data-value={value}
     >
-      {children ?? <span aria-hidden="true">⧉</span>}
+      {children ?? <Icon name="copy" />}
       {/* aria-live so the outcome is announced, not just shown. */}
       <span className={styles.feedback} role="status" aria-live="polite">
         {status === "copied" ? "Copied" : status === "failed" ? "Failed" : ""}

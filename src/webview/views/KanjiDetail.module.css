@@ -1,7 +1,7 @@
 .hero {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 12px;
 }
 
@@ -13,32 +13,17 @@
 /* The whole glyph is the copy target — a big, obvious hit area for the action this view exists to
    serve (getting the character into the document you're writing). */
 .literalCopy {
-  padding: 2px 6px;
+  margin-inline-start: -4px;
+  padding: 2px 4px;
 }
 
-.strokeLink {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
+/* A line above the first link closes the block of rows, which each draw the line below them. */
+.links {
   margin-top: 12px;
-  padding: 8px 10px;
-  background: var(--jisho-input-bg);
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: var(--jisho-fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.strokeLink:hover {
-  border-color: var(--jisho-focus);
-}
-
-.chevron {
-  margin-inline-start: auto;
-  color: var(--jisho-muted);
+.links > ul {
+  border-top: 1px solid var(--jisho-border);
 }
 
 .badges {
@@ -48,12 +33,13 @@
 }
 
 .meanings {
-  font-size: 1.1em;
+  font-size: var(--jisho-text-title);
   margin: 0 0 12px;
 }
 
 .readingRow {
   display: flex;
+  align-items: baseline;
   gap: 8px;
   margin: 4px 0;
 }
@@ -61,127 +47,39 @@
 .readingLabel {
   flex: 0 0 3.5em;
   color: var(--jisho-muted);
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding-top: 1px;
+  font-size: var(--jisho-text-small);
 }
 
 .section {
   margin-top: 16px;
 }
 
-.section h2 {
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--jisho-muted);
-  margin: 0 0 6px;
-}
-
+/* The parts are glyphs without a meaning under them, so they need no columns. The negative margin puts the first glyph, not its button, on the page's edge. */
 .componentGrid {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  margin-inline: -8px;
 }
 
 .component {
-  font-size: 1.4em;
-  line-height: 1;
   padding: 4px 8px;
-  background: var(--jisho-input-bg);
-  border: 1px solid var(--jisho-border);
+  background: transparent;
+  border: none;
   border-radius: var(--jisho-radius);
-  color: var(--jisho-fg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--jisho-text-headword);
+  line-height: 1;
   cursor: pointer;
 }
 
 .component:hover {
-  border-color: var(--jisho-focus);
-}
-
-/* Similar-kanji tiles: character over a one-word meaning. A fixed-width, fixed-height tile keeps the
-   row even regardless of meaning length — the meaning is clamped so a long gloss ("sign of the ram…")
-   truncates rather than stretching the tile. */
-.similarGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.similar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: 4.5em;
-  padding: 6px 4px;
-  background: var(--jisho-input-bg);
-  border: 1px solid var(--jisho-border);
-  border-radius: var(--jisho-radius);
-  color: var(--jisho-fg);
-  cursor: pointer;
-  text-align: center;
-}
-
-.similar:hover {
-  border-color: var(--jisho-focus);
-}
-
-.similarLiteral {
-  font-size: 1.6em;
-  line-height: 1;
-}
-
-.similarMeaning {
-  font-size: 0.72em;
-  line-height: 1.15;
-  color: var(--jisho-muted);
-  /* Clamp to two lines so a long first-meaning can't distort the tile grid. */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  background: var(--jisho-hover-bg);
 }
 
 .wordList {
   list-style: none;
-  margin: 0;
+  margin: 0 calc(-1 * var(--jisho-gap));
   padding: 0;
-}
-
-.word {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 4px 0;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-  color: var(--jisho-fg);
-}
-
-.word:hover .wordHead {
-  text-decoration: underline;
-}
-
-.wordHead {
-  font-weight: 600;
-}
-
-.wordReading {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-}
-
-.wordGloss {
-  color: var(--jisho-muted);
-  font-size: 0.9em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

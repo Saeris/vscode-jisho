@@ -1,17 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Button,
+  Header,
   ListBox,
-  ListBoxItem,
   ListBoxSection,
-  Header
+  ToggleButton,
+  ToggleButtonGroup,
+  type Selection
 } from "react-aria-components";
-import type {
-  KanjiResultDto,
-  NameResultDto,
-  SearchResultDto
-} from "../../shared/messages";
+import type { SearchResultDto } from "../../shared/messages";
 import {
   CLASSIFIER_BY_ID,
   CLASSIFIER_GROUP_BY_ID
@@ -25,80 +22,12 @@ import {
 } from "../../shared/kana";
 import { useNavigate } from "../navigation";
 import { browseQuery } from "../queries";
-import { Badge } from "../components/Badge";
-import { JlptBadge } from "../components/JlptBadge";
 import { BrowseHeader } from "../components/BrowseHeader";
 import { LoadError } from "../components/LoadError";
+import { Loading } from "../components/Loading";
+import { KanjiRow, NameRow, WordRow } from "../components/ResultRow";
+import choice from "../components/Choice.module.css";
 import styles from "./WordList.module.css";
-
-/**
- * One kanji in a browsed character list.
- *
- * Mirrors the search view's kanji row — same literal-then-meaning-then-readings shape — because a
- * browsed kanji and a searched one are the same thing arrived at two ways, and a reader should not
- * have to re-learn the layout.
- */
-const KanjiRow = ({ item }: { item: KanjiResultDto }): React.ReactElement => (
-  <ListBoxItem
-    id={item.literal}
-    textValue={item.literal}
-    className={styles.kanjiItem}
-  >
-    <span className={styles.kanjiLiteral} lang="ja">
-      {item.literal}
-    </span>
-    <span className={styles.kanjiInfo}>
-      <span className={styles.kanjiMeaning}>{item.meaningPreview}</span>
-      <span className={styles.kanjiReadings} lang="ja">
-        {[item.onPreview, item.kunPreview].filter(Boolean).join("　")}
-      </span>
-    </span>
-  </ListBoxItem>
-);
-
-/**
- * One name in a browsed name list (`#name`/`#place`).
- *
- * Mirrors the search view's name row — headword, reading, type, then translation — for the same
- * reason `KanjiRow` mirrors its kanji row: a browsed result and a searched one are the same thing
- * arrived at two ways.
- */
-const NameRow = ({ item }: { item: NameResultDto }): React.ReactElement => (
-  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
-    <span className={styles.itemTop}>
-      <span className={styles.headword} lang="ja">
-        {item.headword}
-      </span>
-      {item.reading ? (
-        <span className={styles.reading} lang="ja">
-          {item.reading}
-        </span>
-      ) : null}
-      {item.types.length > 0 ? (
-        <span className={styles.nameType}>{item.types.join(", ")}</span>
-      ) : null}
-    </span>
-    <span className={styles.gloss}>{item.translationPreview}</span>
-  </ListBoxItem>
-);
-
-const WordRow = ({ item }: { item: SearchResultDto }): React.ReactElement => (
-  <ListBoxItem id={item.id} textValue={item.headword} className={styles.item}>
-    <span className={styles.itemTop}>
-      <span className={styles.headword} lang="ja">
-        {item.headword}
-      </span>
-      {item.reading ? (
-        <span className={styles.reading} lang="ja">
-          {item.reading}
-        </span>
-      ) : null}
-      {item.common ? <Badge kind="common">common</Badge> : null}
-      <JlptBadge level={item.jlpt} />
-    </span>
-    <span className={styles.gloss}>{item.glossPreview}</span>
-  </ListBoxItem>
-);
 
 /**
  * One classifier's words (#54) — the list a browse tap or a `#tag` opens.
@@ -225,9 +154,9 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
                 }
               }
             : {
-                label: "⌂",
-                onPress: home ?? back,
-                ariaLabel: "Back to search"
+                label: "Back to search",
+                icon: "home",
+                onPress: home ?? back
               },
           ...(group === undefined
             ? []
@@ -252,24 +181,25 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
           offering あ–ん there would be a control that cannot do anything — the list is ordered by
           newspaper frequency then stroke count, which is what a character list wants. */}
       {isWordList ? (
-        <div className={styles.orderRow} role="group" aria-label="Sort order">
-          <Button
-            className={styles.orderButton}
-            data-selected={order === "gojuon" || undefined}
-            aria-pressed={order === "gojuon"}
-            onPress={() => setOrder("gojuon")}
-          >
+        <ToggleButtonGroup
+          aria-label="Sort order"
+          className={`${choice.group} ${styles.orderRow}`}
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={new Set([order])}
+          onSelectionChange={(keys: Selection) => {
+            if (keys === "all") return;
+            const next = keys.values().next().value;
+            if (next === "gojuon" || next === "frequency") setOrder(next);
+          }}
+        >
+          <ToggleButton id="gojuon" className={choice.choice}>
             あ–ん
-          </Button>
-          <Button
-            className={styles.orderButton}
-            data-selected={order === "frequency" || undefined}
-            aria-pressed={order === "frequency"}
-            onPress={() => setOrder("frequency")}
-          >
+          </ToggleButton>
+          <ToggleButton id="frequency" className={choice.choice}>
             By frequency
-          </Button>
-        </div>
+          </ToggleButton>
+        </ToggleButtonGroup>
       ) : null}
 
       <div className={styles.listWrap}>
@@ -304,7 +234,9 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
 
         <div className={styles.list} ref={listRef}>
           {isPending ? (
-            <p className={styles.empty}>Loading…</p>
+            <div className={styles.empty}>
+              <Loading />
+            </div>
           ) : error === null ? (
             isKanjiList ? (
               <ListBox
@@ -354,21 +286,31 @@ export const WordList = ({ id }: { id: string }): React.ReactElement => {
                           {section.row}
                         </Header>
                         {section.items.map((item) => (
-                          <WordRow key={item.id} item={item} />
+                          <WordRow
+                            key={item.id}
+                            item={item}
+                            hideJlpt={classifier?.kind === "jlpt"}
+                          />
                         ))}
                       </ListBoxSection>
                     ))
                   : results.map((item) => (
-                      <WordRow key={item.id} item={item} />
+                      <WordRow
+                        key={item.id}
+                        item={item}
+                        hideJlpt={classifier?.kind === "jlpt"}
+                      />
                     ))}
               </ListBox>
             )
           ) : (
-            <LoadError
-              error={error}
-              context="opening a category"
-              onRetry={(): void => void refetch()}
-            />
+            <div className={styles.empty}>
+              <LoadError
+                error={error}
+                context="opening a category"
+                onRetry={(): void => void refetch()}
+              />
+            </div>
           )}
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useRef } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, ListBox, ListBoxItem } from "react-aria-components";
+import { Button, ListBox } from "react-aria-components";
 import { CLASSIFIER_BY_ID } from "../../shared/classifiers";
 import {
   browseCountsQuery,
@@ -8,17 +8,19 @@ import {
   namesQuery,
   searchQuery
 } from "../queries";
-import { Badge } from "../components/Badge";
+import { Icon } from "../components/Icon";
 import { TagSearchField } from "../components/TagSearchField";
-import { JlptBadge } from "../components/JlptBadge";
 import { DictionaryNotice } from "../components/DictionaryNotice";
 import { NamesOffer } from "../components/NamesOffer";
+import { KanjiRow, NameRow, WordRow } from "../components/ResultRow";
+import { Loading } from "../components/Loading";
 import { RecentSearches } from "../components/RecentSearches";
 import { SegmentBar } from "../components/SegmentBar";
 import { HostError, openSettings, recordRecentSearch } from "../bridge";
 import { useNavigate } from "../navigation";
 import { ErrorState } from "../components/ErrorState";
 import { LoadError } from "../components/LoadError";
+import heading from "../components/Heading.module.css";
 import styles from "./SearchResults.module.css";
 
 interface SearchResultsProps {
@@ -64,19 +66,21 @@ const renderStatus = ({
     // time as something to report, is what this used to do.
     if (error instanceof HostError && error.code !== undefined) return null;
     return (
-      <ErrorState
-        error={error}
-        context="searching"
-        fallback="Search failed."
-        onRetry={onRetry}
-      />
+      <div className={styles.inset}>
+        <ErrorState
+          error={error}
+          context="searching"
+          fallback="Search failed."
+          onRetry={onRetry}
+        />
+      </div>
     );
   }
   if (isFetching && count === undefined) {
     return (
-      <p className={styles.status} role="status">
-        Searching…
-      </p>
+      <div className={styles.status}>
+        <Loading>Searching…</Loading>
+      </div>
     );
   }
   if (count === 0) {
@@ -107,20 +111,27 @@ const TagStatus = ({
   const failed = lists.find((list) => list.error !== null);
   if (failed !== undefined) {
     return (
-      <LoadError
-        error={failed.error}
-        context="filtering by tag"
-        onRetry={(): void => void failed.refetch()}
-      />
+      <div className={styles.inset}>
+        <LoadError
+          error={failed.error}
+          context="filtering by tag"
+          onRetry={(): void => void failed.refetch()}
+        />
+      </div>
+    );
+  }
+  if (lists.some((list) => list.data === undefined)) {
+    return (
+      <div className={styles.status}>
+        <Loading>Searching…</Loading>
+      </div>
     );
   }
   return (
     <p className={styles.status} role="status">
-      {lists.some((list) => list.data === undefined)
-        ? "Searching…"
-        : single
-          ? "Press Enter to open this category."
-          : "No words have all of these tags."}
+      {single
+        ? "Press Enter to open this category."
+        : "No words have all of these tags."}
     </p>
   );
 };
@@ -399,28 +410,30 @@ export const SearchResults = ({
           onPress={openHandwriting}
           aria-label="Draw a kanji to search"
         >
-          ✏️
+          <Icon name="edit" />
         </Button>
         <Button
           className={styles.iconButton}
           onPress={() => void openSettings()}
           aria-label="Open Jisho settings"
         >
-          ⚙
+          <Icon name="settings-gear" />
         </Button>
         <Button
           className={styles.iconButton}
           onPress={openAbout}
           aria-label="About this extension and its dictionary data"
         >
-          ⓘ
+          <Icon name="info" />
         </Button>
       </div>
 
       {/* The dictionary's state when it is not simply ready: first-run download progress, or a
           failure with the one action that fixes it. Above the results rather than in place of them,
           so it is visible whatever was typed — including nothing, on the very first open. */}
-      <DictionaryNotice />
+      <div className={styles.inset}>
+        <DictionaryNotice />
+      </div>
 
       {segments.length > 0 ? (
         <SegmentBar
@@ -470,34 +483,16 @@ export const SearchResults = ({
             }}
             items={[fullMatch]}
           >
-            {(item) => (
-              <ListBoxItem
-                id={item.id}
-                textValue={item.headword}
-                className={`${styles.item} ${styles.fullMatch}`}
-              >
-                <span className={styles.itemTop}>
-                  <span className={styles.headword} lang="ja">
-                    {item.headword}
-                  </span>
-                  {item.reading ? (
-                    <span className={styles.reading} lang="ja">
-                      {item.reading}
-                    </span>
-                  ) : null}
-                  {item.common ? <Badge kind="common">common</Badge> : null}
-                  <JlptBadge level={item.jlpt} />
-                </span>
-                <span className={styles.gloss}>{item.glossPreview}</span>
-              </ListBoxItem>
-            )}
+            {(item) => <WordRow item={item} isFullMatch />}
           </ListBox>
         )}
 
         {/* Only labelled for a multi-word query, where the results genuinely ARE fragments of what
             was typed. A plain lookup keeps its unlabelled ranked list. */}
         {isSentence && partialWords.length > 0 ? (
-          <div className={styles.sectionHeader}>Partial matches</div>
+          <div className={`${heading.section} ${styles.sectionHeader}`}>
+            Partial matches
+          </div>
         ) : null}
 
         {partialWords.length > 0 ? (
@@ -511,33 +506,15 @@ export const SearchResults = ({
             }}
             items={partialWords}
           >
-            {(item) => (
-              <ListBoxItem
-                id={item.id}
-                textValue={item.headword}
-                className={styles.item}
-              >
-                <span className={styles.itemTop}>
-                  <span className={styles.headword} lang="ja">
-                    {item.headword}
-                  </span>
-                  {item.reading ? (
-                    <span className={styles.reading} lang="ja">
-                      {item.reading}
-                    </span>
-                  ) : null}
-                  {item.common ? <Badge kind="common">common</Badge> : null}
-                  <JlptBadge level={item.jlpt} />
-                </span>
-                <span className={styles.gloss}>{item.glossPreview}</span>
-              </ListBoxItem>
-            )}
+            {(item) => <WordRow item={item} />}
           </ListBox>
         ) : null}
 
         {kanji.length > 0 ? (
           <>
-            <div className={styles.sectionHeader}>Kanji</div>
+            <div className={`${heading.section} ${styles.sectionHeader}`}>
+              Kanji
+            </div>
             <ListBox
               aria-label="Kanji results"
               selectionMode="none"
@@ -547,29 +524,10 @@ export const SearchResults = ({
                 remember(literal);
                 onOpenKanji(literal);
               }}
-              items={kanji}
             >
-              {(item) => (
-                <ListBoxItem
-                  id={item.literal}
-                  textValue={item.literal}
-                  className={styles.kanjiItem}
-                >
-                  <span className={styles.kanjiLiteral} lang="ja">
-                    {item.literal}
-                  </span>
-                  <span className={styles.kanjiInfo}>
-                    <span className={styles.kanjiMeaning}>
-                      {item.meaningPreview}
-                    </span>
-                    <span className={styles.kanjiReadings} lang="ja">
-                      {[item.onPreview, item.kunPreview]
-                        .filter(Boolean)
-                        .join("　")}
-                    </span>
-                  </span>
-                </ListBoxItem>
-              )}
+              {kanji.map((item) => (
+                <KanjiRow key={item.literal} item={item} />
+              ))}
             </ListBox>
           </>
         ) : null}
@@ -577,11 +535,15 @@ export const SearchResults = ({
         {namesState?.namesOffered === true &&
         deferredQuery.trim() !== "" &&
         !isPendingWords ? (
-          <NamesOffer placement="search" />
+          <div className={styles.inset}>
+            <NamesOffer placement="search" />
+          </div>
         ) : null}
         {nameResults.length > 0 ? (
           <>
-            <div className={styles.sectionHeader}>Names</div>
+            <div className={`${heading.section} ${styles.sectionHeader}`}>
+              Names
+            </div>
             <ListBox
               aria-label="Name results"
               selectionMode="none"
@@ -592,32 +554,7 @@ export const SearchResults = ({
               }}
               items={nameResults}
             >
-              {(item) => (
-                <ListBoxItem
-                  id={item.id}
-                  textValue={item.headword}
-                  className={styles.item}
-                >
-                  <span className={styles.itemTop}>
-                    <span className={styles.headword} lang="ja">
-                      {item.headword}
-                    </span>
-                    {item.reading ? (
-                      <span className={styles.reading} lang="ja">
-                        {item.reading}
-                      </span>
-                    ) : null}
-                    {item.types.length > 0 ? (
-                      <span className={styles.nameType}>
-                        {item.types.join(", ")}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className={styles.gloss}>
-                    {item.translationPreview}
-                  </span>
-                </ListBoxItem>
-              )}
+              {(item) => <NameRow item={item} />}
             </ListBox>
           </>
         ) : null}

@@ -1,20 +1,22 @@
 .play {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
   background: transparent;
-  border: none;
-  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: var(--jisho-radius);
+  padding: 2px 4px;
+  color: var(--jisho-muted);
+  font: inherit;
   cursor: pointer;
-  font-size: 0.85em;
-  line-height: 1;
-  opacity: 0.7;
-  vertical-align: middle;
 }
 
 .play:hover {
-  opacity: 1;
+  background: var(--jisho-hover-bg);
+  color: var(--jisho-fg);
 }
 
 /* Playing/active state for the sequence player (kanji reading categories). */
 .playing {
-  opacity: 1;
   color: var(--jisho-link);
 }

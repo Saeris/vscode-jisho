@@ -111,7 +111,7 @@ export const DictionaryNotice = (): React.ReactElement | null => {
             {({ percentage = 0 }) => (
               <>
                 <p className={styles.title}>
-                  Downloading the dictionary — {Math.round(percentage)}%
+                  Downloading the dictionary: {Math.round(percentage)}%
                 </p>
                 <div className={styles.track}>
                   <div
@@ -140,7 +140,7 @@ export const DictionaryNotice = (): React.ReactElement | null => {
       // blocker — and VS Code's own notification shows it too.
       return words.updating === undefined ? null : (
         <p className={styles.detail} role="status">
-          Updating the dictionary — {words.updating}%. You can keep searching.
+          Updating the dictionary: {words.updating}%. You can keep searching.
         </p>
       );
     }

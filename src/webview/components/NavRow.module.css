@@ -1,0 +1,54 @@
+.rows {
+  list-style: none;
+  margin: 0 calc(-1 * var(--jisho-gap));
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px var(--jisho-gap);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--jisho-border);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.row[data-hovered],
+.row[data-pressed] {
+  background: var(--jisho-hover-bg);
+}
+
+.row[data-focus-visible] {
+  outline: 1px solid var(--jisho-focus);
+  outline-offset: -1px;
+}
+
+/* A category with no words in this build: still listed (it exists in JMdict) but not worth a tap.
+   Dimmed rather than hidden, so the absence is legible as "nothing here" rather than as a gap. */
+.row[data-disabled] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+.count {
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-small);
+  /* Digits line up column-wise down the list rather than jittering per row. */
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  display: flex;
+  color: var(--jisho-muted);
+}

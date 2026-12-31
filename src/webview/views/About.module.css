@@ -15,8 +15,8 @@
 }
 
 .section h2 {
-  font-size: 1em;
-  margin: 0 0 6px;
+  font-size: inherit;
+  margin: 0 0 4px;
 }
 
 .section p {
@@ -30,7 +30,7 @@
 
 .metaTable {
   border-collapse: collapse;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }
 
 .metaTable td {
@@ -49,5 +49,5 @@
 .copyDiagnostics {
   padding: 4px 12px;
   width: auto;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
 }

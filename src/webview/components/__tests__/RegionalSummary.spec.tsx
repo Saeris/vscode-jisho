@@ -118,7 +118,7 @@ describe("the kanji page's regional forms", () => {
     // It only appears when the forms differ, so a line saying how they differ repeated the view.
     const opened = renderSummary("学");
     const link = await screen.findByRole("button", { name: "Regional forms" });
-    expect(link.textContent).toBe("🌏Regional forms›");
+    expect(link.textContent).toBe("Regional forms");
     await userEvent.click(link);
     expect(opened).toEqual(["学"]);
   });

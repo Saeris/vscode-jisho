@@ -48,6 +48,9 @@ import {
   formRows,
   inkOf
 } from "../regionalForms";
+import { Icon } from "../components/Icon";
+import { Loading } from "../components/Loading";
+import choice from "../components/Choice.module.css";
 import styles from "./Browse.module.css";
 import browse from "./RegionalBrowse.module.css";
 
@@ -126,8 +129,8 @@ const Filters = ({
       <Disclosure className={browse.more}>
         <Heading className={browse.moreHeading}>
           <Button slot="trigger" className={browse.moreTrigger}>
-            <span aria-hidden="true" className={browse.moreChevron}>
-              ›
+            <span className={browse.moreChevron}>
+              <Icon name="chevron-right" />
             </span>
             Filters
             {changed > 0 ? ` (${changed})` : ""}
@@ -136,7 +139,7 @@ const Filters = ({
         <DisclosurePanel className={browse.morePanel}>
           <ToggleButtonGroup
             aria-label="Number of forms"
-            className={browse.chips}
+            className={choice.group}
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={new Set([count])}
@@ -148,7 +151,7 @@ const Filters = ({
               <ToggleButton
                 key={option.id}
                 id={option.id}
-                className={browse.chip}
+                className={choice.choice}
               >
                 {option.label}
               </ToggleButton>
@@ -157,7 +160,7 @@ const Filters = ({
           {splits.length > 0 ? (
             <ToggleButtonGroup
               aria-label="Which regions differ"
-              className={browse.chips}
+              className={choice.group}
               selectionMode="single"
               selectedKeys={new Set(pattern.length === 4 ? [pattern] : [])}
               onSelectionChange={(keys) =>
@@ -168,7 +171,7 @@ const Filters = ({
                 <ToggleButton
                   key={signature}
                   id={signature}
-                  className={browse.chip}
+                  className={choice.choice}
                 >
                   {splitLabel(signature)}
                 </ToggleButton>
@@ -177,7 +180,7 @@ const Filters = ({
           ) : null}
           <ToggleButtonGroup
             aria-label="Region"
-            className={browse.chips}
+            className={choice.group}
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={new Set([String(region)])}
@@ -191,7 +194,7 @@ const Filters = ({
               <ToggleButton
                 key={name}
                 id={String(index)}
-                className={browse.chip}
+                className={choice.choice}
               >
                 {name}
               </ToggleButton>
@@ -202,7 +205,7 @@ const Filters = ({
           </p>
           <ToggleButtonGroup
             aria-label="Sort by"
-            className={browse.chips}
+            className={choice.group}
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={new Set([filters.sort])}
@@ -212,7 +215,11 @@ const Filters = ({
             }}
           >
             {SORTS.map((sort) => (
-              <ToggleButton key={sort.id} id={sort.id} className={browse.chip}>
+              <ToggleButton
+                key={sort.id}
+                id={sort.id}
+                className={choice.choice}
+              >
                 {sort.label}
               </ToggleButton>
             ))}
@@ -259,7 +266,7 @@ const Filters = ({
           </Slider>
           <ToggleButtonGroup
             aria-label="On the lists"
-            className={browse.chips}
+            className={choice.group}
             selectionMode="multiple"
             selectedKeys={new Set(filters.lists)}
             onSelectionChange={(keys) =>
@@ -271,7 +278,11 @@ const Filters = ({
             }
           >
             {LISTS.map((list) => (
-              <ToggleButton key={list.id} id={list.id} className={browse.chip}>
+              <ToggleButton
+                key={list.id}
+                id={list.id}
+                className={choice.choice}
+              >
                 {list.label}
               </ToggleButton>
             ))}
@@ -370,7 +381,7 @@ const Results = ({
         items={rows}
         dependencies={[filters.sort, filters.region]}
         renderEmptyState={() => (
-          <p className={styles.note}>No characters match these filters.</p>
+          <p className={browse.empty}>No characters match these filters.</p>
         )}
       >
         {(group) => <ResultRow group={group} filters={filters} />}
@@ -414,15 +425,19 @@ export const RegionalBrowse = ({
       />
       <Filters filters={filters} groups={groups} onChange={update} />
       {isPending ? (
-        <p className={styles.note}>Loading…</p>
+        <div className={styles.body}>
+          <Loading />
+        </div>
       ) : error === null ? (
         <Results rows={rows} filters={shown} />
       ) : (
-        <LoadError
-          error={error}
-          context="opening the regional differences"
-          onRetry={(): void => void refetch()}
-        />
+        <div className={styles.body}>
+          <LoadError
+            error={error}
+            context="opening the regional differences"
+            onRetry={(): void => void refetch()}
+          />
+        </div>
       )}
     </>
   );

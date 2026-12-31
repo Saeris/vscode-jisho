@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "react-aria-components";
 import {
   CLASSIFIERS,
   CLASSIFIER_GROUPS,
@@ -11,6 +10,8 @@ import { browseCountsQuery } from "../queries";
 import { BrowseHeader } from "../components/BrowseHeader";
 import { DetailHeader } from "../components/DetailHeader";
 import { LoadError } from "../components/LoadError";
+import { NavRow, NavRows } from "../components/NavRow";
+import heading from "../components/Heading.module.css";
 import styles from "./Browse.module.css";
 
 /** The top level: one row per group. */
@@ -20,24 +21,19 @@ const GroupList = ({
   onOpen: (group: ClassifierGroupId) => void;
 }): React.ReactElement => (
   <div className={styles.body}>
-    <h1 className={styles.title}>Browse</h1>
-    <ul className={styles.list}>
+    <h1 className={heading.title}>Browse</h1>
+    <NavRows>
       {CLASSIFIER_GROUPS.map((g) => (
-        <li key={g.id}>
-          <Button
-            className={styles.row}
-            onPress={() => onOpen(g.id)}
-            aria-label={`Browse ${g.label}`}
-          >
-            <span className={styles.rowLabel}>{g.label}</span>
-            <span className={styles.rowCount}>{CLASSIFIERS[g.id].length}</span>
-            <span className={styles.chevron} aria-hidden="true">
-              ›
-            </span>
-          </Button>
-        </li>
+        <NavRow
+          key={g.id}
+          label={`Browse ${g.label}`}
+          count={String(CLASSIFIERS[g.id].length)}
+          onPress={() => onOpen(g.id)}
+        >
+          {g.label}
+        </NavRow>
       ))}
-    </ul>
+    </NavRows>
   </div>
 );
 
@@ -50,29 +46,21 @@ const CategoryRow = ({
   count: number | undefined;
   onOpen: () => void;
 }): React.ReactElement => (
-  <li>
-    <Button
-      className={styles.row}
-      onPress={onOpen}
-      // A category with no words in this build stays visible but is not worth opening. Disabling
-      // rather than hiding it is the honest signal: the category exists, the shipped dictionary
-      // just has nothing in it (every dialect but Kansai-ben, in a `common` build).
-      isDisabled={count === 0}
-      aria-label={
-        count === undefined
-          ? classifier.label
-          : `${classifier.label}, ${String(count)} words`
-      }
-    >
-      <span className={styles.rowLabel}>{classifier.label}</span>
-      <span className={styles.rowCount}>
-        {count === undefined ? "" : count.toLocaleString()}
-      </span>
-      <span className={styles.chevron} aria-hidden="true">
-        ›
-      </span>
-    </Button>
-  </li>
+  <NavRow
+    onPress={onOpen}
+    // A category with no words in this build stays visible but is not worth opening. Disabling
+    // rather than hiding it is the honest signal: the category exists, the shipped dictionary
+    // just has nothing in it (every dialect but Kansai-ben, in a `common` build).
+    isDisabled={count === 0}
+    count={count?.toLocaleString()}
+    label={
+      count === undefined
+        ? classifier.label
+        : `${classifier.label}, ${String(count)} words`
+    }
+  >
+    {classifier.label}
+  </NavRow>
 );
 
 /** One group's categories, each opening its word list. */
@@ -92,11 +80,11 @@ const CategoryList = ({
       {/* No <h1>: the breadcrumb's current crumb is this level's heading. */}
       {group === "jlpt" ? (
         <p className={styles.note}>
-          Levels are an unofficial estimate — official vocabulary lists have not
+          Levels are an unofficial estimate. No official vocabulary lists have
           been published since 2010.
         </p>
       ) : null}
-      <ul className={styles.list}>
+      <NavRows>
         {CLASSIFIERS[group]
           // Names and places need a dictionary that may not be downloaded — the same rule the tag
           // autocomplete applies, so the two surfaces offer the same vocabulary.
@@ -114,7 +102,7 @@ const CategoryList = ({
               onOpen={() => openWordList(c.id)}
             />
           ))}
-      </ul>
+      </NavRows>
     </div>
   );
 };
@@ -151,9 +139,9 @@ export const Browse = ({ group }: { group?: string }): React.ReactElement => {
           <BrowseHeader
             crumbs={[
               {
-                label: "⌂",
-                onPress: home ?? back,
-                ariaLabel: "Back to search"
+                label: "Back to search",
+                icon: "home",
+                onPress: home ?? back
               },
               { label: "Browse", onPress: () => openBrowse() },
               { label: active.label }
@@ -166,11 +154,13 @@ export const Browse = ({ group }: { group?: string }): React.ReactElement => {
               namesAvailable={counts?.namesAvailable ?? false}
             />
           ) : (
-            <LoadError
-              error={error}
-              context="counting the categories"
-              onRetry={(): void => void refetch()}
-            />
+            <div className={styles.body}>
+              <LoadError
+                error={error}
+                context="counting the categories"
+                onRetry={(): void => void refetch()}
+              />
+            </div>
           )}
         </>
       )}
@@ -215,11 +205,13 @@ export const BrowseTab = (): React.ReactElement => {
               namesAvailable={counts?.namesAvailable ?? false}
             />
           ) : (
-            <LoadError
-              error={error}
-              context="counting the categories"
-              onRetry={(): void => void refetch()}
-            />
+            <div className={styles.body}>
+              <LoadError
+                error={error}
+                context="counting the categories"
+                onRetry={(): void => void refetch()}
+              />
+            </div>
           )}
         </>
       )}

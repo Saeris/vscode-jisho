@@ -1,0 +1,12 @@
+/* Codicons are drawn on a 16px grid. 1.15em is 16px at the panel's default text size, and follows the text-scale setting. */
+.icon {
+  display: inline-flex;
+  flex: none;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+}
+
+.icon svg {
+  inline-size: 100%;
+  block-size: 100%;
+}

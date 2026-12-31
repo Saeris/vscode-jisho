@@ -13,6 +13,8 @@ import {
   type KanaSection
 } from "../../shared/kana-chart";
 import { useNavigate } from "../navigation";
+import choice from "../components/Choice.module.css";
+import heading from "../components/Heading.module.css";
 import styles from "./Browse.module.css";
 import kanaStyles from "./KanaBrowse.module.css";
 
@@ -45,7 +47,7 @@ const ChartSection = ({
 
   return (
     <section className={kanaStyles.section}>
-      <h2 className={kanaStyles.sectionTitle}>{section.label}</h2>
+      <h2 className={heading.section}>{section.label}</h2>
       <ListBox
         aria-label={`${section.label} chart`}
         className={kanaStyles.grid}
@@ -113,10 +115,10 @@ export const KanaBrowse = (): React.ReactElement => {
   const [script, setScript] = useState<KanaScript>("hiragana");
   return (
     <div className={styles.container}>
-      <div className={kanaStyles.body}>
-        <h1 className={styles.title}>Kana</h1>
+      <div className={styles.body}>
+        <h1 className={heading.title}>Kana</h1>
         <ToggleButtonGroup
-          className={kanaStyles.toggle}
+          className={`${choice.group} ${kanaStyles.toggle}`}
           selectionMode="single"
           // `disallowEmptySelection` is what makes this a toggle rather than a pair of checkboxes:
           // there is no meaningful "neither script" state for the chart to render.
@@ -131,10 +133,10 @@ export const KanaBrowse = (): React.ReactElement => {
             if (next === "hiragana" || next === "katakana") setScript(next);
           }}
         >
-          <ToggleButton id="hiragana" className={kanaStyles.toggleButton}>
+          <ToggleButton id="hiragana" className={choice.choice}>
             Hiragana
           </ToggleButton>
-          <ToggleButton id="katakana" className={kanaStyles.toggleButton}>
+          <ToggleButton id="katakana" className={choice.choice}>
             Katakana
           </ToggleButton>
         </ToggleButtonGroup>

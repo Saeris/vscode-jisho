@@ -30,7 +30,7 @@
   inset-inline-start: 50%;
   transform: translateX(-50%);
   z-index: 1;
-  font-size: 0.7rem;
+  font-size: var(--jisho-text-caption);
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;

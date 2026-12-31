@@ -3,8 +3,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  margin: 0 0 var(--jisho-gap);
+  gap: 8px;
+  margin: var(--jisho-gap) 0;
 }
 
 .title {
@@ -15,7 +15,7 @@
 .detail {
   margin: 0;
   color: var(--jisho-muted);
-  font-size: 0.85em;
+  font-size: var(--jisho-text-small);
   overflow-wrap: anywhere;
 }
 
@@ -53,13 +53,13 @@
 
 /* The fix is the primary action, as on the error state and the crash screen. */
 .primary {
-  padding: 2px 10px;
+  padding: 2px 12px;
   border: 1px solid transparent;
   border-radius: var(--jisho-radius);
   background: var(--vscode-button-background, var(--jisho-accent));
   color: var(--vscode-button-foreground, var(--jisho-fg));
   font: inherit;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
   cursor: pointer;
 }
 
@@ -73,7 +73,7 @@
   background: none;
   color: var(--jisho-link);
   font: inherit;
-  font-size: 0.9em;
+  font-size: var(--jisho-text-small);
   cursor: pointer;
   text-decoration: underline;
 }

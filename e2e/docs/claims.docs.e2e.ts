@@ -173,7 +173,7 @@ test("claim: a kanji's page says who writes it differently, and the forms are la
     name: /^(?:Stroke order|Component tree|Regional forms)/u
   });
   await expect(links.first()).toHaveText(/Stroke order/u);
-  await expect(links.last()).toHaveText(/^🌏Regional forms/u);
+  await expect(links.last()).toHaveText("Regional forms");
   await jisho
     .getByRole("button", { name: "Regional forms", exact: true })
     .click();
@@ -420,7 +420,7 @@ test("claim: an unfinished drawing still returns candidates", async () => {
   // this is the sentence that would become false.
   await returnToSearch(jisho);
   await jisho.getByRole("button", { name: /draw a kanji to search/i }).click();
-  const canvas = jisho.locator("svg").first();
+  const canvas = jisho.locator("svg[class*='canvas']");
   await expect(canvas).toBeVisible({ timeout: 20_000 });
   const box = await canvas.boundingBox();
   if (!box) throw new Error("the drawing canvas has no box");

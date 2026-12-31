@@ -70,7 +70,7 @@ test("capture: a word list, gojuon then by frequency", async ({
 
   // Frequency is the alternative, for reading the list as a study order. It drops the rail, which
   // would otherwise scroll to arbitrary places — the readings are in no particular sequence.
-  await jisho.getByRole("button", { name: "By frequency" }).click();
+  await jisho.getByRole("radio", { name: "By frequency" }).click();
   await expect(
     jisho.getByRole("navigation", { name: /jump to kana/i })
   ).toBeHidden();

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Button } from "react-aria-components";
 import { isSpeechAvailable, speak, SpeechSequence } from "../speech";
+import { Icon } from "./Icon";
 import styles from "./PlayButton.module.css";
 
 /**
@@ -47,7 +48,7 @@ export const PlayButton = ({
       onPress={() => void speak(text)}
       aria-label={label ?? `Play pronunciation of ${text}`}
     >
-      🔊
+      <Icon name="unmute" />
     </Button>
   );
 };
@@ -86,7 +87,7 @@ export const SequencePlayButton = ({
       }
       aria-label={playing ? `Stop ${label}` : `Play ${label} readings`}
     >
-      {playing ? "⏹" : "🔊"}
+      <Icon name={playing ? "debug-stop" : "unmute"} />
     </Button>
   );
 };

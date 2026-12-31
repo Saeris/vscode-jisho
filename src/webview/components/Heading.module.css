@@ -1,0 +1,17 @@
+/* The panel's two headings. Every view uses these, so a heading looks the same wherever it is. */
+
+/* A page's name. */
+.title {
+  margin: 0 0 12px;
+  font-size: var(--jisho-text-title);
+  font-weight: 600;
+}
+
+/* A section of a page, in the style of VS Code's own sidebar section headers. */
+.section {
+  margin: 0 0 4px;
+  color: var(--jisho-muted);
+  font-size: var(--jisho-text-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+}

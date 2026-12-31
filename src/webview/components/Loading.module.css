@@ -1,0 +1,12 @@
+/* The dictionary usually answers within a few milliseconds, and text that shows for one frame reads as a flicker. So the words wait a moment, and most loads never show them. */
+.loading {
+  margin: 0;
+  color: var(--jisho-muted);
+  animation: appear 0s 300ms backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
