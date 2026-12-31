@@ -56,6 +56,7 @@ import { linkToken, posToken } from "../src/shared/exampleLinks.ts";
 import { CLASSIFIER_BY_ID } from "../src/shared/classifiers.ts";
 import { searchFold, sortKey } from "../src/shared/kana.ts";
 import { fetchAcjkMap, voteRadicalPositions } from "./acjk.ts";
+import { fetchJmdictXml } from "./jmdict-xml.ts";
 import {
   OPENCC_SHA,
   REGIONS,
@@ -316,8 +317,13 @@ const fetchRetrying = async (
 };
 
 const fetchJson = async <T>(url: string): Promise<T> => {
+  // GitHub allows 60 anonymous requests an hour for each address, and CI runners share addresses, so a build could start with the limit already used up. Every URL read here is api.github.com's.
+  const token = process.env.GH_TOKEN ?? "";
   const res = await fetchRetrying(url, {
-    headers: { "User-Agent": "vscode-jisho-build" }
+    headers: {
+      "User-Agent": "vscode-jisho-build",
+      ...(token === "" ? {} : { Authorization: `Bearer ${token}` })
+    }
   });
   if (!res.ok) throw new Error(`GET ${url} → ${res.status} ${res.statusText}`);
   const data: T = await res.json();
@@ -438,7 +444,9 @@ const YENCKEN_RADICAL_URL = `${YENCKEN_BASE}/jyouyou__yehAndLiRadical.csv`;
 // Caveat worth remembering (see BACKLOG #26): wordfreq is a NEWSPAPER corpus, so it carries a
 // newspaper's skew — 端 ("edge") outranks 箸 ("chopsticks") because edges make the news and
 // chopsticks don't. It fixes the worst cases, not every case.
-const JMDICT_XML_URL = "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz";
+//
+// Where it comes from, and what happens when EDRDG is down: `jmdict-xml.ts`. The file is kept here for the data workflow to upload as the fallback copy.
+const JMDICT_XML_FILE = join(root, "assets", "JMdict_e.gz");
 
 // Pitch accent (Kanjium, CC-BY-SA-4.0). `accents.txt` is a TSV of `word ⇥ reading ⇥ pattern(s)`
 // (124,137 rows). Reading is empty when the word is already kana; patterns are comma-separated
@@ -884,10 +892,7 @@ export interface WordPriority {
  */
 const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
   console.log("Downloading JMdict_e.gz (priority tags)…");
-  const res = await fetchRetrying(JMDICT_XML_URL, {
-    headers: { "User-Agent": "vscode-jisho-build" }
-  });
-  if (!res.ok) throw new Error(`JMdict XML → ${res.status} ${res.statusText}`);
+  const { gz, fromCopy } = await fetchJmdictXml(fetchRetrying);
 
   const byId = new Map<string, WordPriority>();
   const gunzip = createGunzip();
@@ -931,13 +936,10 @@ const fetchWordPriorities = async (): Promise<Map<string, WordPriority>> => {
     }
   });
 
-  if (!res.body) throw new Error("JMdict XML response had no body");
-  // Feed the gunzip by iterating fetch's stream directly. `Readable.fromWeb` would be the tidier
-  // bridge, but the DOM and Node lib both declare a `ReadableStream` and they aren't assignable to
-  // each other here; async iteration sidesteps the clash without a cast.
-  for await (const chunk of res.body) gunzip.write(chunk);
-  gunzip.end();
+  gunzip.end(gz);
   await finished(gunzip);
+  // Kept only once it has unpacked completely, so a damaged download is never uploaded.
+  if (!fromCopy) writeFileSync(JMDICT_XML_FILE, gz);
   console.log(`  priority tags for ${byId.size} entries`);
   return byId;
 };

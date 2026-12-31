@@ -123,10 +123,12 @@ jobs:
           path: |
             assets/jisho.db
             assets/jisho.db.version
-          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'src/shared/ruby.ts', 'src/shared/exampleLinks.ts', 'src/shared/classifiers.ts', 'src/shared/kana.ts', 'src/shared/japanese.ts', 'src/shared/lazy.ts', 'src/host/tokenizer.ts', 'src/data/**', 'scripts/build-data.ts', 'scripts/glosses.ts', 'scripts/tatoeba.ts', 'scripts/acjk.ts', 'scripts/regional.ts', 'scripts/frequency.ts', 'scripts/wiktionary.ts', 'scripts/extract-wiktionary.ts', 'scripts/lindera-dict.ts') }}
+          key: jisho-db-common-${{ hashFiles('src/shared/schema.ts', 'src/shared/ruby.ts', 'src/shared/exampleLinks.ts', 'src/shared/classifiers.ts', 'src/shared/kana.ts', 'src/shared/japanese.ts', 'src/shared/lazy.ts', 'src/host/tokenizer.ts', 'src/data/**', 'scripts/build-data.ts', 'scripts/glosses.ts', 'scripts/tatoeba.ts', 'scripts/acjk.ts', 'scripts/regional.ts', 'scripts/frequency.ts', 'scripts/wiktionary.ts', 'scripts/extract-wiktionary.ts', 'scripts/lindera-dict.ts', 'scripts/jmdict-xml.ts') }}
 
       - name: Build the dictionary database
         if: steps.db-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: vp exec node scripts/build-data.ts --no-archive
 
       # The host bundle, so `scripts/__tests__/packaging.spec.ts` has something to inspect. That

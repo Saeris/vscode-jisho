@@ -32,6 +32,7 @@ on:
       - "scripts/wiktionary.ts"
       - "scripts/extract-wiktionary.ts"
       - "scripts/lindera-dict.ts"
+      - "scripts/jmdict-xml.ts"
   workflow_dispatch:
     inputs:
       publish:
@@ -116,6 +117,8 @@ jobs:
       # it since 2026-08-09, but nothing BUILT it, so every run since failed at the upload ("no
       # matches found for assets/jisho-common.db.zst.sha256") and published nothing.
       - name: Build common word dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: vp run build:data
 
       - name: Verify common word dictionary
@@ -134,9 +137,13 @@ jobs:
       # Word DB (~218k entries) → assets/jisho.db + the jisho-full.db.zst trio (.zst, .sha256,
       # .version). Then the names DB (~743k JMnedict entries) → its own jisho-names.db.zst trio.
       - name: Build full word dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: vp run build:data:full
 
       - name: Build names dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: vp run build:data:names
 
       # Re-open each built DB and assert it answers, its schema version matches, and the compressed
@@ -226,3 +233,20 @@ jobs:
             } > /tmp/dictionary-notes.md
             gh release edit "$tag" --notes-file /tmp/dictionary-notes.md
           done
+
+      # The copy that a build falls back to when EDRDG cannot be reached (scripts/jmdict-xml.ts). Absent when this build used the copy itself. Only for the current commit, so that two schemas never upload it at once.
+      - name: Keep a copy of JMdict's XML
+        if: matrix.ref == github.sha && (github.event_name == 'push' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -f assets/JMdict_e.gz ]; then
+            echo "EDRDG could not be reached, so there is nothing newer to keep."
+            exit 0
+          fi
+          gh release view jmdict-source >/dev/null 2>&1 || \
+            gh release create jmdict-source --latest=false \
+              --title "JMdict source (copy)" \
+              --notes "A copy of JMdict_e.gz from https://www.edrdg.org/pub/Nihongo/, for building the dictionary when EDRDG cannot be reached. © the Electronic Dictionary Research and Development Group, used under the EDRDG Licence (https://www.edrdg.org/edrdg/licence.html). Refreshed in place, so the tag date is not the file's date."
+          gh release upload jmdict-source --clobber assets/JMdict_e.gz
