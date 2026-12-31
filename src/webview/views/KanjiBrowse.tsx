@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
-import type { Selection } from "react-aria-components";
 import {
   KANJI_LIST_BY_ID,
   KANJI_LIST_GROUPS,
@@ -10,6 +9,7 @@ import {
 import { useNavigate } from "../navigation";
 import { kanjiListQuery } from "../queries";
 import { BrowseHeader } from "../components/BrowseHeader";
+import { LoadError } from "../components/LoadError";
 import { RegionalBrowse } from "./RegionalBrowse";
 import styles from "./Browse.module.css";
 import kanjiStyles from "./KanjiBrowse.module.css";
@@ -79,9 +79,6 @@ const GroupList = ({
   </div>
 );
 
-// ListBox opens on Enter via onAction; selection stays uncontrolled like the search results.
-const noop = (_: Selection): void => {};
-
 /**
  * One list's characters, as a grid.
  *
@@ -99,14 +96,18 @@ const KanjiList = ({
   onRoot: () => void;
 }): React.ReactElement => {
   const { openKanji } = useNavigate();
-  const { data, isPending } = useQuery(kanjiListQuery(id));
+  const { data, isPending, error, refetch } = useQuery(kanjiListQuery(id));
   const kanji = data ?? [];
 
   // The header renders even while loading, so the row does not appear late and shift the grid down.
   const header = (
     <BrowseHeader
       crumbs={[{ label: "Kanji", onPress: onRoot }, { label }]}
-      count={isPending ? undefined : `${kanji.length.toLocaleString()} kanji`}
+      count={
+        data === undefined
+          ? undefined
+          : `${kanji.length.toLocaleString()} kanji`
+      }
     />
   );
 
@@ -118,6 +119,18 @@ const KanjiList = ({
       </>
     );
   }
+  if (error !== null) {
+    return (
+      <>
+        {header}
+        <LoadError
+          error={error}
+          context="opening a kanji list"
+          onRetry={(): void => void refetch()}
+        />
+      </>
+    );
+  }
   return (
     <>
       {header}
@@ -126,8 +139,7 @@ const KanjiList = ({
           aria-label={`${label} kanji`}
           className={kanjiStyles.grid}
           layout="grid"
-          selectionMode="single"
-          onSelectionChange={noop}
+          selectionMode="none"
           onAction={(key) => openKanji(String(key))}
           items={kanji}
         >

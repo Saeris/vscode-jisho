@@ -15,12 +15,14 @@
 import * as vscode from "vscode";
 import {
   auxiliaryAt,
+  compoundsOf,
   describeGroupHtml,
-  groupSegments,
   japaneseRunAt,
   resolveWord,
   stripRuby,
+  suffixAt,
   toStrippedIndex,
+  wordsOfRun,
   type SegmentGroup
 } from "./hover";
 import {
@@ -30,10 +32,16 @@ import {
   type GrammarNote
 } from "../shared/grammar";
 import { wordHoverMarkdown } from "../shared/hoverHtml";
-import { asPartOfSpeech } from "../shared/pos";
 import type { DetailedSegment } from "./tokenizer";
-import type { PartOfSpeech, WordDetailDto } from "../shared/messages";
+import type {
+  PartOfSpeech,
+  SearchResultDto,
+  WordDetailDto
+} from "../shared/messages";
 import { hasKanji } from "../shared/japanese";
+
+/** The entry a word resolved to. */
+type HoverMatch = Pick<SearchResultDto, "id" | "headword" | "common">;
 
 /**
  * Everything the hover needs from the outside world, injected so this module stays free of the
@@ -47,10 +55,7 @@ export interface HoverDeps {
   /** Tokenize a Japanese run into folded segments. */
   segment: (text: string) => Promise<DetailedSegment[]>;
   /** Search for the best dictionary match id for a lookup form. */
-  search: (
-    lookup: string,
-    limit: number
-  ) => Promise<Array<{ id: string; headword: string }>>;
+  search: (lookup: string, limit: number) => Promise<HoverMatch[]>;
   /**
    * Resolve a tokenizer (lemma, POS) directly to the best entry — POS-aware, so a verb lemma resolves
    * to the verb entry rather than a same-reading noun (する→為る, not 擦る/死). Null when the lemma
@@ -60,7 +65,7 @@ export interface HoverDeps {
     lemma: string,
     pos: PartOfSpeech,
     reading?: string
-  ) => Promise<{ id: string; headword: string } | null>;
+  ) => Promise<HoverMatch | null>;
   /** Full entry for an id. */
   getWord: (id: string) => Promise<WordDetailDto | null>;
 }
@@ -73,18 +78,19 @@ const grammarMarkdown = (markdown: string): vscode.MarkdownString => {
   return md;
 };
 
+/** The range of a stretch of one line. */
+const lineRange = (
+  line: number,
+  [start, end]: [number, number]
+): vscode.Range => new vscode.Range(line, start, line, end);
+
 /** A grammar-note hover over a given original-line span. */
 const noteHover = (
   heading: string,
   note: GrammarNote,
-  line: number,
-  startCol: number,
-  endCol: number
+  range: vscode.Range
 ): vscode.Hover =>
-  new vscode.Hover(
-    grammarMarkdown(noteToMarkdown(heading, note)),
-    new vscode.Range(line, startCol, line, endCol)
-  );
+  new vscode.Hover(grammarMarkdown(noteToMarkdown(heading, note)), range);
 
 /** The rich word-definition body: ruby headword, breakdown, glosses, POS pills, example, link. */
 const wordDefinitionMarkdown = (
@@ -113,6 +119,9 @@ const wordDefinitionMarkdown = (
   return md;
 };
 
+/** How far from the cursor a hover reads. No sentence is this long. */
+const HOVER_REACH = 1000;
+
 /** All the hover reads of a document. The Markdown preview asks about text that is not in one. */
 export interface HoverText {
   lineAt: (line: number) => { text: string };
@@ -129,33 +138,54 @@ export const provideHover = async (
   // Work on the line with mirrordown ruby markup stripped ({食|た}べました → 食べました): the braces
   // would otherwise split the Japanese run. All indexes below are stripped-space; the maps translate
   // back for the highlight range.
-  const line = document.lineAt(position.line).text;
-  const stripped = stripRuby(line, "drop");
-  const cursor = toStrippedIndex(stripped, position.character);
+  // Only the text around the cursor: a minified file or a data dump is one line, and a megabyte of it held the extension host for a tenth of a second on every hover.
+  const { text } = document.lineAt(position.line);
+  const from = Math.max(0, position.character - HOVER_REACH);
+  const stripped = stripRuby(
+    text.slice(from, position.character + HOVER_REACH),
+    "drop"
+  );
+  const cursor = toStrippedIndex(stripped, position.character - from);
+  /** The columns of the line that a stretch of the stripped text came from. */
+  const columns = (start: number, length: number): [number, number] => [
+    from + stripped.starts[start],
+    from + stripped.ends[start + length - 1]
+  ];
   const run = japaneseRunAt(stripped.text, cursor);
   if (run === null) return undefined;
 
-  // A particle that is its own run (the は in これは、) never reaches the tokenizer path below, which
-  // only tokenizes kanji-bearing runs. Answer it directly: a single character has no segmentation to
-  // get wrong.
+  /** The definition of an entry, over the part of the run it explains. */
+  const definitionHover = async (
+    match: HoverMatch,
+    start: number,
+    length: number,
+    group?: SegmentGroup
+  ): Promise<vscode.Hover | undefined> => {
+    if (token.isCancellationRequested) return undefined;
+    const word = await deps.getWord(match.id);
+    if (word === null) return undefined;
+    return new vscode.Hover(
+      wordDefinitionMarkdown(word, match.headword, group),
+      lineRange(position.line, columns(start, length))
+    );
+  };
+
+  // A particle that is its own run (the は in 「これ」は「本」). Answer it directly: a single character
+  // has no segmentation to get wrong.
   if (deps.grammarEnabled() && Array.from(run.text).length === 1) {
     const particle = PARTICLE_NOTES[run.text];
     if (particle) {
       return noteHover(
         run.text,
         particle,
-        position.line,
-        stripped.starts[run.start],
-        stripped.ends[run.start]
+        lineRange(position.line, columns(run.start, 1))
       );
     }
   }
 
   // Group auxiliaries (and a verb's て/で) onto their verb/adjective, so hovering anywhere in
   // 食べたくなかった resolves 食べる — not the たい fragment under the cursor.
-  const groups = hasKanji(run.text)
-    ? groupSegments(await deps.segment(run.text))
-    : [];
+  const groups = await wordsOfRun(run.text, deps.segment);
   const {
     surface,
     lookup,
@@ -171,9 +201,7 @@ export const provideHover = async (
       return noteHover(
         group.surface,
         particle,
-        position.line,
-        stripped.starts[wordStart],
-        stripped.ends[wordStart + group.surface.length - 1]
+        lineRange(position.line, columns(wordStart, group.surface.length))
       );
     }
   }
@@ -189,41 +217,64 @@ export const provideHover = async (
       return noteHover(
         `〜${auxLemma}`,
         auxNote,
-        position.line,
-        stripped.starts[wordStart],
-        stripped.ends[wordStart + surface.length - 1]
+        lineRange(position.line, columns(wordStart, surface.length))
       );
     }
   }
 
   // Content word → dictionary definition.
-  if (Array.from(lookup).length > 12) return undefined; // a long kana sentence isn't a lookup
+  // One kana cut out of an all-kana run is the tokenizer guessing (えいが → え + いが), and nearly any
+  // kana is a word: saying nothing is better than 絵.
+  if (surface.length === 1 && run.text.length > 1 && !hasKanji(run.text)) {
+    return undefined;
+  }
+  // A phrase with an entry of its own is that entry: しかたがない, not 仕方. One that ends in a
+  // particle is left alone, because これは has an entry too, and これ is what the reader points at.
+  if (
+    groups.length > 1 &&
+    !hasKanji(run.text) &&
+    groups.at(-1)?.parts[0].pos !== "particle"
+  ) {
+    const phrase = await deps.resolveByLemma(run.text, "other", run.text);
+    if (phrase !== null) {
+      return definitionHover(phrase, run.start, run.text.length);
+    }
+  }
+  // A word with a suffix, when it has an entry as written: 三人, 食べ方. Otherwise a cursor on the suffix asks about the suffix: the さん of 田中さん.
+  if (group !== undefined) {
+    for (const written of compoundsOf(group)) {
+      const compound = await deps.resolveByLemma(written, "noun");
+      if (compound !== null) {
+        return definitionHover(compound, wordStart, written.length);
+      }
+    }
+    const suffix = suffixAt(group, wordStart, cursor);
+    if (suffix !== null) {
+      const { part, start } = suffix;
+      const match = await deps.resolveByLemma(part.lemma, "noun", part.reading);
+      if (match !== null) {
+        return definitionHover(match, start, part.surface.length);
+      }
+    }
+  }
   // Resolve POS-aware when the tokenizer categorized the word: passing its (lemma, POS) directly
   // resolves する→為る (verb), not 擦る "to rub" (freq-ranked), and し's lemma する→為る, not 死. Fall
   // back to `search` when there's no group POS (a pure-kana run the tokenizer couldn't segment).
-  const rawPos = group?.parts[0]?.pos;
-  const pos = rawPos === undefined ? "other" : asPartOfSpeech(rawPos);
+  const pos = group?.parts[0]?.pos ?? "other";
   // The tokenizer's reading disambiguates homographs (本 read ほん is 本, not 元/もと).
   const reading = group?.parts[0]?.reading;
-  let match: { id: string; headword: string } | null;
+  let match: HoverMatch | null;
   if (pos === "other") {
     const results = await deps.search(lookup, 1);
     match = results.length > 0 ? results[0] : null;
   } else {
     match = await deps.resolveByLemma(lookup, pos, reading);
   }
-  if (token.isCancellationRequested || match === null) return undefined;
-  const word = await deps.getWord(match.id);
-  if (word === null) return undefined;
-
-  const md = wordDefinitionMarkdown(word, match.headword, group);
-  return new vscode.Hover(
-    md,
-    new vscode.Range(
-      position.line,
-      stripped.starts[wordStart],
-      position.line,
-      stripped.ends[wordStart + surface.length - 1]
-    )
-  );
+  if (match === null) return undefined;
+  // Written in kana, a word that is both rare and normally in kanji is a homophone the tokenizer
+  // landed on, not what the writer meant: ぼく is not 墨.
+  if (!hasKanji(run.text) && hasKanji(match.headword) && !match.common) {
+    return undefined;
+  }
+  return definitionHover(match, wordStart, surface.length, group);
 };

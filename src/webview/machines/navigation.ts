@@ -100,12 +100,20 @@ export interface NavContext {
    */
   selectedSegment: number | null;
   /**
+   * The `#tag` filters in the search box, by `Classifier.id`.
+   *
+   * Beside `searchQuery` because one edit changes both, and because a search from elsewhere (a cross-reference, "Look Up Selection", handwriting) replaces both. They were the search view's own state, which such a search could not reach: the tag left the box and went on filtering the results.
+   *
+   * Not restored by `hydrateContext`: the box is rebuilt from the text alone.
+   */
+  tags: string[];
+  /**
    * Which section of the navigation root is showing (#55).
    *
    * The ONLY per-tab state the machine holds. Everything else a tab remembers — breadcrumb depth,
    * scroll position, list virtualisation — lives in component state kept alive by the tab panels
    * being force-mounted rather than unmounted, so there is nothing to serialise and nothing to
-   * restore. This one field is here because `<Activity>`-style preservation dies with the document,
+   * restore. This one field is here because keeping a view mounted (`Kept`) dies with the document,
    * which a VS Code restart or window reload recreates; without persisting it the panel would reopen
    * on Search no matter where the user was.
    */
@@ -121,7 +129,7 @@ export interface NavContext {
    * crumb did the same thing, and neither reached the root.
    *
    * Scroll position and list virtualisation stay in component state as before — those are
-   * genuinely private to a panel, and `<Activity>` keeps them alive. This is shared, because a view
+   * genuinely private to a panel, and `Kept` keeps them alive. This is shared, because a view
    * outside the root needs to set it.
    *
    * Deliberately NOT restored by `hydrateContext`: reopening a collapsed sidebar at the top of the
@@ -136,6 +144,7 @@ export const freshContext = (): NavContext => ({
   forwardStack: [],
   searchQuery: "",
   selectedSegment: null,
+  tags: [],
   tab: "search",
   browseGroup: undefined
 });
@@ -160,7 +169,7 @@ export type NavEvent =
   /** Re-enter the view `back` just left — the forward mouse button, and the browser's ⟩. */
   | { type: "forward" }
   | { type: "home" }
-  | { type: "setSearchQuery"; query: string }
+  | { type: "setSearchQuery"; query: string; tags?: string[] }
   /** Filter the results to one breakdown chip, or `null` to show the whole sentence again (#16). */
   | { type: "selectSegment"; index: number | null }
   /** Switch the navigation root's section (#55). Does not navigate, so it pushes no history. */
@@ -353,6 +362,8 @@ const define = (initial: NavContext, persist: Persist) =>
       setQuery: assign({
         searchQuery: ({ context, event }) =>
           event.type === "setSearchQuery" ? event.query : context.searchQuery,
+        tags: ({ event }) =>
+          event.type === "setSearchQuery" ? (event.tags ?? []) : [],
         selectedSegment: () => null
       }),
       /**
@@ -370,6 +381,7 @@ const define = (initial: NavContext, persist: Persist) =>
         tab: () => "search" as const,
         searchQuery: ({ context, event }) =>
           event.type === "searchFor" ? event.term : context.searchQuery,
+        tags: () => [],
         selectedSegment: () => null
       }),
       appendToSearch: assign({
@@ -380,15 +392,25 @@ const define = (initial: NavContext, persist: Persist) =>
           event.type === "appendToSearch"
             ? context.searchQuery + event.char
             : context.searchQuery,
+        tags: () => [],
         selectedSegment: () => null
       }),
       selectSegment: assign({
         selectedSegment: ({ context, event }) =>
           event.type === "selectSegment" ? event.index : context.selectedSegment
       }),
+      /**
+       * Show a section. A word list opened from Vocab sits above the root with the tab bar still showing, so choosing another section leaves that list. Without that the bar changed and the list stayed.
+       */
       selectTab: assign({
         tab: ({ context, event }) =>
-          event.type === "selectTab" ? event.tab : context.tab
+          event.type === "selectTab" ? event.tab : context.tab,
+        stack: ({ context }) =>
+          context.stack.length > 1
+            ? [{ name: "search" } satisfies View]
+            : context.stack,
+        forwardStack: ({ context }) =>
+          context.stack.length > 1 ? [] : context.forwardStack
       }),
       selectBrowseGroup: assign({
         browseGroup: ({ context, event }) =>
@@ -573,6 +595,7 @@ export const hydrateContext = (persisted: unknown): NavContext => {
       typeof selectedSegment === "number" && selectedSegment >= 0
         ? selectedSegment
         : null,
+    tags: [],
     tab: restoredTab
   };
 };

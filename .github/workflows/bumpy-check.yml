@@ -18,6 +18,6 @@ jobs:
           node-version: "lts"
           cache: true
 
-      - run: vp dlx @varlock/bumpy ci check
+      - run: vp exec bumpy ci check
         env:
           GH_TOKEN: ${{ github.token }}

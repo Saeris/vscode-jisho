@@ -137,6 +137,20 @@ describe("dictionary lifecycle", () => {
     expect(life.status).toEqual({ state: "ready" });
   });
 
+  it("stops showing progress when an update's download fails", async () => {
+    // WHY: the panel said "Updating the dictionary — 40%" for the rest of the session after the connection dropped.
+    const h = harness();
+    const life = new DictionaryLifecycle(h.deps);
+    await life.acquire();
+    await expect(
+      life.update(async (_swap, onProgress) => {
+        onProgress(40);
+        throw new Error("offline");
+      })
+    ).rejects.toThrow("offline");
+    expect(life.status).toEqual({ state: "ready" });
+  });
+
   it("makes a request during the swap wait for the new file", async () => {
     // WHY: a request arriving between close and reopen must neither reopen the file being replaced
     // nor fail — it waits the fraction of a second the swap takes.

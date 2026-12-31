@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { contentSegmentCount, segment } from "../tokenizer";
 
+const surfacesOf = async (text: string): Promise<string[]> =>
+  (await segment(text)).map((s) => s.surface);
+
 // These run against the real Lindera WASM (loaded synchronously at require in the node env).
 describe("tokenizer.segment", () => {
   it("segments a multi-word sentence into content units and particles", async () => {
@@ -31,6 +34,25 @@ describe("tokenizer.segment", () => {
     const segments = await segment("たかくない");
     const adj = segments.find((s) => s.pos === "adjective");
     expect(adj?.lemma).toBe("たかい");
+  });
+
+  it("keeps 時, こと and the like apart from the clause before them", async () => {
+    // WHY: 帰る時 was one word, "to return", for the hover, the breakdown and Add Spacing.
+    await expect(surfacesOf("帰る時")).resolves.toEqual(["帰る", "時"]);
+    await expect(surfacesOf("食べることが好き")).resolves.toEqual([
+      "食べる",
+      "こと",
+      "が",
+      "好き"
+    ]);
+    await expect(surfacesOf("食べるんです")).resolves.toEqual(["食べるんです"]);
+  });
+
+  it("does not make a verb of the noun of time before する", async () => {
+    // WHY: 昨日した is not a verb 昨日する, and した was hidden inside it.
+    const [when, did] = await segment("昨日した");
+    expect(when).toMatchObject({ surface: "昨日", pos: "noun" });
+    expect(did).toMatchObject({ lemma: "する", pos: "verb" });
   });
 
   it("counts only content segments for the breakdown decision", async () => {

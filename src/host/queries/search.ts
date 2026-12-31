@@ -13,7 +13,7 @@ import {
 } from "../deinflect";
 import { anyPosMatches } from "../../shared/pos";
 import { toHiragana } from "../../shared/ruby";
-import { hasKanji, isKanjiChar } from "../../shared/japanese";
+import { hasKanji, isKanjiChar, normalizeQuery } from "../../shared/japanese";
 import { byFrequency, parseCodes, parseStrings, stripHonorific } from "./parse";
 
 /**
@@ -141,7 +141,7 @@ export const search = async (
   limit = 50,
   extraLemmas: string[] = []
 ): Promise<SearchResultDto[]> => {
-  const query = rawQuery.trim();
+  const query = normalizeQuery(rawQuery);
   if (query === "") return [];
 
   // Latin (English/romaji) queries match case-insensitively against `term_lower`; any query
@@ -163,6 +163,9 @@ export const search = async (
   //   - primary: the word's main surface (first writing/reading, or first gloss of the first
   //     sense) outranks the same match buried in a later gloss — this puts 水 first for "water".
   //   - common: a mild bonus, not the primary key.
+  //   - kana spelling: a reading typed exactly most likely means the word normally WRITTEN that
+  //     way. する is 為る before 擦る, and はい is "yes" before 肺. Common entries only, because most
+  //     short readings have a rare kana-only homophone.
   //   - length penalty (capped): shorter matched terms are closer matches, so 勉強 beats 勉強家.
   //   - breadth penalty (capped): a gloss sharing its sense with many near-synonyms is a weaker
   //     signal. 食べる's first sense is just "to eat"; 喫する's is "to eat, to drink, to smoke,
@@ -202,6 +205,11 @@ export const search = async (
               END
               + CASE WHEN st.is_primary = 1 THEN 10 ELSE 0 END
               + CASE WHEN st.is_common = 1 THEN 5 ELSE 0 END
+              + CASE
+                  WHEN ${column} = ?1 AND kind IN ('kana', 'romaji') AND st.is_common = 1
+                   AND (w.is_uk = 1 OR NOT EXISTS (SELECT 1 FROM kanji k WHERE k.word_id = w.id))
+                  THEN 3 ELSE 0
+                END
               - MIN(LENGTH(${column}) - LENGTH(?1), 15)
               - MIN(st.sense_breadth - 1, 6)
             ) AS score,
@@ -225,7 +233,11 @@ export const search = async (
   // reached as several classes (れば → any verb) keeps the union. Extra lemmas from the tokenizer
   // carry no conditions (they're already the right word), so they bypass POS validation.
   const byTerm = new Map<string, Condition[]>();
+  // The tokenizer read the whole query, so its lemmas need no validating and rank above the rules'
+  // guesses: 行った is 行く, while the rules can only offer 行う.
+  const fromTokenizer = new Set(extraLemmas);
   const addCandidate = (c: Candidate): void => {
+    if (fromTokenizer.has(c.term)) return;
     const existing = byTerm.get(c.term);
     if (existing) existing.push(...c.conditions);
     else byTerm.set(c.term, [...c.conditions]);
@@ -243,6 +255,9 @@ export const search = async (
     for (const c of deinflectCandidates(needle)) addCandidate(c);
   }
   byTerm.delete(needle);
+  // A few entries are written in the very forms that `normalizeQuery` replaces (㍻, ﾀﾋ).
+  const typed = rawQuery.trim();
+  if (typed !== query) byTerm.set(typed, []);
 
   interface Ranked {
     score: number;
@@ -263,11 +278,6 @@ export const search = async (
     // Fetch matched entries WITH the term that matched and the entry's POS codes, so a deinflection
     // is only accepted when the entry's part of speech is compatible with the conjugation that
     // produced it — rejecting して → 汁 (a noun) or きます → any non-verb, while keeping して → する.
-    //
-    // `term = ? OR term = ?` rather than `term IN (…)`: Turso does not use the index for IN, and
-    // measured 0.3788ms against 0.0200ms for the equivalent OR chain on this table — a 19x
-    // full-scan penalty on the common subset, which grows with the table. Same index-friendliness
-    // rule as the LIKE ban in CONVENTIONS.md.
     const deinflected = await store.all<{
       word_id: string;
       term: string;
@@ -283,7 +293,7 @@ export const search = async (
          FROM search_terms st
          JOIN words w ON w.id = st.word_id
         WHERE kind IN ('kanji', 'kana')
-          AND (${list.map(() => "term = ?").join(" OR ")})
+          AND term IN (${list.map(() => "?").join(",")})
         GROUP BY st.word_id, st.term
         LIMIT ?`,
       ...list,
@@ -299,7 +309,8 @@ export const search = async (
           continue;
         }
       }
-      const score = 90 + (row.common === 1 ? 5 : 0);
+      const score =
+        90 + (fromTokenizer.has(row.term) ? 6 : 0) + (row.common === 1 ? 5 : 0);
       const existing = merged.get(row.word_id);
       if (!existing || existing.score < score) {
         merged.set(row.word_id, {
@@ -360,16 +371,17 @@ const resolveExact = async (
 
   // Candidate entries whose kana reading OR kanji writing equals the lemma, with the signals the
   // ranking needs: whether the lemma matched a kanji writing, the POS codes + `uk` misc across
-  // senses, whether any common kanji writing exists, frequency and commonness.
+  // senses, whether it has a kanji writing, frequency and commonness.
   const rows = await store.all<{
     word_id: string;
     kanji_match: number;
     reading_match: number;
+    /** NULL for an entry with no kana rows. */
+    common_reading: number | null;
     pos_codes: string | null;
     uk: number | null;
     sense_count: number;
-    // NULL for a kana-only word (no kanji rows to MAX over).
-    has_common_kanji: number | null;
+    has_kanji: number;
     freq_rank: number | null;
     common: number;
   }>(
@@ -383,12 +395,14 @@ const resolveExact = async (
                FROM kanji WHERE word_id = w.id) AS kanji_match,
             (SELECT MAX(CASE WHEN text = ?2 THEN 1 ELSE 0 END)
                FROM kana WHERE word_id = w.id) AS reading_match,
+            (SELECT MAX(CASE WHEN text IN (?1, ?2) THEN is_common ELSE 0 END)
+               FROM kana WHERE word_id = w.id) AS common_reading,
             (SELECT group_concat(t.code, ' ') FROM sense_tags t
                 JOIN senses se ON se.id = t.sense_id
                WHERE se.word_id = w.id AND t.kind = 'pos') AS pos_codes,
             w.is_uk AS uk,
             (SELECT COUNT(*) FROM senses WHERE word_id = w.id) AS sense_count,
-            (SELECT MAX(is_common) FROM kanji WHERE word_id = w.id) AS has_common_kanji,
+            EXISTS (SELECT 1 FROM kanji WHERE word_id = w.id) AS has_kanji,
             w.freq_rank AS freq_rank,
             w.is_common AS common
        FROM words w
@@ -404,9 +418,9 @@ const resolveExact = async (
   const scored = rows.map((r) => {
     const codes = parseCodes(r.pos_codes);
     const posOk = anyPosMatches(pos, codes);
-    // Kana lemma normally written in kana: `uk`, or the entry has no common kanji form.
-    const kanaPrimary =
-      !lemmaHasKanji && (r.uk === 1 || (r.has_common_kanji ?? 0) === 0);
+    // Kana lemma normally written in kana: `uk`, or the entry has no kanji form at all. One whose
+    // kanji is merely rare is a rare word, not a kana one: すいた is 空いた, not 梳いた.
+    const kanaPrimary = !lemmaHasKanji && (r.uk === 1 || r.has_kanji === 0);
     return {
       id: r.word_id,
       common: r.common === 1,
@@ -417,6 +431,8 @@ const resolveExact = async (
         (lemmaHasKanji && r.kanji_match === 1 ? 1000 : 0) +
         (posOk ? 400 : 0) +
         (kanaPrimary ? 200 : 0) +
+        // あなた is 貴方, not 彼方, which is かなた and only rarely あなた.
+        (r.common_reading === 1 ? 100 : 0) +
         (r.common === 1 ? 20 : 0) +
         // Sense breadth as a "workhorse word" tiebreaker, ABOVE frequency: when two entries share a
         // reading and everything above is level (成る "become", 11 senses, vs 生る "bear fruit", 1),
@@ -448,11 +464,12 @@ const resolveExact = async (
  *      a writing-level signal (元 is a common word) that says nothing about which reading was meant,
  *   2. a KANJI-writing match when the lemma has kanji (the writing identifies the word),
  *   3. POS-compatible senses (verb entry for a verb lemma — rejects the noun 死 for する's stem),
- *   4. for a KANA lemma, entries normally written in kana (`uk`, or no common kanji form) — this is
+ *   4. for a KANA lemma, entries normally written in kana (`uk`, or no kanji form) — this is
  *      what floats 為る above 擦る, since freq_rank is backwards for usually-kana words,
- *   5. sense breadth (a many-sensed entry is the everyday word — 成る "become" over 生る "bear
+ *   5. an entry for which the reading is a common one (あなた is 貴方, not 彼方),
+ *   6. sense breadth (a many-sensed entry is the everyday word — 成る "become" over 生る "bear
  *      fruit"), ABOVE frequency because freq_rank scores the kanji character, not the word,
- *   6. then frequency, then common.
+ *   7. then frequency, then common.
  * Returns null when nothing matches the lemma at all (the caller falls back to `search`).
  */
 export const resolveByLemma = async (

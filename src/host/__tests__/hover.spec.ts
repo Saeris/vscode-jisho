@@ -7,7 +7,9 @@ import {
   japaneseRunAt,
   stripRuby,
   toStrippedIndex,
-  wordAt
+  wordAt,
+  wordsOfRun,
+  type PosSegment
 } from "../hover";
 import { japaneseRuns } from "../../shared/japanese";
 
@@ -159,6 +161,38 @@ describe("groupSegments", () => {
         { surface: "を", lemma: "を" },
         { surface: "見せて", lemma: "見せる" }
       ]
+    );
+  });
+});
+
+describe("wordsOfRun", () => {
+  const kare: PosSegment[] = [
+    { surface: "かれ", lemma: "かれる", pos: "verb" },
+    { surface: "は", lemma: "は", pos: "particle" }
+  ];
+
+  it("takes a verb stem before は as the noun it must be, in a run with no kanji", async () => {
+    // WHY: without kanji the tokenizer reads 彼 as the stem of 枯れる, and the hover said "to wither" for "he".
+    const [word] = await wordsOfRun("かれは", async () => kare);
+    expect(word).toMatchObject({ lemma: "かれ", parts: [{ pos: "noun" }] });
+  });
+
+  it("keeps a conjugated verb a verb", async () => {
+    // WHY: たべたのは has a verb before a particle too, but its auxiliary shows that it is one. よめよ is an imperative, which is a bare stem that よ can follow.
+    const taberu: PosSegment[] = [
+      { surface: "たべ", lemma: "たべる", pos: "verb" },
+      { surface: "た", lemma: "た", pos: "auxiliary" },
+      { surface: "の", lemma: "の", pos: "particle" }
+    ];
+    const yome: PosSegment[] = [
+      { surface: "よめ", lemma: "よむ", pos: "verb" },
+      { surface: "よ", lemma: "よ", pos: "particle" }
+    ];
+    expect((await wordsOfRun("たべたの", async () => taberu))[0].lemma).toBe(
+      "たべる"
+    );
+    expect((await wordsOfRun("よめよ", async () => yome))[0].lemma).toBe(
+      "よむ"
     );
   });
 });

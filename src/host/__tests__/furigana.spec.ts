@@ -38,6 +38,13 @@ describe("addFuriganaToLine", () => {
     await expect(addFuriganaToLine(once)).resolves.toBe(once);
   });
 
+  it("skips a word whose reading it does not know", async () => {
+    // WHY: 嗤 is not in the tokenizer's dictionary, so 嗤う came back as {嗤う|う}. A wrong reading teaches it.
+    await expect(addFuriganaToLine("彼を嗤う")).resolves.toBe(
+      "{彼|かれ}を嗤う"
+    );
+  });
+
   it("leaves English and pure-kana text untouched", async () => {
     const line = "I said これはペンです to him";
     await expect(addFuriganaToLine(line)).resolves.toBe(line);

@@ -351,11 +351,12 @@ export class JishoViewProvider
    * Never throws, deliberately. This is called while filing a report — often BECAUSE something is
    * broken, and a failure to open the dictionary is exactly the kind of bug being reported. A
    * reporter that threw here would fail precisely when it is most needed, so an unreadable
-   * dictionary degrades to "unknown" rows in the table rather than to no report at all.
+   * dictionary degrades to "unknown" rows in the table rather than to no report at all. One that is
+   * not installed does too: a report must not start its download.
    */
   async dictionaryMeta(): Promise<Record<string, string> | undefined> {
     try {
-      return await (await this.#dict()).getMeta();
+      return await (await this.#installedDict()).getMeta();
     } catch {
       return undefined;
     }

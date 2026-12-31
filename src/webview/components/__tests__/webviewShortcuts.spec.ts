@@ -20,35 +20,38 @@ const press = (
 });
 
 describe("editing chords", () => {
-  it("claims Select All and Paste on both platform modifiers", () => {
+  it("claims Select All and Paste on the platform's own modifier", () => {
     // WHY: the reports are macOS (Cmd), but the same interception applies to Ctrl on Windows and
-    // Linux — and the field must not depend on which one the user pressed.
-    expect(editingChord(press("a", { meta: true }))).toBe("selectAll");
-    expect(editingChord(press("a", { ctrl: true }))).toBe("selectAll");
-    expect(editingChord(press("v", { meta: true }))).toBe("paste");
-    expect(editingChord(press("v", { ctrl: true }))).toBe("paste");
+    // Linux. On macOS Ctrl+A and Ctrl+V move the caret, and taking them would break that.
+    expect(editingChord(press("a", { meta: true }), true)).toBe("selectAll");
+    expect(editingChord(press("a", { ctrl: true }), false)).toBe("selectAll");
+    expect(editingChord(press("v", { meta: true }), true)).toBe("paste");
+    expect(editingChord(press("v", { ctrl: true }), false)).toBe("paste");
+    expect(editingChord(press("a", { ctrl: true }), true)).toBeUndefined();
+    expect(editingChord(press("v", { ctrl: true }), true)).toBeUndefined();
   });
 
   it("matches a capital letter, so Shift does not defeat the chord", () => {
     // WHY: `key` reports "A" when Shift is held or Caps Lock is on. Comparing case-sensitively
     // would make the fix mysteriously stop working for a user with Caps Lock on.
-    expect(editingChord(press("A", { meta: true }))).toBe("selectAll");
-    expect(editingChord(press("V", { ctrl: true }))).toBe("paste");
+    expect(editingChord(press("A", { meta: true }), true)).toBe("selectAll");
+    expect(editingChord(press("V", { ctrl: true }), false)).toBe("paste");
   });
 
   it("leaves copy and cut alone", () => {
     // WHY: only paste was reported broken. Copy and cut ride the native `copy`/`cut` clipboard
     // events, which still fire, and the field uses them to carry a rich token payload. Taking them
     // over would replace something that works with something that could break.
-    expect(editingChord(press("c", { meta: true }))).toBeUndefined();
-    expect(editingChord(press("x", { meta: true }))).toBeUndefined();
+    expect(editingChord(press("c", { meta: true }), true)).toBeUndefined();
+    expect(editingChord(press("x", { meta: true }), true)).toBeUndefined();
   });
 
   it("ignores Ctrl+Alt, which is AltGr on a European layout", () => {
     // WHY: AltGr is Ctrl+Alt. On a German or Polish layout it types real characters, so claiming
     // this combination would swallow input for those users to fix a bug they do not have.
-    expect(editingChord(press("a", { ctrl: true, alt: true }))).toBeUndefined();
-    expect(editingChord(press("v", { ctrl: true, alt: true }))).toBeUndefined();
+    const altGr = { ctrl: true, alt: true };
+    expect(editingChord(press("a", altGr), false)).toBeUndefined();
+    expect(editingChord(press("v", altGr), false)).toBeUndefined();
   });
 
   it("ignores an unmodified key", () => {

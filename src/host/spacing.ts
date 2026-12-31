@@ -5,10 +5,13 @@
  * ({食|た}べる is atomic inside its word), and removal is the inverse. BACKLOG #38.
  */
 import { groupSegments, stripRuby } from "./hover";
+import { perLine, proseRuns } from "./rewrite";
 import { segment } from "./tokenizer";
-import { hasKanji, japaneseRuns } from "../shared/japanese";
+import { hasJapanese } from "../shared/japanese";
 
-const JA_OR_RUBY_EDGE = /[぀-ゟ゠-ヿ㐀-鿿豈-﫿々〆ヶ{}]/;
+/** Whether text beside a space is Japanese, or the brace of a ruby group. */
+const isJaOrRubyEdge = (text: string): boolean =>
+  /[{}]/u.test(text) || hasJapanese(text);
 
 /**
  * Insert a space at each word-group boundary inside a line's Japanese runs. Pure-kana runs are
@@ -21,7 +24,7 @@ export const addSpacingToLine = async (line: string): Promise<string> => {
   // text the source does not have, and spaces land inside the markup (`私 は** 本** を 読む`).
   const stripped = stripRuby(line, "keep");
   // Collect original-index insertion points first; apply right-to-left so indexes stay valid.
-  const runs = japaneseRuns(stripped.text).filter((run) => hasKanji(run.text));
+  const runs = proseRuns(line, stripped);
   const grouped = await Promise.all(
     runs.map(async (run) => groupSegments(await segment(run.text)))
   );
@@ -54,9 +57,10 @@ export const removeSpacingFromLine = (line: string): string => {
       while (end < line.length && (line[end] === " " || line[end] === "　")) {
         end++;
       }
-      const prev = result.at(-1) ?? "";
-      const next = end < line.length ? line[end] : "";
-      if (JA_OR_RUBY_EDGE.test(prev) && JA_OR_RUBY_EDGE.test(next)) {
+      // Two code units, because a rare kanji takes both.
+      const prev = Array.from(result.slice(-2)).at(-1) ?? "";
+      const next = Array.from(line.slice(end, end + 2)).at(0) ?? "";
+      if (isJaOrRubyEdge(prev) && isJaOrRubyEdge(next)) {
         i = end; // drop the whole space run
         continue;
       }
@@ -67,20 +71,8 @@ export const removeSpacingFromLine = (line: string): string => {
   return result;
 };
 
-/** Split-transform-join over lines, preserving the text's own line endings. */
-const perLine = async (
-  text: string,
-  transform: (line: string) => Promise<string> | string
-): Promise<string> => {
-  const parts = text.split(/(?<eol>\r?\n)/);
-  const out = await Promise.all(
-    parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
-  );
-  return out.join("");
-};
-
 export const addSpacing = async (text: string): Promise<string> =>
-  perLine(text, addSpacingToLine);
+  perLine(text, addSpacingToLine, { proseOnly: true });
 
 export const removeSpacing = async (text: string): Promise<string> =>
-  perLine(text, removeSpacingFromLine);
+  perLine(text, removeSpacingFromLine, { proseOnly: false });

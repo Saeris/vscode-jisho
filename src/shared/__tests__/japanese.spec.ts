@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { hasKanji, isKanjiChar, isKanjiForReading } from "../japanese";
+import {
+  hasKanji,
+  isKanjiChar,
+  isKanjiForReading,
+  japaneseRuns,
+  normalizeQuery
+} from "../japanese";
 
 describe("kanji predicates", () => {
   it("gates the tokenizer on a real script transition", () => {
@@ -39,11 +45,37 @@ describe("kanji predicates", () => {
     expect(isKanjiForReading(compat)).toBe(true);
   });
 
+  it("knows the kanji beyond U+FFFF, and the zero in a year", () => {
+    // WHY: 𠮟る and 𩸽 are everyday words whose standard kanji take two code units. A class without them cut the word in half, so neither the hover nor the furigana saw it. 〇 cut 二〇二四年 in three.
+    for (const rare of ["𠮟", "𩸽"]) {
+      expect(hasKanji(rare)).toBe(true);
+      expect(isKanjiChar(rare)).toBe(true);
+      expect(isKanjiForReading(rare)).toBe(true);
+    }
+    expect(japaneseRuns("a 𠮟られた b 二〇二四年").map((r) => r.text)).toEqual([
+      "𠮟られた",
+      "二〇二四年"
+    ]);
+    // An emoji is made of the same kind of halves, and is not Japanese.
+    expect(japaneseRuns("🎉")).toEqual([]);
+  });
+
   it("rejects kana for all three", () => {
     for (const kana of ["ひ", "ヒ", "ー"]) {
       expect(hasKanji(kana)).toBe(false);
       expect(isKanjiChar(kana)).toBe(false);
       expect(isKanjiForReading(kana)).toBe(false);
     }
+  });
+});
+
+describe("normalizeQuery", () => {
+  it("spells a query the way the dictionary does", () => {
+    // WHY: JMdict writes Ｔシャツ and テレビ. The same words typed with a half-width T, or pasted in half-width katakana, found nothing.
+    expect(normalizeQuery(" Tシャツ ")).toBe("Ｔシャツ");
+    expect(normalizeQuery("ﾃﾚﾋﾞ")).toBe("テレビ");
+    // Text with no Japanese in it is English or romaji, which the index holds as plain letters.
+    expect(normalizeQuery("ＴＡＢＥＲＵ")).toBe("TABERU");
+    expect(normalizeQuery("T-shirt")).toBe("T-shirt");
   });
 });

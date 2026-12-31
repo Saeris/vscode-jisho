@@ -273,11 +273,14 @@ export class DictionaryLifecycle<Handle extends Closable> {
     // A function rather than an inline check: TypeScript keeps the `ready` narrowing from the guard
     // above across the `await`, but the state really does change during a download.
     const serving = (): boolean => this.#status.state === "ready";
-    await download(swap, (percent) => {
-      if (serving()) this.#set({ state: "ready", updating: percent });
-    });
-    // Clear the progress, whether or not the download reached the swap.
-    if (serving()) this.#set({ state: "ready" });
+    try {
+      await download(swap, (percent) => {
+        if (serving()) this.#set({ state: "ready", updating: percent });
+      });
+    } finally {
+      // Clear the progress, whether or not the download reached the swap.
+      if (serving()) this.#set({ state: "ready" });
+    }
   }
 
   /**

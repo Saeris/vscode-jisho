@@ -1,15 +1,12 @@
 // The precision scorer for the hand-judged gold corpus (spec 12 §3).
 //
-// It drives the REAL editor pipeline — the same path a hover takes — so the number it reports is
-// the resolution accuracy a user actually sees:
+// It points the REAL hover at each gold word and reads the entry off the card, so the number it reports is the accuracy a user sees. It used to call the tokenizer and `resolveByLemma` itself, and reported 1.000 while the hover gave 園 for その and 運 for うん: the two mistakes were in the steps between.
 //
-//   segment(sentence)  →  for each gold word, the segment carrying it  →  resolveByLemma(lemma, pos)
-//
-// It does NOT re-implement resolution; it calls the shipped tokenizer and Dictionary. A gold word
-// PASSES when the resolved entry's headword equals the hand-judged `expect` (kanji writing or the
-// usually-kana form). Optional (genuinely-ambiguous) words are scored separately and never fail.
+// A gold word PASSES when the card's headword equals the hand-judged `expect` (kanji writing or the usually-kana form). Optional (genuinely-ambiguous) words are scored separately and never fail.
 
+import * as vscode from "vscode";
 import type { Dictionary } from "../../db";
+import { provideHover, type HoverDeps } from "../../hoverProvider";
 import { segment } from "../../tokenizer";
 import type { GoldCase, GoldWord, Register } from "./gold";
 
@@ -17,14 +14,9 @@ export interface WordOutcome {
   sentence: string;
   register: Register;
   word: GoldWord;
-  /** The headword the pipeline resolved to, or null when nothing resolved / no segment matched. */
+  /** The headword on the card, or null when there was no card. */
   resolved: string | null;
-  status:
-    | "pass"
-    | "fail"
-    | "unmatched-segment"
-    | "optional-pass"
-    | "optional-fail";
+  status: "pass" | "fail" | "optional-pass" | "optional-fail";
 }
 
 export interface Score {
@@ -38,70 +30,54 @@ export interface Score {
   regressionFailures: string[];
 }
 
-interface FoundSegment {
-  lemma: string;
-  pos: Parameters<Dictionary["resolveByLemma"]>[1];
-  reading: string;
-}
+const LINK = /command:vscode-jisho\.lookupText\?(?<args>[^)]*)/;
 
-/**
- * Locate the segment carrying a gold word, mirroring how a hover finds the word under the cursor.
- * The tokenizer folds conjugation and suffixal する into one segment (勉強しなさい→勉強), but it also
- * SPLITS a te/nai-form: 待って tokenizes as 待っ (lemma 待つ) + て. So a gold surface matches a segment
- * when either contains the other — 勉強 ⊂ 勉強しなさい, and 待っ ⊂ 待って — preferring the segment whose
- * surface length is closest to the gold word (the most specific unit). Returns the segment's
- * dictionary form, coarse POS, and reading, exactly what the hover feeds resolveByLemma.
- */
-const findWord = async (
+/** The headword of the entry the hover shows at a word, or null when it shows none. */
+const hoveredEntry = async (
+  dict: Dictionary,
   sentence: string,
   surface: string
-): Promise<FoundSegment | null> => {
-  const segments = await segment(sentence);
-  const exact = segments.find((s) => s.surface === surface);
-  if (exact) {
-    return { lemma: exact.lemma, pos: exact.pos, reading: exact.reading };
-  }
-  // Overlapping segment: gold contains the segment (conjugation split off) or segment contains gold
-  // (conjugation/する folded in). Rank by how close the surfaces are in length; ties → shorter.
-  const overlapping = segments
-    .filter((s) => s.surface.includes(surface) || surface.includes(s.surface))
-    .toSorted(
-      (a, b) =>
-        Math.abs(a.surface.length - surface.length) -
-        Math.abs(b.surface.length - surface.length)
-    );
-  const seg = overlapping[0];
-  return seg ? { lemma: seg.lemma, pos: seg.pos, reading: seg.reading } : null;
+): Promise<string | null> => {
+  const at = sentence.indexOf(surface);
+  if (at === -1) throw new Error(`${surface} is not in ${sentence}`);
+  const deps: HoverDeps = {
+    hoverEnabled: () => true,
+    grammarEnabled: () => true,
+    segment,
+    search: async (lookup, limit) => dict.search(lookup, limit),
+    resolveByLemma: async (lemma, pos, reading) =>
+      dict.resolveByLemma(lemma, pos, reading),
+    getWord: async (id) => dict.getWord(id)
+  };
+  const hover = await provideHover(
+    { lineAt: () => ({ text: sentence }) },
+    new vscode.Position(0, at),
+    new vscode.CancellationTokenSource().token,
+    deps
+  );
+  const body = hover?.contents[0];
+  if (!(body instanceof vscode.MarkdownString)) return null;
+  const args = LINK.exec(body.value)?.groups?.args;
+  return args === undefined
+    ? null
+    : String(JSON.parse(decodeURIComponent(args)));
 };
 
-/** Resolve one gold word through the real pipeline and classify the outcome. */
+/** Resolve one gold word through the real hover and classify the outcome. */
 const scoreWord = async (
   dict: Dictionary,
   gold: GoldCase,
   word: GoldWord
 ): Promise<WordOutcome> => {
-  const base = { sentence: gold.sentence, register: gold.register, word };
-  const found = await findWord(gold.sentence, word.surface);
-  if (found === null) {
-    // The tokenizer didn't produce a segment we could tie to this word — a tokenizer/gold mismatch,
-    // surfaced (not silently passed) so the corpus stays honest.
-    return { ...base, resolved: null, status: "unmatched-segment" };
-  }
-  const match = await dict.resolveByLemma(
-    found.lemma,
-    found.pos,
-    found.reading
-  );
-  const resolved = match?.headword ?? null;
-  const ok = resolved === word.expect;
-  if (word.optional) {
-    return {
-      ...base,
-      resolved,
-      status: ok ? "optional-pass" : "optional-fail"
-    };
-  }
-  return { ...base, resolved, status: ok ? "pass" : "fail" };
+  const resolved = await hoveredEntry(dict, gold.sentence, word.surface);
+  const outcome = resolved === word.expect ? "pass" : "fail";
+  return {
+    sentence: gold.sentence,
+    register: gold.register,
+    word,
+    resolved,
+    status: word.optional ? `optional-${outcome}` : outcome
+  };
 };
 
 export const scoreCorpus = async (
@@ -114,10 +90,7 @@ export const scoreCorpus = async (
     )
   );
   const decidableOutcomes = outcomes.filter(
-    (o) =>
-      o.status === "pass" ||
-      o.status === "fail" ||
-      o.status === "unmatched-segment"
+    (o) => o.status === "pass" || o.status === "fail"
   );
   const passed = decidableOutcomes.filter((o) => o.status === "pass").length;
   const decidable = decidableOutcomes.length;
@@ -125,11 +98,7 @@ export const scoreCorpus = async (
     .filter(
       (c) =>
         c.regression !== undefined &&
-        outcomes.some(
-          (o) =>
-            o.sentence === c.sentence &&
-            (o.status === "fail" || o.status === "unmatched-segment")
-        )
+        outcomes.some((o) => o.sentence === c.sentence && o.status === "fail")
     )
     .map((c) => `${c.regression!} — ${c.sentence}`);
   return {
@@ -154,7 +123,7 @@ export const precisionByRegister = (
     if (o.status === "pass") {
       acc[o.register].passed++;
       acc[o.register].decidable++;
-    } else if (o.status === "fail" || o.status === "unmatched-segment") {
+    } else if (o.status === "fail") {
       acc[o.register].decidable++;
     }
   }

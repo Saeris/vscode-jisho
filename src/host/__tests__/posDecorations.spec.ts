@@ -21,6 +21,8 @@ interface FakeEditor {
   setDecorations: (type: unknown, ranges: unknown[]) => void;
 }
 
+/** The `highlighting.enabled` setting. */
+let highlighting = true;
 const decorationTypes: { disposed: boolean }[] = [];
 
 vi.mock("vscode", () => ({
@@ -40,7 +42,7 @@ vi.mock("vscode", () => ({
   workspace: {
     getConfiguration: () => ({
       get: (key: string, fallback: unknown) =>
-        key === "highlighting.enabled" ? true : fallback
+        key === "highlighting.enabled" ? highlighting : fallback
     })
   },
   Range: class {
@@ -280,6 +282,25 @@ describe("posDecorator passes", () => {
     await vi.waitFor(() => expect(second).toBeDefined());
     await second;
     // One pass's worth of `setDecorations` — one per category — not two.
+    expect(editor.painted).toBe(9);
+    decorator.dispose();
+  });
+
+  it("stays off when it is turned off during a pass", async () => {
+    // WHY: turning it off cleared the editor, and then the pass still running painted it again. The colours stayed until the next edit.
+    segmentBlocksMs = 1;
+    const decorator = new PosDecorator();
+    const editor = proseEditor(100);
+    const pass = decorator.refresh(editor as never);
+    try {
+      highlighting = false;
+      decorator.onConfigurationChanged();
+      await decorator.refresh(editor as never);
+      await pass;
+    } finally {
+      highlighting = true;
+    }
+    // Cleared, one call per category, and not painted after that.
     expect(editor.painted).toBe(9);
     decorator.dispose();
   });

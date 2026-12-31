@@ -133,6 +133,42 @@ if (published !== SCHEMA_VERSION) {
   );
 }
 
+/**
+ * The archive must be the one its checksum describes.
+ *
+ * The checksum is uploaded first. An upload that stopped after it left a release with every file present and the right schema, whose download no install could verify.
+ */
+const gh = (...args: string[]): string =>
+  execFileSync("gh", args, { encoding: "utf8" }).trim();
+
+for (const archive of ["jisho-full.db.zst", "jisho-names.db.zst"]) {
+  if (!present.has(archive) || !present.has(`${archive}.sha256`)) continue;
+  const digest = gh(
+    "release",
+    "view",
+    TAG,
+    "--json",
+    "assets",
+    "--jq",
+    `.assets[] | select(.name == "${archive}") | .digest`
+  );
+  const expected = gh(
+    "release",
+    "download",
+    TAG,
+    "-p",
+    `${archive}.sha256`,
+    "-O",
+    "-"
+  );
+  if (digest !== `sha256:${expected}`) {
+    fail(
+      `${archive} on '${TAG}' is ${digest}, but its checksum file says ${expected}. ` +
+        `Its upload did not finish. Re-run the "Dictionary Data" workflow before releasing.`
+    );
+  }
+}
+
 console.log(
   `check-data-release: OK — '${TAG}' has the required word-DB artifacts at schema ` +
     `${SCHEMA_VERSION}${missingOptional.length === 0 ? ", and the names artifacts" : ""}.`

@@ -52,6 +52,25 @@ describe("conjugate: verb classes", () => {
     expect(row("問う", ["v5u-s"], "Te-form")[0]).toBe("問うて");
   });
 
+  it("leaves out the forms ある does not have, and keeps what comes before it", () => {
+    // WHY: 事がある was negated as a bare ない, and the table taught あれる and あらせる, which nobody says.
+    expect(row("事がある", ["v5r-i"], "Non-past")).toEqual([
+      "事がある",
+      "事がない"
+    ]);
+    expect(conjugate("ある", ["v5r-i"])?.map((r) => r.form)).not.toContain(
+      "Potential"
+    );
+  });
+
+  it("knows くれる and the one-kanji する verbs", () => {
+    // WHY: くれろ, 愛できる and 愛しない are non-words that the regular rules give.
+    expect(row("くれる", ["v1-s"], "Imperative")[0]).toBe("くれ");
+    expect(row("愛する", ["vs-s"], "Potential")[0]).toBe("愛せる");
+    expect(row("愛する", ["vs-s"], "Non-past")[1]).toBe("愛さない");
+    expect(row("達する", ["vs-s"], "Non-past")[1]).toBe("達しない");
+  });
+
   it("conjugates 来る in kanji and kana spellings alike", () => {
     // WHY: the stem vowel change (こ/き/く) is invisible in kanji but spelled out in kana — the
     // same verb needs different string surgery depending on how the headword is written.

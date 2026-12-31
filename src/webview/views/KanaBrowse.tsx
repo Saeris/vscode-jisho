@@ -16,10 +16,6 @@ import { useNavigate } from "../navigation";
 import styles from "./Browse.module.css";
 import kanaStyles from "./KanaBrowse.module.css";
 
-// Selection stays uncontrolled and inert; `onAction` is what fires on click and Enter, the same
-// arrangement the kanji grid and the search results use.
-const noop = (_: Selection): void => {};
-
 /**
  * One section of the chart as a grid.
  *
@@ -54,8 +50,7 @@ const ChartSection = ({
         aria-label={`${section.label} chart`}
         className={kanaStyles.grid}
         layout="grid"
-        selectionMode="single"
-        onSelectionChange={noop}
+        selectionMode="none"
         // Tapping a kana opens its stroke order, NOT a search: a syllable on its own is not a word,
         // so searching one is a query with no useful answer. How it is written is the thing a chart
         // can actually take you deeper into.

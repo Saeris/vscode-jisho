@@ -140,7 +140,7 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const taberu = results.findIndex((r) => r.headword === "食べる");
     const kissuru = results.findIndex((r) => r.headword === "喫する");
     expect(taberu).toBeGreaterThanOrEqual(0);
-    if (kissuru >= 0) expect(taberu).toBeLessThan(kissuru);
+    expect(kissuru).toBeGreaterThan(taberu);
   });
 
   test("ranks a frequent homophone above rarer ones", async () => {
@@ -150,7 +150,7 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     const park = results.findIndex((r) => r.headword === "公園");
     const lecture = results.findIndex((r) => r.headword === "講演");
     expect(park).toBeGreaterThanOrEqual(0);
-    if (lecture >= 0) expect(park).toBeLessThan(lecture);
+    expect(lecture).toBeGreaterThan(park);
   });
 
   test("keeps an exact match ahead of a more frequent prefix match", async () => {
@@ -202,12 +202,26 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
   test("ranks eat-verbs above compounds that merely mention eating", async () => {
     // WHY: whole-word gloss matching ("to eat" ends with the word "eat") must beat substring
     // noise like 飲食 ("food and drink" / "eating and drinking").
-    const results = await dict.search("eat");
+    const results = await dict.search("eat", 100);
     const taberu = results.findIndex((r) => r.headword === "食べる");
     const inshoku = results.findIndex((r) => r.headword === "飲食");
     expect(taberu).toBeGreaterThanOrEqual(0);
     expect(taberu).toBeLessThan(5);
-    if (inshoku !== -1) expect(taberu).toBeLessThan(inshoku);
+    expect(inshoku).toBeGreaterThan(taberu);
+  });
+
+  test("puts the plain word first when its gloss carries a nested note", async () => {
+    // WHY: 犬 is glossed "dog (Canis (lupus) familiaris)". The build removed only the inner note, so 犬 was no match for "dog" itself and came below "pet dog".
+    const [first] = await dict.search("dog");
+    expect(first.headword).toBe("犬");
+  });
+
+  test("finds a gloss with accents by plain letters", async () => {
+    // WHY: "café" was indexed as "caf" and "Tōhoku" as "hoku", so neither word was found by the letters on an English keyboard.
+    const cafe = await dict.search("cafe");
+    expect(cafe[0].headword).toBe("カフェ");
+    const tohoku = await dict.search("tohoku");
+    expect(tohoku.map((r) => r.headword)).toContain("東北");
   });
 
   // ── Deinflection (M2 #3) ──────────────────────────────────────────────────
@@ -262,6 +276,44 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     // base form — here 食べる passed as an extra lemma must surface 食べる.
     const results = await dict.search("たべ", 50, ["食べる"]);
     expect(results.some((r) => r.headword === "食べる")).toBe(true);
+  });
+
+  test("ranks the tokenizer's reading above the rules' guesses", async () => {
+    // WHY: the rules see 行った and can only offer 行う, 分かった and offer 分かつ. The tokenizer reads the whole word and is right, but both scored the same, so the guess often came first.
+    for (const [typed, lemma] of [
+      ["行った", "行く"],
+      ["分かった", "分かる"],
+      ["勝った", "勝つ"]
+    ]) {
+      const [first] = await dict.search(typed, 10, [lemma]);
+      expect(first?.headword).toBe(lemma);
+    }
+  });
+
+  test("finds the noun of a noun + する that has no verb sense", async () => {
+    // WHY: people write 宿題した, but JMdict calls 宿題 only a noun. The rules' "must be a する verb" was applied to the tokenizer's 宿題 too, so the search found nothing.
+    const results = await dict.search("宿題しました", 10, ["宿題"]);
+    expect(results.map((r) => r.headword)).toContain("宿題");
+  });
+
+  test("finds a word whatever the width of its letters", async () => {
+    // WHY: the dictionary writes Ｔシャツ. Nobody types that T.
+    for (const typed of ["Tシャツ", "ﾃﾚﾋﾞ", "ＴＡＢＥＲＵ"]) {
+      await expect(dict.search(typed, 5)).resolves.not.toEqual([]);
+    }
+  });
+
+  test("puts the word normally written in kana first", async () => {
+    // WHY: する led with 擦る "to rub", いく with 幾 "some", はい with 肺 "lung": each reading ties, so the most frequent kanji won and an everyday word came after it.
+    for (const [typed, gloss] of [
+      ["する", /to do/u],
+      ["いく", /to go/u],
+      ["はい", /yes/u],
+      ["suru", /to do/u]
+    ] as const) {
+      const [first] = await dict.search(typed, 5);
+      expect(first?.glossPreview).toMatch(gloss);
+    }
   });
 
   test("deinflection never displaces an exact match", async () => {
@@ -328,6 +380,12 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     // No reading supplied → the tier stays off; it still resolves the writing (falls through to the
     // prior ranking) rather than returning null.
     await expect(dict.resolveByLemma("本", "noun")).resolves.not.toBeNull();
+  });
+
+  test("resolveByLemma prefers the entry a reading is common for", async () => {
+    // WHY: 彼方 ("yonder") is かなた and only rarely あなた, but it is frequent in newspapers and 貴方 is not ranked at all, so あなた answered "beyond".
+    const you = await dict.resolveByLemma("あなた", "pronoun", "アナタ");
+    expect(you?.glossPreview).toBe("you");
   });
 
   test("resolveByLemma returns null for an unknown lemma", async () => {
@@ -1225,6 +1283,32 @@ const cleanup = (tmp: string): void => {
     rmSync(`${tmp}${suffix}`, { force: true });
   }
 };
+
+describeIfDbForVersion("words the common dictionary leaves out", () => {
+  test("a rare kanji word does not count as one written in kana", async () => {
+    // WHY: only the full dictionary has 梳く ("to comb"), so no other test here sees it. Its kanji is not a common one, and that used to make it "usually kana": すいた in お腹がすいた was combed, not empty.
+    const tmp = withCorruptedCopy((db) => {
+      db.exec(`
+        INSERT INTO words (id, is_common) VALUES ('rare', 0);
+        INSERT INTO kanji (word_id, position, text) VALUES ('rare', 0, '梳く');
+        INSERT INTO kana (word_id, position, text) VALUES ('rare', 0, 'すく');
+        INSERT INTO senses (id, word_id, position) VALUES (999999999, 'rare', 0);
+        INSERT INTO glosses VALUES (999999999, 0, 'to comb');
+        INSERT INTO sense_tags VALUES (999999999, 'pos', 'v5k');
+        INSERT INTO search_terms (word_id, kind, term, term_lower)
+          VALUES ('rare', 'kana', 'すく', 'すく');
+      `);
+    });
+    const dict = await Dictionary.open(tmp);
+    try {
+      const word = await dict.resolveByLemma("すく", "verb", "スク");
+      expect(word?.headword).toBe("空く");
+    } finally {
+      await dict.close();
+      cleanup(tmp);
+    }
+  });
+});
 
 describeIfDbForVersion("schema version guard", () => {
   test("opens a matching-version database", async () => {

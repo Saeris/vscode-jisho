@@ -396,7 +396,8 @@ if (problems.length > 0) {
   const indent = `${String.fromCharCode(10)}  `;
   throw new Error(
     `Publishing did not complete. FAILED:${indent}${problems.join(indent)}${String.fromCharCode(10)}` +
-      `Re-run the release — packages already published are skipped — or publish by hand with ` +
+      `Re-run the failed job of THIS run before anything else is merged: a later run ` +
+      `packages newer code under the same version. Packages already published are skipped. Or publish by hand with ` +
       `\`vsce publish --no-yarn --packagePath dist-vsix/<file>\` and ` +
       `\`ovsx publish dist-vsix/<file> --target <target>\`.`
   );

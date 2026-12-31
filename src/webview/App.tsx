@@ -1,8 +1,10 @@
-import { Activity, useEffect } from "react";
+import { useEffect } from "react";
 import { useMachine } from "@xstate/react";
 import { onHostPush, persistState, readPersistedState } from "./bridge";
 import { NavigationProvider } from "./navigation";
 import { speak } from "./speech";
+import { Kept } from "./components/Kept";
+import { useFocusOnNavigate } from "./useFocusOnNavigate";
 import {
   activeView,
   canGoForward,
@@ -35,7 +37,8 @@ import { WordDetail } from "./views/WordDetail";
 const machine = navigationMachineFrom(readPersistedState(), persistState);
 
 export const App = (): React.ReactElement => {
-  const [state, send] = useMachine(machine);
+  const [state, dispatch] = useMachine(machine);
+  const send = useFocusOnNavigate(state.context.stack, dispatch);
   const view = activeView(state.context);
 
   // Editor commands arrive as host pushes: "Look Up Selection" searches (and navigates to the
@@ -82,14 +85,14 @@ export const App = (): React.ReactElement => {
       browseGroup={state.context.browseGroup}
     >
       {/* The navigation ROOT (#55): four sections you switch between, not four views you navigate
-          to. It stays mounted inside an <Activity> when a detail view is pushed on top, so scroll
+          to. It stays mounted while hidden when a detail view is pushed on top, so scroll
           position, list state and in-flight queries all survive Back natively — and because the
           tab panels inside are force-mounted, that preservation reaches each individual tab. The
           machine stays the source of truth for WHICH view is active and which tab is showing.
 
           The bar is deliberately absent above depth 1: on a word or kanji page the tabs are
           irrelevant chrome, and Home is the way back to whichever one you left. */}
-      <Activity mode={showsTabs(state.context) ? "visible" : "hidden"}>
+      <Kept visible={showsTabs(state.context)}>
         <NavigationTabs
           selected={state.context.tab}
           onSelect={(tab) => send({ type: "selectTab", tab })}
@@ -101,6 +104,7 @@ export const App = (): React.ReactElement => {
               <SearchResults
                 query={state.context.searchQuery}
                 selectedSegment={state.context.selectedSegment}
+                tags={state.context.tags}
               />
             ),
             vocab: <BrowseTab />,
@@ -108,23 +112,30 @@ export const App = (): React.ReactElement => {
             kana: <KanaBrowse />
           }}
         />
-      </Activity>
-      {view.name === "wordDetail" ? <WordDetail id={view.id} /> : null}
-      {view.name === "moreExamples" ? <MoreExamples id={view.id} /> : null}
+      </Kept>
+      {/* The pages are keyed on what they show, so a link from one word to another starts at the top instead of keeping the scroll position and the opened sections of the last. */}
+      {view.name === "wordDetail" ? (
+        <WordDetail key={view.id} id={view.id} />
+      ) : null}
+      {view.name === "moreExamples" ? (
+        <MoreExamples key={view.id} id={view.id} />
+      ) : null}
       {view.name === "kanjiDetail" ? (
-        <KanjiDetail literal={view.literal} />
+        <KanjiDetail key={view.literal} literal={view.literal} />
       ) : null}
       {view.name === "componentTree" ? (
         <ComponentTree
+          key={view.literal}
           literal={view.literal}
           onOpenKanji={(literal) => send({ type: "openKanji", literal })}
         />
       ) : null}
       {view.name === "regionalForms" ? (
-        <RegionalForms literal={view.literal} />
+        <RegionalForms key={view.literal} literal={view.literal} />
       ) : null}
       {view.name === "strokeOrder" ? (
         <StrokeOrder
+          key={view.literal}
           literal={view.literal}
           onOpenKanji={(literal) => send({ type: "openKanji", literal })}
           onFindByPart={(preselect) =>
@@ -132,15 +143,22 @@ export const App = (): React.ReactElement => {
           }
         />
       ) : null}
-      {view.name === "nameDetail" ? <NameDetail id={view.id} /> : null}
+      {view.name === "nameDetail" ? (
+        <NameDetail key={view.id} id={view.id} />
+      ) : null}
       {/* Keyed on the group so drilling from the tree to a group remounts rather than reusing the
           previous level's scroll position. */}
       {view.name === "browse" ? (
         <Browse key={view.group ?? ""} group={view.group} />
       ) : null}
-      {view.name === "wordList" ? (
-        <WordList key={view.id} id={view.id} />
-      ) : null}
+      {/* Every word list in the stack stays mounted under what was opened from it, like the root, so Back returns to the same place in the same order. */}
+      {state.context.stack.map((v, depth) =>
+        v.name === "wordList" ? (
+          <Kept key={`${depth}:${v.id}`} visible={v === view}>
+            <WordList id={v.id} />
+          </Kept>
+        ) : null
+      )}
       {view.name === "radicals" ? (
         <RadicalPicker
           // Remount when the preselection changes: the picker seeds its local selection from this

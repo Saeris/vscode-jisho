@@ -95,6 +95,17 @@ Priority tags don't help (生る is even `news1` to 成る's `news2`). The robus
 
 **Still open (noted, not fixed — tokenizer-layer, out of `resolveByLemma`'s reach):** slang shattered by the dictionary (きもい → き/い虫), contractions (そっか → そっ), honorific-prefixed lemmas (お送り), and a wrong-lemma pick (雨が降り**そう** read as 降りる "descend" not 降る "fall"). These are IPADIC/segmentation gaps, tracked for a future tokenizer pass, not resolution bugs.
 
+## 6. Text without kanji, and a gate that uses the hover — as built (2026-12-30)
+
+The gate reported 1.000 while the hover gave 園 for その, 個々 for ここ and 運 for うん. The scorer called the tokenizer and `resolveByLemma` itself, and the mistakes were in the steps between. It now points the real `provideHover` at each word. Four faults came out:
+
+- **Three parts of speech were dropped.** `asPartOfSpeech` did not know `pronoun`, `adnominal` and `utterance`, so those words fell back to a search by frequency. It is gone: the tokenizer's type is kept all the way.
+- **A run without kanji was looked up whole**, so most kana sentences had no hover at all, and つかれた ("tired") gave 就く. Such runs are now split like any other. The tokenizer is weaker there, so the hover is more careful: it says nothing for a single kana cut out of a run, or when only a rare kanji word matches; it takes a bare verb stem before は, が, を or の as a noun (かれは); and it shows a phrase that has its own entry as that phrase (しかたがない).
+- **A rare kanji form counted as "usually kana".** すいた in お腹がすいた gave 梳く ("to comb"). Only entries tagged `uk`, or with no kanji at all, count now. The common dictionary that the tests use has no such words, so a unit test adds one.
+- **A rarely used reading counted as much as the common one**, so あなた gave 彼方 ("yonder").
+
+Measured on 1,500 example sentences rewritten in kana, with the full dictionary: 3,552 of about 7,700 words now show the entry that the kanji sentence shows, up from about 40. 1,808 show another one, mostly words that people write in kanji. On the 110 most frequent runs that the corpus really writes in kana, nearly all are right. Joining split words (えい + が) by looking the pieces up together would gain about 4% more, and is left out for now.
+
 ## Verification
 
 - Unit: `pos.spec.ts` (POS compatibility); `db.spec.ts` `resolveByLemma` cases incl. the reading-disambiguation regression (本→本, not 元).

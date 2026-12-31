@@ -5,7 +5,12 @@ exports[`tokenizer over a real corpus — snapshots > segments: ある日の暮�
   {
     "lemma": "ある",
     "pos": "adnominal",
-    "surface": "ある日",
+    "surface": "ある",
+  },
+  {
+    "lemma": "日",
+    "pos": "noun",
+    "surface": "日",
   },
   {
     "lemma": "の",

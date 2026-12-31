@@ -36,6 +36,7 @@ import {
   type RegionalSort
 } from "../../shared/regionalBrowse";
 import { BrowseHeader } from "../components/BrowseHeader";
+import { LoadError } from "../components/LoadError";
 import { Overprint } from "../components/Overprint";
 import { useNavigate } from "../navigation";
 import { regionalBrowseQuery } from "../queries";
@@ -348,9 +349,6 @@ const ResultRow = ({
   );
 };
 
-// ListBox opens on Enter via onAction; selection stays uncontrolled like the other lists.
-const noop = (_: Selection): void => {};
-
 const Results = ({
   rows,
   filters
@@ -364,8 +362,7 @@ const Results = ({
       <ListBox
         aria-label="Regional differences"
         className={browse.results}
-        selectionMode="single"
-        onSelectionChange={noop}
+        selectionMode="none"
         onAction={(key: Key) => {
           const group = rows.find((row) => row.key === key);
           if (group) openRegionalForms(group.chars[3] ?? group.key);
@@ -393,7 +390,7 @@ export const RegionalBrowse = ({
 }: {
   onRoot: () => void;
 }): React.ReactElement => {
-  const { data, isPending } = useQuery(regionalBrowseQuery());
+  const { data, isPending, error, refetch } = useQuery(regionalBrowseQuery());
   const [filters, setFilters] = useState<RegionalFilters>(DEFAULT_FILTERS);
   // Typing stays responsive while the list catches up.
   const shown = useDeferredValue(filters);
@@ -410,7 +407,7 @@ export const RegionalBrowse = ({
           { label: "Regional differences" }
         ]}
         count={
-          isPending
+          data === undefined
             ? undefined
             : `${rows.length.toLocaleString()} ${rows.length === 1 ? "character" : "characters"}`
         }
@@ -418,8 +415,14 @@ export const RegionalBrowse = ({
       <Filters filters={filters} groups={groups} onChange={update} />
       {isPending ? (
         <p className={styles.note}>Loading…</p>
-      ) : (
+      ) : error === null ? (
         <Results rows={rows} filters={shown} />
+      ) : (
+        <LoadError
+          error={error}
+          context="opening the regional differences"
+          onRetry={(): void => void refetch()}
+        />
       )}
     </>
   );

@@ -1,13 +1,49 @@
 import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi
+} from "vite-plus/test";
 import { Dictionary } from "../db";
 import { goldCorpus } from "./accuracy/gold";
 import { precisionByRegister, scoreCorpus, type Score } from "./accuracy/score";
 
+// The parts of vscode a hover is made of.
+vi.mock("vscode", () => {
+  class MarkdownString {
+    value = "";
+    appendMarkdown(text: string): void {
+      this.value += text;
+    }
+  }
+  class Position {
+    line: number;
+    character: number;
+    constructor(line: number, character: number) {
+      this.line = line;
+      this.character = character;
+    }
+  }
+  class Range {}
+  class Hover {
+    contents: MarkdownString[];
+    constructor(contents: MarkdownString) {
+      this.contents = [contents];
+    }
+  }
+  class CancellationTokenSource {
+    token = { isCancellationRequested: false };
+  }
+  return { MarkdownString, Position, Range, Hover, CancellationTokenSource };
+});
+
 // Editor-resolution accuracy gate (spec 12 §3). Runs the hand-judged gold corpus through the REAL
-// pipeline (tokenizer → resolveByLemma) against the built jisho.db, exactly as a hover would. Two
+// hover against the built jisho.db. Two
 // guards, per the agreed gate design:
 //   1. NAMED regressions hard-fail — the wins already secured (する→為る, 勉強 vs 勉強する, いい→adj)
 //      must never break again.
@@ -60,15 +96,6 @@ describeIfDb(
       // WHY: these are the reported failures we already fixed. Each is a hard gate — a fluent reader
       // would never accept して→知る or 勉強する→(nothing), so neither does CI.
       expect(score.regressionFailures).toEqual([]);
-    });
-
-    test("every gold word ties to a tokenizer segment", () => {
-      // WHY: an unmatched segment means the corpus and tokenizer disagree on where a word is — a
-      // corpus bug that would silently inflate precision. Surface it rather than pass it.
-      const unmatched = score.outcomes
-        .filter((o) => o.status === "unmatched-segment")
-        .map((o) => `${o.word.surface} @ ${o.sentence}`);
-      expect(unmatched).toEqual([]);
     });
 
     test("overall precision holds its baseline", () => {

@@ -4,6 +4,7 @@
  * dictionary must never wait on it. Mirrors `Dictionary`'s index-friendly search discipline (exact
  * + prefix range scans over `name_search_terms`, never unanchored LIKE) and typed read helpers.
  */
+import { normalizeQuery } from "../shared/japanese";
 import { DisposableStore, SqliteStore } from "./store";
 import type {
   NameDetailDto,
@@ -66,7 +67,7 @@ export class NamesDictionary {
    * latin queries stay exact-only (a 1-letter prefix spans too much of the index).
    */
   async searchNames(rawQuery: string, limit = 20): Promise<NameResultDto[]> {
-    const query = rawQuery.trim();
+    const query = normalizeQuery(rawQuery);
     if (query === "") return [];
 
     const isLatin = !/[^ -~]/.test(query);

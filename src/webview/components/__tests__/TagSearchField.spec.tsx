@@ -73,7 +73,45 @@ const composeInto = async (
   );
 };
 
+/** A field whose text and tags the test sets, as the app does. */
+const Controlled = ({
+  text,
+  tags
+}: {
+  text: string;
+  tags: string[];
+}): React.ReactElement => (
+  <TagSearchField
+    text={text}
+    tags={tags}
+    onChange={() => undefined}
+    onOpenTag={() => undefined}
+  />
+);
+
 describe("tag search field", () => {
+  it("drops its tags when a search from outside does", async () => {
+    // WHY: a cross-reference to the word already in the box changes only the tags. The box compared the text alone, and kept showing a filter that no longer applied.
+    const { rerender } = render(<Controlled text="" tags={[]} />);
+    await userEvent.click(screen.getByRole("searchbox"));
+    await userEvent.keyboard("#jlpt-n5 ");
+    rerender(<Controlled text="" tags={["jlpt-n5"]} />);
+    expect(screen.getByRole("searchbox").textContent).toContain("N5");
+    rerender(<Controlled text="" tags={[]} />);
+    expect(screen.getByRole("searchbox").textContent).not.toContain("N5");
+  });
+
+  it("clears with the keyboard", async () => {
+    // WHY: the clear button acted on the pointer's press, so Enter and Space on it did nothing.
+    const { changes } = setup();
+    await userEvent.click(screen.getByRole("searchbox"));
+    await userEvent.keyboard("neko");
+    screen.getByRole("button", { name: "Clear search" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(changes.at(-1)).toEqual({ text: "", tags: [] });
+    expect(screen.getByRole("searchbox").textContent).not.toContain("neko");
+  });
+
   it("keeps the spellchecker off the query box", () => {
     // WHY: a query is Japanese, a romaji reading, or a `#tag` — never English prose, so left on the
     // spellchecker red-underlines effectively every search typed. `Autocomplete` sets this for us

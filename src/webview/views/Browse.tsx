@@ -10,6 +10,7 @@ import { useNavigate } from "../navigation";
 import { browseCountsQuery } from "../queries";
 import { BrowseHeader } from "../components/BrowseHeader";
 import { DetailHeader } from "../components/DetailHeader";
+import { LoadError } from "../components/LoadError";
 import styles from "./Browse.module.css";
 
 /** The top level: one row per group. */
@@ -57,7 +58,11 @@ const CategoryRow = ({
       // rather than hiding it is the honest signal: the category exists, the shipped dictionary
       // just has nothing in it (every dialect but Kansai-ben, in a `common` build).
       isDisabled={count === 0}
-      aria-label={`${classifier.label}, ${String(count ?? 0)} words`}
+      aria-label={
+        count === undefined
+          ? classifier.label
+          : `${classifier.label}, ${String(count)} words`
+      }
     >
       <span className={styles.rowLabel}>{classifier.label}</span>
       <span className={styles.rowCount}>
@@ -128,7 +133,7 @@ const CategoryList = ({
  * replaced.
  */
 export const Browse = ({ group }: { group?: string }): React.ReactElement => {
-  const { data: counts } = useQuery(browseCountsQuery());
+  const { data: counts, error, refetch } = useQuery(browseCountsQuery());
   const { openBrowse, home, back } = useNavigate();
   const active = CLASSIFIER_GROUPS.find((g) => g.id === group);
   return (
@@ -154,11 +159,19 @@ export const Browse = ({ group }: { group?: string }): React.ReactElement => {
               { label: active.label }
             ]}
           />
-          <CategoryList
-            group={active.id}
-            counts={counts?.counts ?? {}}
-            namesAvailable={counts?.namesAvailable ?? false}
-          />
+          {error === null ? (
+            <CategoryList
+              group={active.id}
+              counts={counts?.counts ?? {}}
+              namesAvailable={counts?.namesAvailable ?? false}
+            />
+          ) : (
+            <LoadError
+              error={error}
+              context="counting the categories"
+              onRetry={(): void => void refetch()}
+            />
+          )}
         </>
       )}
     </div>
@@ -178,7 +191,7 @@ export const Browse = ({ group }: { group?: string }): React.ReactElement => {
  * still drilled into its group — the reported bug. See `NavContext.browseGroup`.
  */
 export const BrowseTab = (): React.ReactElement => {
-  const { data: counts } = useQuery(browseCountsQuery());
+  const { data: counts, error, refetch } = useQuery(browseCountsQuery());
   const { browseGroup, selectBrowseGroup } = useNavigate();
   const active = CLASSIFIER_GROUPS.find((g) => g.id === browseGroup);
   return (
@@ -195,11 +208,19 @@ export const BrowseTab = (): React.ReactElement => {
               { label: active.label }
             ]}
           />
-          <CategoryList
-            group={active.id}
-            counts={counts?.counts ?? {}}
-            namesAvailable={counts?.namesAvailable ?? false}
-          />
+          {error === null ? (
+            <CategoryList
+              group={active.id}
+              counts={counts?.counts ?? {}}
+              namesAvailable={counts?.namesAvailable ?? false}
+            />
+          ) : (
+            <LoadError
+              error={error}
+              context="counting the categories"
+              onRetry={(): void => void refetch()}
+            />
+          )}
         </>
       )}
     </div>

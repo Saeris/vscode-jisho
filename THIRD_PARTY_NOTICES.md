@@ -103,6 +103,14 @@ The direction guides drawn over each stroke (numbered start markers and dashed a
 **[Lindera](https://github.com/lindera/lindera)** — Japanese morphological analysis, with the IPADIC dictionary.
 © the Lindera authors, [MIT](https://github.com/lindera/lindera/blob/main/LICENSE). IPADIC is © Nara Institute of Science and Technology, under a BSD-style licence.
 
+**[vscode-textmate](https://github.com/microsoft/vscode-textmate)** and **[vscode-oniguruma](https://github.com/microsoft/vscode-oniguruma)** — finding the comments in a code file.
+© Microsoft Corporation, [MIT](https://github.com/microsoft/vscode-textmate/blob/main/LICENSE.md). The second contains [Oniguruma](https://github.com/kkos/oniguruma), © K.Kosako, under a [BSD licence](https://github.com/kkos/oniguruma/blob/master/COPYING).
+
+**[WanaKana](https://github.com/WaniKani/WanaKana)** — converting between kana and romaji.
+© WaniKani community, [MIT](https://github.com/WaniKani/WanaKana/blob/master/LICENSE).
+
+The panel is built with React, React Aria, XState, TanStack Query and other libraries. Their licences ship in full beside it, in `dist/webview/LICENSES.md`.
+
 ## A note on the newspaper corpus
 
 Word frequency comes from JMdict's `nfXX` bands, which derive from Alexandre Girardi's Mainichi Shimbun wordfreq file. It carries a newspaper's skew: 端 ("edge") outranks 箸 ("chopsticks") because edges make the news and chopsticks do not. It fixes the worst ranking cases rather than every case.

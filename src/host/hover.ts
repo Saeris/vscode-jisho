@@ -5,29 +5,17 @@
  */
 import { AUX_GLOSS } from "../shared/grammar";
 import { glossTag } from "../shared/hoverHtml";
-import { isJapaneseChar, type JaRun } from "../shared/japanese";
+import { hasKanji, japaneseRuns, type JaRun } from "../shared/japanese";
+import type { PartOfSpeech } from "../shared/messages";
 
 /**
  * The contiguous Japanese run containing `character` in `line`, or null. A cursor sitting just
  * past the last character of a run (hover at word end) still counts.
  */
-export const japaneseRunAt = (
-  line: string,
-  character: number
-): JaRun | null => {
-  const at = (i: number): boolean =>
-    i >= 0 && i < line.length && isJapaneseChar(line[i]);
-  let anchor = character;
-  if (!at(anchor)) {
-    if (!at(anchor - 1)) return null;
-    anchor -= 1;
-  }
-  let start = anchor;
-  while (at(start - 1)) start--;
-  let end = anchor + 1;
-  while (at(end)) end++;
-  return { text: line.slice(start, end), start };
-};
+export const japaneseRunAt = (line: string, character: number): JaRun | null =>
+  japaneseRuns(line).find(
+    ({ text, start }) => character >= start && character <= start + text.length
+  ) ?? null;
 
 /**
  * A line with mirrordown ruby markup ({食|た}べます) reduced to its base text AND inline markdown
@@ -150,12 +138,12 @@ export interface RunSegment {
 
 /** A morpheme as the grouping logic sees it: optional reading, so plain fixtures stay simple. */
 export interface Morpheme extends RunSegment {
-  pos: string;
+  pos: PartOfSpeech;
   reading?: string;
 }
 
 export interface PosSegment extends RunSegment {
-  pos: string;
+  pos: PartOfSpeech;
   reading?: string;
   /** Raw morphemes already folded into this segment (the tokenizer merges verb+auxiliaries). */
   parts?: Morpheme[];
@@ -206,6 +194,45 @@ export const groupSegments = (segments: PosSegment[]): SegmentGroup[] => {
     lemma,
     parts
   }));
+};
+
+/** Particles that follow a noun and never a bare verb stem. に is not one: のみに行く. */
+const NOUN_PARTICLES = new Set(["は", "が", "を", "の"]);
+
+/**
+ * The groups of a run with no kanji in it.
+ *
+ * Without kanji the tokenizer has less to go on, and one mistake stands out: it reads a noun as the stem of a verb, 彼は as 枯れ + は. A stem cannot be followed by those particles, so there the word is taken as written.
+ */
+const groupKana = (segments: PosSegment[]): SegmentGroup[] => {
+  const groups = groupSegments(segments);
+  return groups.map((group, index) => {
+    const [head, ...tail] = group.parts;
+    const next = groups.at(index + 1);
+    const misread =
+      head.pos === "verb" &&
+      head.surface !== head.lemma &&
+      // 彼ら: a suffix keeps it a noun. An auxiliary or て makes it a verb.
+      tail.every((part) => part.pos === "noun") &&
+      next !== undefined &&
+      NOUN_PARTICLES.has(next.surface);
+    if (!misread) return group;
+    const { surface } = group;
+    return {
+      surface,
+      lemma: surface,
+      parts: [{ surface, lemma: surface, pos: "noun", reading: surface }]
+    };
+  });
+};
+
+/** Split a Japanese run into the words a cursor can be on. The hover and the editor commands share it, so they agree on what a word is. */
+export const wordsOfRun = async (
+  run: string,
+  segment: (text: string) => Promise<PosSegment[]>
+): Promise<SegmentGroup[]> => {
+  const segments = await segment(run);
+  return hasKanji(run) ? groupSegments(segments) : groupKana(segments);
 };
 
 /**
@@ -282,8 +309,7 @@ export const wordAt = <S extends RunSegment>(
  *
  * Pure, so the hover and the editor commands share ONE definition of "the word under the cursor" —
  * two implementations would eventually disagree about which word a click means. Callers do the
- * async part (tokenizing the run) and hand the groups in. With no groups (a kana-only run nobody
- * tokenized), the whole run is the word.
+ * async part (`wordsOfRun`) and hand the groups in. With no groups, the whole run is the word.
  */
 export const resolveWord = (
   run: JaRun,
@@ -300,6 +326,39 @@ export const resolveWord = (
     start: run.start + hit.start,
     group: hit.segment
   };
+};
+
+/**
+ * A group's opening nouns written together, longest first: 一日中, then 一日.
+ *
+ * The tokenizer cuts a suffix from its word, and the group keeps only the head as its lemma, so 三人 was looked up as 三 and 食べ方 as 食べる. Many such words have entries of their own. Empty when no suffix follows.
+ */
+export const compoundsOf = (group: SegmentGroup): string[] => {
+  const found: string[] = [];
+  let written = "";
+  for (const [index, part] of group.parts.entries()) {
+    if (index > 0 && part.pos !== "noun") break;
+    written += part.surface;
+    if (index > 0) found.unshift(written);
+  }
+  return found;
+};
+
+/** The noun suffix under the cursor (the さん of 田中さん), or null. */
+export const suffixAt = (
+  group: SegmentGroup,
+  groupStart: number,
+  cursor: number
+): { part: Morpheme; start: number } | null => {
+  let start = groupStart;
+  for (const [index, part] of group.parts.entries()) {
+    const end = start + part.surface.length;
+    if (cursor >= start && cursor < end) {
+      return index > 0 && part.pos === "noun" ? { part, start } : null;
+    }
+    start = end;
+  }
+  return null;
 };
 
 /**

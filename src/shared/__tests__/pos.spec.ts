@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { anyPosMatches, asPartOfSpeech, posMatches } from "../pos";
+import { anyPosMatches, posMatches } from "../pos";
 
 describe("pos compatibility", () => {
   it("matches every verb class to the coarse 'verb'", () => {
@@ -37,9 +37,10 @@ describe("pos compatibility", () => {
     expect(anyPosMatches("verb", ["n", "adj-no"])).toBe(false);
   });
 
-  it("narrows raw tokenizer strings, falling back to 'other'", () => {
-    expect(asPartOfSpeech("verb")).toBe("verb");
-    expect(asPartOfSpeech("noun")).toBe("noun");
-    expect(asPartOfSpeech("gobbledygook")).toBe("other");
+  it("keeps the words that join and frame a sentence apart", () => {
+    // WHY: the tokenizer files 接続詞 (しかし) with the particles and 感動詞 (うん) with the utterances. Matching them to the wrong JMdict codes lets a homophone win.
+    expect(posMatches("particle", "conj")).toBe(true);
+    expect(posMatches("utterance", "int")).toBe(true);
+    expect(posMatches("utterance", "conj")).toBe(false);
   });
 });

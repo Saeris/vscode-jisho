@@ -50,6 +50,133 @@ export interface GoldCase {
 
 const casual: GoldCase[] = [
   {
+    sentence: "その本はどこにありますか。",
+    register: "casual",
+    gloss: "Where is that book?",
+    regression: "その is 'that', not 園 'garden'",
+    words: [
+      {
+        surface: "その",
+        expect: "その",
+        note: "adnominal 'that' — NOT the noun 園 'garden', which is read その too."
+      },
+      { surface: "本", expect: "本" },
+      { surface: "どこ", expect: "何処" }
+    ]
+  },
+  {
+    sentence: "つかれた。",
+    register: "casual",
+    gloss: "I'm tired.",
+    regression: "an all-kana sentence is split into words",
+    words: [
+      {
+        surface: "つかれた",
+        expect: "疲れる",
+        note: "past of 疲れる 'get tired' — NOT 就く or the rare 憑かれる."
+      }
+    ]
+  },
+  {
+    sentence: "これはとてもおいしいです。",
+    register: "casual",
+    gloss: "This is very tasty.",
+    regression: "every word of an all-kana sentence has a hover",
+    words: [
+      { surface: "これ", expect: "これ" },
+      { surface: "とても", expect: "とても" },
+      { surface: "おいしい", expect: "美味しい" }
+    ]
+  },
+  {
+    sentence: "おなかがすいた。",
+    register: "casual",
+    gloss: "I'm hungry.",
+    words: [
+      { surface: "おなか", expect: "お腹" },
+      {
+        surface: "すいた",
+        expect: "空く",
+        note: "'get empty' — NOT the rare 梳く 'comb'."
+      }
+    ]
+  },
+  {
+    sentence: "はい、そうです。",
+    register: "casual",
+    gloss: "Yes, that's right.",
+    words: [
+      {
+        surface: "はい",
+        expect: "はい",
+        note: "interjection 'yes' — NOT 肺 'lung' or 灰 'ash'."
+      },
+      { surface: "そう", expect: "そう", note: "NOT 僧 'monk'." }
+    ]
+  },
+  {
+    sentence: "あれはなに？",
+    register: "casual",
+    gloss: "What is that over there?",
+    words: [
+      {
+        surface: "あれ",
+        expect: "あれ",
+        note: "pronoun — NOT 荒れ 'stormy weather'."
+      },
+      { surface: "なに", expect: "何" }
+    ]
+  },
+  {
+    sentence: "あなたのかばん。",
+    register: "casual",
+    gloss: "Your bag.",
+    regression: "あなた is 'you', not 彼方 'yonder'",
+    words: [
+      {
+        surface: "あなた",
+        expect: "貴方",
+        note: "'you' — NOT 彼方 'yonder', which is only rarely read あなた."
+      }
+    ]
+  },
+  {
+    sentence: "かれはどこ？",
+    register: "casual",
+    gloss: "Where is he?",
+    words: [
+      {
+        surface: "かれ",
+        expect: "彼",
+        note: "pronoun 'he'. The tokenizer reads it as the stem of 枯れる 'wither', which は cannot follow."
+      }
+    ]
+  },
+  {
+    sentence: "しかたがないよ。",
+    register: "casual",
+    gloss: "It can't be helped.",
+    words: [
+      {
+        surface: "しかた",
+        expect: "仕方",
+        note: "A run that ends in a particle is explained word by word."
+      }
+    ]
+  },
+  {
+    sentence: "しかたがない。",
+    register: "casual",
+    gloss: "It can't be helped.",
+    words: [
+      {
+        surface: "しかた",
+        expect: "仕方がない",
+        note: "A run that is a phrase with its own entry is explained as that phrase."
+      }
+    ]
+  },
+  {
     sentence: "あー、いいよ。",
     register: "casual",
     gloss: "Ah, it's fine / sure.",
@@ -475,7 +602,41 @@ const literary: GoldCase[] = [
   }
 ];
 
-export const goldCorpus: GoldCase[] = [...casual, ...formal, ...literary];
+// ── Words joined to what is beside them ──────────────────────────────────────────────────────────
+// The tokenizer's unit is smaller or larger than the dictionary's here.
+
+const joined: GoldCase[] = [
+  {
+    sentence: "三人で食べ方を調べた。",
+    register: "formal",
+    gloss: "The three of us looked up how to eat it.",
+    words: [
+      { surface: "三人", expect: "三人", note: "not 三: 人 is a counter." },
+      { surface: "食べ方", expect: "食べ方", note: "not 食べる." }
+    ]
+  },
+  {
+    sentence: "家に帰る時、田中さんに会った。",
+    register: "formal",
+    gloss: "I met Tanaka on my way home.",
+    words: [
+      { surface: "帰る", expect: "帰る" },
+      { surface: "時", expect: "時", note: "a noun after a clause." },
+      {
+        surface: "さん",
+        expect: "さん",
+        note: "田中 is a name, which this dictionary does not have; the suffix is a word."
+      }
+    ]
+  }
+];
+
+export const goldCorpus: GoldCase[] = [
+  ...casual,
+  ...formal,
+  ...literary,
+  ...joined
+];
 
 export const byRegister = (register: Register): GoldCase[] =>
   goldCorpus.filter((c) => c.register === register);

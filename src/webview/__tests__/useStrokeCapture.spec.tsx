@@ -8,8 +8,15 @@ type RecognizeMock = ReturnType<typeof vi.fn<Recognize>>;
  * These test the capture logic with NO drawing surface rendered — which is the point of extracting it.
  * The recognizer is injected, so none of this pulls the 6.7MB pattern chunk.
  */
-const pointer = (x: number, y: number): React.PointerEvent =>
+const pointer = (
+  x: number,
+  y: number,
+  over: { button?: number; isPrimary?: boolean } = {}
+): React.PointerEvent =>
   ({
+    button: 0,
+    isPrimary: true,
+    ...over,
     clientX: x,
     clientY: y,
     pointerId: 1,
@@ -100,8 +107,8 @@ describe("useStrokeCapture", () => {
     }
     expect(result.current.strokes).toHaveLength(2);
 
-    act(() => {
-      result.current.undo();
+    await act(async () => {
+      await result.current.undo();
     });
     expect(result.current.strokes).toHaveLength(1);
     // One stroke remains, so its candidates are still meaningful.
@@ -121,12 +128,58 @@ describe("useStrokeCapture", () => {
     });
     expect(result.current.candidates).not.toEqual([]);
 
-    act(() => {
-      result.current.undo();
+    await act(async () => {
+      await result.current.undo();
     });
     expect(result.current.strokes).toHaveLength(0);
     expect(result.current.candidates).toEqual([]);
     expect(result.current.hasStrokes).toBe(false);
+  });
+
+  it("recognizes the drawing again after undo", async () => {
+    // WHY: undo is for a wrong stroke. The candidates went on describing the drawing WITH it, so the right character did not appear until something else was drawn.
+    const recognize = vi.fn<Recognize>((strokes) =>
+      strokes.length === 1 ? ["一"] : ["二"]
+    );
+    const { result } = renderHook(() =>
+      useStrokeCapture(async () => recognize)
+    );
+    for (const y of [0, 20]) {
+      act(() => {
+        result.current.onPointerDown(pointer(0, y));
+      });
+      await act(async () => {
+        await result.current.onPointerUp();
+      });
+    }
+    expect(result.current.candidates).toEqual(["二"]);
+    await act(async () => {
+      await result.current.undo();
+    });
+    expect(result.current.candidates).toEqual(["一"]);
+  });
+
+  it("drops a stroke that the system interrupts", () => {
+    // WHY: a scroll or a gesture takes the pointer without a pointer-up. The stroke stayed open, and the next hover went on drawing it.
+    const { load } = recognizer();
+    const { result } = renderHook(() => useStrokeCapture(load));
+    act(() => {
+      result.current.onPointerDown(pointer(0, 0));
+      result.current.onPointerCancel();
+      result.current.onPointerMove(pointer(9, 9));
+    });
+    expect(result.current.strokes).toEqual([]);
+  });
+
+  it("draws with the main button and the first finger only", () => {
+    // WHY: a right-click, or a palm on the screen, started a stroke of its own in the middle of the one being drawn.
+    const { load } = recognizer();
+    const { result } = renderHook(() => useStrokeCapture(load));
+    act(() => {
+      result.current.onPointerDown(pointer(0, 0, { button: 2 }));
+      result.current.onPointerDown(pointer(0, 0, { isPrimary: false }));
+    });
+    expect(result.current.strokes).toEqual([]);
   });
 
   it("clear resets strokes and candidates together", async () => {

@@ -116,6 +116,20 @@ const RULES: readonly Rule[] = [
   r("てる", "て", [], ["-て"]),
   r("でる", "で", [], ["-て"]),
 
+  // ── What follows the ます stem or the te-form, as the stem or te-form it follows.
+  r("ながら", "ます", [], ["-ます"]),
+  r("なさい", "ます", [], ["-ます"]),
+  r("ちゃう", "て", [], ["-て"]),
+  r("ちゃった", "て", [], ["-て"]),
+  r("じゃう", "で", [], ["-て"]),
+  r("じゃった", "で", [], ["-て"]),
+  r("てしまう", "て", [], ["-て"]),
+  r("てしまった", "て", [], ["-て"]),
+  r("でしまう", "で", [], ["-て"]),
+  r("でしまった", "で", [], ["-て"]),
+  r("てください", "て", [], ["-て"]),
+  r("でください", "で", [], ["-て"]),
+
   // ── Te-form → dictionary form. Both bare (surface) and via the -て intermediate.
   r("って", "う", [], ["v5"]),
   r("って", "つ", [], ["v5"]),
@@ -146,6 +160,13 @@ const RULES: readonly Rule[] = [
   r("きた", "くる", [], ["vk"]),
   r("た", "る", [], ["v1"]),
   r("だ", "る", [], ["v1"]),
+
+  // 行く alone doubles its consonant where every other く verb takes い. Also in 持っていった.
+  r("ていって", "ていく", [], ["v5"]),
+  r("ていった", "ていく", [], ["v5"]),
+
+  // ── Imperative. The godan one is left out: its endings are those of too many nouns (雨, 亀).
+  r("ろ", "る", [], ["v1"]),
 
   // ── Negative → the -ない intermediate, then the godan a-row / ichidan drop.
   r("なかった", "ない", [], ["-ない"]),
@@ -268,7 +289,16 @@ const kuruKanji = (term: string): [string, Candidate] => [
   term,
   { term: "来る", conditions: ["vk"] }
 ];
+const iku = (term: string, dictionaryForm: string): [string, Candidate] => [
+  term,
+  { term: dictionaryForm, conditions: ["v5"] }
+];
 const WHOLE_WORD: ReadonlyMap<string, Candidate> = new Map([
+  iku("いった", "いく"),
+  iku("いって", "いく"),
+  iku("行った", "行く"),
+  iku("行って", "行く"),
+  suru("しろ"),
   suru("します"),
   suru("した"),
   suru("して"),

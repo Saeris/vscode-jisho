@@ -58,6 +58,7 @@ export const BrowseHeader = ({
                 className={styles.link}
                 onPress={crumb.onPress}
                 aria-label={crumb.ariaLabel}
+                data-view-start={i === 0 ? "" : undefined}
               >
                 {crumb.label}
               </Link>

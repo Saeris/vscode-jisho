@@ -4,6 +4,7 @@ import { Button } from "react-aria-components";
 import type { RadicalDto } from "../../shared/messages";
 import { radicalQuery } from "../queries";
 import { DetailHeader } from "../components/DetailHeader";
+import { LoadError } from "../components/LoadError";
 import styles from "./RadicalPicker.module.css";
 
 interface RadicalPickerProps {
@@ -28,7 +29,7 @@ export const RadicalPicker = ({
 }: RadicalPickerProps): React.ReactElement => {
   // Seeded from props, then owned locally — the user is free to toggle from here.
   const [selected, setSelected] = useState<string[]>(preselect ?? []);
-  const { data } = useQuery(radicalQuery(selected));
+  const { data, error, refetch } = useQuery(radicalQuery(selected));
 
   const toggle = (radical: string): void => {
     setSelected((prev) =>
@@ -62,6 +63,13 @@ export const RadicalPicker = ({
         ) : null}
       </DetailHeader>
 
+      {error === null ? null : (
+        <LoadError
+          error={error}
+          context="looking up radicals"
+          onRetry={(): void => void refetch()}
+        />
+      )}
       <div className={styles.picker} lang="ja">
         {groups.map(([strokeCount, radicals]) => (
           <div key={strokeCount} className={styles.group}>
@@ -76,6 +84,7 @@ export const RadicalPicker = ({
                   key={r.radical}
                   className={styles.radical}
                   data-selected={isSelected || undefined}
+                  aria-pressed={isSelected}
                   isDisabled={isDisabled}
                   onPress={() => toggle(r.radical)}
                 >

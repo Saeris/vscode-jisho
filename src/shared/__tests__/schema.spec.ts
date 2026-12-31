@@ -40,15 +40,20 @@ const SCHEMA_HASHES: Record<number, string> = {
 /** The schema the first published versions (0.1 to 0.3) shipped with. Pinned from here on. */
 const FIRST_PUBLISHED_SCHEMA = 6;
 
-const schemaSql = (): string =>
+/** The names dictionary has its own tables, under the same `SCHEMA_VERSION`. */
+const NAMES_SCHEMA_HASHES: Record<number, string> = {
+  12: "dd26a38a5e5aa2e041a9264eb5b1d68ff4a97785a9928b6b9d67d0f6c668b88a"
+};
+
+const sqlOf = (file: "schema" | "names-schema"): string =>
   readFileSync(
-    fileURLToPath(new URL("../../data/schema.sql", import.meta.url)),
+    fileURLToPath(new URL(`../../data/${file}.sql`, import.meta.url)),
     "utf8"
   );
 
 describe("schema drift guard", () => {
   it("pins the schema.sql content to the current SCHEMA_VERSION", () => {
-    const actual = createHash("sha256").update(schemaSql()).digest("hex");
+    const actual = createHash("sha256").update(sqlOf("schema")).digest("hex");
     const pinned = SCHEMA_HASHES[SCHEMA_VERSION];
     // No pinned hash for the current version → add one to SCHEMA_HASHES.
     expect(pinned).toBeDefined();
@@ -57,6 +62,14 @@ describe("schema drift guard", () => {
     // bump SCHEMA_VERSION in schema.ts, then add a SCHEMA_HASHES entry mapping it to the `actual`
     // hash shown in the failure diff below.
     expect(actual).toBe(pinned);
+  });
+
+  it("pins the names schema to the same version", () => {
+    // WHY: an installed names dictionary is kept while its version matches. Without a pin, a changed names table reached users as failed name searches and not as an update.
+    const actual = createHash("sha256")
+      .update(sqlOf("names-schema"))
+      .digest("hex");
+    expect(actual).toBe(NAMES_SCHEMA_HASHES[SCHEMA_VERSION]);
   });
 
   it("has a pinned hash for every published version up to the current one", () => {

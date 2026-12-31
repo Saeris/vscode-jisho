@@ -59,11 +59,12 @@ interface VerbBases {
   ba: string;
   imperative: string;
   volitional: string;
-  potential: string;
+  /** The derived verbs, which ある and くれる do not all have. */
+  potential?: string;
   /** ら抜き colloquial potential (食べれる), shown in parens when present. */
   potentialColloquial?: string;
-  passive: string;
-  causative: string;
+  passive?: string;
+  causative?: string;
 }
 
 const ichidanBases = (dict: string): VerbBases | null => {
@@ -117,8 +118,11 @@ const godanBases = (dict: string, pos: string): VerbBases | null => {
     bases.te = `${stem}うて`;
     bases.ta = `${stem}うた`;
   } else if (pos === "v5r-i") {
-    // ある's negative is the standalone ない, not あらない.
-    bases.nai = "";
+    // ある's negative is the standalone ない, not あらない, and what comes before it stays: 事がない. It has no other derived verbs, because its potential, あり得る, is an entry of its own.
+    bases.nai = dict.slice(0, -2);
+    delete bases.potential;
+    delete bases.passive;
+    delete bases.causative;
   } else if (pos === "v5aru") {
     // 下さる/いらっしゃる: polite base and imperative are the い-irregular 下さい.
     bases.masu = `${stem}い`;
@@ -127,19 +131,23 @@ const godanBases = (dict: string, pos: string): VerbBases | null => {
   return bases;
 };
 
-const suruBases = (dict: string): VerbBases | null => {
+/** One-kanji する verbs that are negated as godan verbs: 愛さない. The others keep しない: 達しない. */
+const NEGATED_WITH_SA = new Set(["愛する", "訳する", "略する", "属する"]);
+
+const suruBases = (dict: string, pos: string): VerbBases | null => {
   if (!dict.endsWith("する")) return null;
   const stem = dict.slice(0, -2);
   return {
     dict,
-    nai: `${stem}し`,
+    nai: NEGATED_WITH_SA.has(dict) ? `${stem}さ` : `${stem}し`,
     masu: `${stem}し`,
     te: `${stem}して`,
     ta: `${stem}した`,
     ba: `${stem}すれば`,
     imperative: `${stem}しろ`,
     volitional: `${stem}しよう`,
-    potential: `${stem}できる`,
+    // 勉強できる, but 愛せる: the one-kanji verbs (vs-s) do not take できる.
+    potential: pos === "vs-s" ? `${stem}せる` : `${stem}できる`,
     passive: `${stem}される`,
     causative: `${stem}させる`
   };
@@ -173,6 +181,23 @@ const kuruBases = (dict: string): VerbBases | null => {
 /** Negative of an ichidan-shaped derived form (potential/passive/causative all end in る). */
 const derivedNegative = (form: string): string => `${form.slice(0, -1)}ない`;
 
+/** A derived verb's row, when the verb has one. */
+const derivedRow = (
+  form: string,
+  affirmative: string | undefined,
+  colloquial?: string
+): ConjugationRow[] =>
+  affirmative === undefined
+    ? []
+    : [
+        {
+          form,
+          affirmative,
+          negative: derivedNegative(affirmative),
+          ...(colloquial === undefined ? {} : { colloquial })
+        }
+      ];
+
 const verbRows = (b: VerbBases): ConjugationRow[] => [
   { form: "Non-past", affirmative: b.dict, negative: `${b.nai}ない` },
   {
@@ -187,24 +212,9 @@ const verbRows = (b: VerbBases): ConjugationRow[] => [
     negative: `${b.masu}ませんでした`
   },
   { form: "Te-form", affirmative: b.te, negative: `${b.nai}なくて` },
-  {
-    form: "Potential",
-    affirmative: b.potential,
-    negative: derivedNegative(b.potential),
-    ...(b.potentialColloquial === undefined
-      ? {}
-      : { colloquial: b.potentialColloquial })
-  },
-  {
-    form: "Passive",
-    affirmative: b.passive,
-    negative: derivedNegative(b.passive)
-  },
-  {
-    form: "Causative",
-    affirmative: b.causative,
-    negative: derivedNegative(b.causative)
-  },
+  ...derivedRow("Potential", b.potential, b.potentialColloquial),
+  ...derivedRow("Passive", b.passive),
+  ...derivedRow("Causative", b.causative),
   { form: "Imperative", affirmative: b.imperative, negative: `${b.dict}な` },
   { form: "Volitional", affirmative: b.volitional, negative: "" },
   {
@@ -296,6 +306,8 @@ const naAdjectiveRows = (dict: string): ConjugationRow[] => [
 const forPos = (surface: string, pos: string): ConjugationRow[] | null => {
   if (pos === "v1" || pos === "v1-s") {
     const bases = ichidanBases(surface);
+    // くれる: the imperative is くれ, without the ろ.
+    if (bases !== null && pos === "v1-s") bases.imperative = bases.masu;
     return bases === null ? null : verbRows(bases);
   }
   if (/^v5(?:[ukgstnbmr]|k-s|r-i|u-s|aru)$/.test(pos)) {
@@ -303,12 +315,12 @@ const forPos = (surface: string, pos: string): ConjugationRow[] | null => {
     return bases === null ? null : verbRows(bases);
   }
   if (pos === "vs-i" || pos === "vs-s") {
-    const bases = suruBases(surface);
+    const bases = suruBases(surface, pos);
     return bases === null ? null : verbRows(bases);
   }
   if (pos === "vs") {
     // A suru-noun (勉強): the table conjugates the derived verb 勉強する.
-    const bases = suruBases(`${surface}する`);
+    const bases = suruBases(`${surface}する`, pos);
     return bases === null ? null : verbRows(bases);
   }
   if (pos === "vk") {

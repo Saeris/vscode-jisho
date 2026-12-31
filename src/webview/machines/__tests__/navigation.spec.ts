@@ -34,6 +34,30 @@ describe("navigationMachine", () => {
     expect(canGoBack(ctx)).toBe(false);
   });
 
+  it("leaves an open word list when another section is chosen", () => {
+    // WHY: a list opened from Vocab keeps the tab bar. Choosing Kanji there moved the highlight in the bar and left the list on screen.
+    const actor = createActor(navigationMachine).start();
+    actor.send({ type: "selectTab", tab: "vocab" });
+    actor.send({ type: "openWordList", id: "jlpt-n5" });
+    actor.send({ type: "selectTab", tab: "kanji" });
+    const ctx = actor.getSnapshot().context;
+    expect(activeView(ctx)).toEqual({ name: "search" });
+    expect(ctx.tab).toBe("kanji");
+  });
+
+  it("drops the tag filters when a search comes from elsewhere", () => {
+    // WHY: after #jlpt-n5, tapping a cross-reference searched for its word with the filter still on and no longer visible, so an ordinary word had "no results".
+    const actor = createActor(navigationMachine).start();
+    const search = { type: "setSearchQuery", query: "猫" } as const;
+    actor.send({ ...search, tags: ["jlpt-n5"] });
+    expect(actor.getSnapshot().context.tags).toEqual(["jlpt-n5"]);
+    actor.send({ type: "searchFor", term: "稀" });
+    expect(actor.getSnapshot().context.tags).toEqual([]);
+    actor.send({ ...search, tags: ["jlpt-n5"] });
+    actor.send({ type: "appendToSearch", char: "犬" });
+    expect(actor.getSnapshot().context.tags).toEqual([]);
+  });
+
   it("keeps the active tab when a detail view is pushed and popped", () => {
     // WHY: Home returns to "whichever tab you left", which only works if opening a word does not
     // quietly reset the section. The tab has to outlive the round trip.
@@ -417,6 +441,7 @@ describe("hydrateContext", () => {
         forwardStack: [],
         searchQuery: "",
         selectedSegment: null,
+        tags: [],
         tab: "search"
       });
     }

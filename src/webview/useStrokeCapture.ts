@@ -36,7 +36,9 @@ export interface StrokeCapture {
   onPointerDown: (event: React.PointerEvent) => void;
   onPointerMove: (event: React.PointerEvent) => void;
   onPointerUp: () => Promise<void>;
-  undo: () => void;
+  /** The system took the pointer (a scroll, a gesture): the stroke being drawn was not meant. */
+  onPointerCancel: () => void;
+  undo: () => Promise<void>;
   clear: () => void;
   /** Whether there is anything to undo or clear — drives the controls' disabled state. */
   hasStrokes: boolean;
@@ -63,9 +65,24 @@ export const useStrokeCapture = (
   const [strokes, setStrokes] = useState<Point[][]>([]);
   const [candidates, setCandidates] = useState<string[]>([]);
   const drawing = useRef(false);
+  /** Counts the changes to the drawing, so an answer about an older one is dropped. */
+  const revision = useRef(0);
   const surface = useRef<SVGSVGElement>(null);
 
   const sync = (): void => setStrokes(strokesRef.current.map((s) => [...s]));
+
+  /** Offer candidates for the drawing as it is now. An empty one has none. */
+  const recognizeDrawing = async (): Promise<void> => {
+    const current = ++revision.current;
+    if (strokesRef.current.length === 0) {
+      setCandidates([]);
+      return;
+    }
+    const recognize = await loadRecognizer();
+    if (revision.current !== current) return;
+    // From the ref, not a render closure: the last points of the stroke may not have committed yet.
+    setCandidates(recognize(strokesRef.current));
+  };
 
   const toLocal = (event: React.PointerEvent): Point => {
     const rect = surface.current?.getBoundingClientRect();
@@ -82,6 +99,8 @@ export const useStrokeCapture = (
     hasStrokes: strokes.length > 0,
 
     onPointerDown: (event) => {
+      // A second finger or the right button would start a stroke inside the one being drawn.
+      if (event.button !== 0 || !event.isPrimary) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       drawing.current = true;
       strokesRef.current.push([toLocal(event)]);
@@ -97,21 +116,26 @@ export const useStrokeCapture = (
     onPointerUp: async () => {
       if (!drawing.current) return;
       drawing.current = false;
-      const recognize = await loadRecognizer();
-      // From the ref, not a render closure: the last points of the stroke may not have committed yet.
-      setCandidates(recognize(strokesRef.current));
+      await recognizeDrawing();
     },
 
-    undo: () => {
+    onPointerCancel: () => {
+      if (!drawing.current) return;
+      drawing.current = false;
       strokesRef.current.pop();
       sync();
-      // Candidates described a drawing that no longer exists; an empty canvas must not keep offering
-      // guesses from strokes the user removed.
-      if (strokesRef.current.length === 0) setCandidates([]);
+    },
+
+    undo: async () => {
+      strokesRef.current.pop();
+      sync();
+      // The candidates described a drawing that no longer exists.
+      await recognizeDrawing();
     },
 
     clear: () => {
       strokesRef.current = [];
+      revision.current++;
       setStrokes([]);
       setCandidates([]);
     }

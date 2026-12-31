@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "./motion";
 
 /** Milliseconds per stroke — the unit converting the clock's currentTime ↔ stroke numbers. */
 export const MS_PER_STROKE = 600;
-
-const prefersReducedMotion = (): boolean =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export interface StrokeClock {
   /** Attach to the element the animation is created on. */

@@ -5,8 +5,9 @@
  */
 import { groupSegments, stripRuby } from "./hover";
 import { stripRubyText, toRubyMarkdown } from "../shared/ruby";
+import { perLine, proseRuns } from "./rewrite";
 import { segment } from "./tokenizer";
-import { hasKanji, japaneseRuns } from "../shared/japanese";
+import { hasKanji } from "../shared/japanese";
 
 /**
  * Annotate every kanji-bearing word group in a line. Words that already carry ruby markup are
@@ -20,7 +21,7 @@ export const addFuriganaToLine = async (line: string): Promise<string> => {
   const stripped = stripRuby(line, "keep");
   // Collect replacements first, apply right-to-left so earlier indexes stay valid.
   const edits: Array<{ start: number; end: number; text: string }> = [];
-  const runs = japaneseRuns(stripped.text).filter((run) => hasKanji(run.text));
+  const runs = proseRuns(line, stripped);
   const grouped = await Promise.all(
     runs.map(async (run) => groupSegments(await segment(run.text)))
   );
@@ -38,8 +39,16 @@ export const addFuriganaToLine = async (line: string): Promise<string> => {
       // happens when ruby markup sits inside it. Re-wrapping would nest braces.
       if (origEnd - origStart !== group.surface.length) continue;
 
-      const reading = group.parts.map((part) => part.reading ?? "").join("");
-      if (reading === "") continue;
+      // A kanji the dictionary does not know has no reading, and without its share the rest would be written over the whole word: {嗤う|う}.
+      const unread = group.parts.some(
+        (part) => (part.reading ?? "") === "" && hasKanji(part.surface)
+      );
+      if (unread) continue;
+      const reading = group.parts
+        .map(({ reading: read = "", surface }) =>
+          read === "" ? surface : read
+        )
+        .join("");
       const annotated = toRubyMarkdown(group.surface, reading);
       if (annotated !== group.surface) {
         edits.push({ start: origStart, end: origEnd, text: annotated });
@@ -68,20 +77,8 @@ export const addFuriganaToLine = async (line: string): Promise<string> => {
 export const removeFuriganaFromLine = (line: string): string =>
   stripRubyText(line);
 
-/** Split-transform-join over lines, preserving the text's own line endings. */
-const perLine = async (
-  text: string,
-  transform: (line: string) => Promise<string> | string
-): Promise<string> => {
-  const parts = text.split(/(?<eol>\r?\n)/);
-  const out = await Promise.all(
-    parts.map(async (part) => (/^\r?\n$/.test(part) ? part : transform(part)))
-  );
-  return out.join("");
-};
-
 export const addFurigana = async (text: string): Promise<string> =>
-  perLine(text, addFuriganaToLine);
+  perLine(text, addFuriganaToLine, { proseOnly: true });
 
 export const removeFurigana = async (text: string): Promise<string> =>
-  perLine(text, removeFuriganaFromLine);
+  perLine(text, removeFuriganaFromLine, { proseOnly: false });
