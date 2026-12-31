@@ -452,7 +452,9 @@ The same cards appear in VS Code's **Markdown preview**. Hovers there cover page
 
 The hovers use the dictionary that Jisho downloads when you first open its panel, so open the panel once if a preview shows none.
 
-The preview cannot ask for one word at a time, so Jisho looks up every Japanese word on the page when it is rendered. Words you add while the preview is open get their hovers with your next edit, or about ten seconds after you stop. If a long document is slow to preview, turn its hovers off with the Jisho button in the preview's title bar, or with `vscode-jisho.hover.markdownPreview`.
+The preview cannot ask for one word at a time, so Jisho looks up every Japanese word on the page when it is rendered. Words you add while the preview is open get their hovers with your next edit, or about ten seconds after you stop. In that second case the preview reloads, which closes any section you opened in it.
+
+If that gets in your way, or a long document is slow to preview, run **Jisho: Toggle Hovers in Markdown Preview** or set `vscode-jisho.hover.markdownPreview` to `false`. Jisho then leaves the preview alone, and hovers in the editor keep working.
 
 To turn all hovers off, set `vscode-jisho.hover.enabled` to `false`.
 
@@ -493,8 +495,7 @@ Run these from the Command Palette, or from the **Jisho** submenu in the editor'
 | **Jisho: Add Word Spacing (分かち書き)**       | Puts spaces between words                       |
 | **Jisho: Remove Word Spacing**                 | Takes them back out                             |
 | **Jisho: Toggle Parts of Speech Highlighting** | Turns the part-of-speech colors on or off       |
-| **Jisho: Turn Off Hovers in Markdown Preview** | Stops looking words up for the preview          |
-| **Jisho: Turn On Hovers in Markdown Preview**  | Starts again                                    |
+| **Jisho: Toggle Hovers in Markdown Preview**   | Turns the Markdown preview's hovers on or off   |
 | **Jisho: Open Settings**                       | Opens Jisho's settings                          |
 | **Jisho: Check for Dictionary Updates**        | Checks for newer dictionary data                |
 | **Jisho: Report an Issue**                     | Files a bug report with your setup filled in    |

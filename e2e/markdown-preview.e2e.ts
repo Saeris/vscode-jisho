@@ -7,6 +7,7 @@ import {
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchVSCode, type Launched } from "./launch";
+import { runCommand } from "./webview";
 
 /**
  * Dictionary hovers in VS Code's built-in Markdown preview.
@@ -148,16 +149,16 @@ test("the card's link opens the word in the panel", async () => {
   }).toPass({ timeout: 20_000 });
 });
 
-test("the title bar button turns the preview's hovers off and on", async () => {
-  // WHY: a long page pays for every word, so the switch has to be where the reader is. Off must remove the hovers from an open preview, and on must bring them back.
+test("the toggle command turns the preview's hovers off and on", async () => {
+  // WHY: the hovers cost lookups and page reloads, so a reader must be able to be rid of them. Off must remove them from an open preview, and on must bring them back.
   const win = app().window;
   const data = preview().locator("#vscode-jisho-hovers");
-  await win
-    .getByRole("button", { name: "Turn Off Hovers in Markdown Preview" })
-    .click();
+  const toggle = async (): Promise<void> =>
+    runCommand(win, "Toggle Hovers in Markdown Preview");
+  // Keystrokes for the palette die inside a webview, and the last test left the focus in one.
+  await win.getByRole("tab", { name: /^Explorer/ }).click();
+  await toggle();
   await expect(data).toHaveCount(0);
-  await win
-    .getByRole("button", { name: "Turn On Hovers in Markdown Preview" })
-    .click();
+  await toggle();
   await expect(data).toHaveAttribute("data-hovers", /食べる/);
 });

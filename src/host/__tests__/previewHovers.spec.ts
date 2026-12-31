@@ -357,6 +357,26 @@ describe("previewHoverProvider", () => {
     expect(deps.segment).not.toHaveBeenCalled();
   });
 
+  it("never reloads a preview while switched off", async () => {
+    // WHY: a reload closes what the reader opened, and that is a reason to turn the hovers off. Other settings and dictionary updates must not bring it back.
+    const { provider, hovers } = preview(fakeDeps());
+    hovers("猫はいる");
+    // Turned off with a refresh still due: the one that removes the hovers is the last.
+    switches.on = false;
+    provider.reset();
+    expect(refreshes.count).toBe(1);
+    hovers("猫はいる");
+    provider.reset();
+    provider.dictionaryChanged("swapping");
+    provider.dictionaryChanged("ready");
+    await pause(20);
+    expect(refreshes.count).toBe(1);
+    // On again, the open pages need their hovers back.
+    switches.on = true;
+    provider.reset();
+    expect(refreshes.count).toBe(2);
+  });
+
   it("fetches a word once in a session, on whatever page it appears", async () => {
     // WHY: every edit renders the page again with a new sentence, and its words are mostly ones already seen. Asking the dictionary again each time is the waste this cache is for.
     const deps = fakeDeps({ segment: eachCharacter });

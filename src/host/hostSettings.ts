@@ -75,19 +75,6 @@ export const grammarEnabled = (): boolean =>
     .getConfiguration("vscode-jisho")
     .get<boolean>("grammar.enabled", true);
 
-/** Write one boolean setting to the scope its value came from. See `toggleBoolean` for why. */
-const setBoolean = async (key: string, next: boolean): Promise<void> => {
-  const config = vscode.workspace.getConfiguration("vscode-jisho");
-  const setting = config.inspect<boolean>(key);
-  const target =
-    setting?.workspaceFolderValue === undefined
-      ? setting?.workspaceValue === undefined
-        ? vscode.ConfigurationTarget.Global
-        : vscode.ConfigurationTarget.Workspace
-      : vscode.ConfigurationTarget.WorkspaceFolder;
-  await config.update(key, next, target);
-};
-
 /**
  * Flip one boolean setting, and say which way it went.
  *
@@ -100,21 +87,28 @@ const setBoolean = async (key: string, next: boolean): Promise<void> => {
  */
 const toggleBoolean = async (key: string): Promise<boolean> => {
   const config = vscode.workspace.getConfiguration("vscode-jisho");
+  const setting = config.inspect<boolean>(key);
   const next = !(config.get<boolean>(key) ?? false);
-  await setBoolean(key, next);
+  const target =
+    setting?.workspaceFolderValue === undefined
+      ? setting?.workspaceValue === undefined
+        ? vscode.ConfigurationTarget.Global
+        : vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.WorkspaceFolder;
+  await config.update(key, next, target);
   return next;
 };
 
 /**
- * Whether the Markdown preview gets hovers. Its own setting because the preview looks up every word of a page beforehand, which the editor's hover never does.
+ * Whether the Markdown preview gets hovers. Its own setting because the preview looks up every word of a page beforehand and is reloaded to show the answers, which the editor's hover never does.
  */
 export const previewHoversEnabled = (): boolean =>
   vscode.workspace
     .getConfiguration("vscode-jisho")
     .get<boolean>("hover.markdownPreview", true);
 
-export const setPreviewHovers = async (enabled: boolean): Promise<void> =>
-  setBoolean("hover.markdownPreview", enabled);
+export const togglePreviewHovers = async (): Promise<boolean> =>
+  toggleBoolean("hover.markdownPreview");
 
 export const toggleHighlighting = async (): Promise<boolean> =>
   toggleBoolean("highlighting.enabled");

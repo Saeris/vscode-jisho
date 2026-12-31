@@ -223,6 +223,8 @@ export class PreviewHoverProvider implements vscode.Disposable {
   #refresh: NodeJS.Timeout | undefined;
   /** A lookup failed, so a page waits for a dictionary that works. */
   #failed = false;
+  /** Whether the open pages may hold hovers. When not, there is nothing on them to draw again. */
+  #on: boolean;
   /** The dictionary was replaced, so the answers kept are the old one's. */
   #outdated = false;
   #cancel = new vscode.CancellationTokenSource();
@@ -235,6 +237,12 @@ export class PreviewHoverProvider implements vscode.Disposable {
       ...options
     };
     this.#words = this.#rememberWords();
+    this.#on = this.#isOn();
+  }
+
+  #isOn(): boolean {
+    const { enabled, deps } = this.#options;
+    return enabled() && deps.hoverEnabled();
   }
 
   /** Add the hovers to everything the preview renders. VS Code calls this through our exports. */
@@ -252,10 +260,16 @@ export class PreviewHoverProvider implements vscode.Disposable {
     return md;
   };
 
-  /** A hover setting changed, or the preview's hovers were turned off: release every answer and draw the previews again. */
+  /**
+   * A hover setting changed, or the preview's hovers were turned off: release every answer and draw the previews again.
+   *
+   * With the hovers off before and after, the previews are left alone: a refresh reloads the page, and someone who turned them off may have done so to be rid of that.
+   */
   reset(): void {
+    const wasOn = this.#on;
+    this.#on = this.#isOn();
     this.#release();
-    void refreshPreviews();
+    if (wasOn || this.#on) void refreshPreviews();
   }
 
   /**
@@ -349,8 +363,7 @@ export class PreviewHoverProvider implements vscode.Disposable {
   }
 
   #hoversFor(html: string, page: string): string {
-    const { enabled, deps } = this.#options;
-    if (!enabled() || !deps.hoverEnabled()) return "";
+    if (!this.#isOn()) return "";
     const onPage = pageRuns(html);
     const runs = hasKana(onPage) ? onPage : [];
     const known = new Map<string, RunHovers>();

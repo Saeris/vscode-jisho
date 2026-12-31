@@ -103,22 +103,9 @@
         "category": "Jisho"
       },
       {
-        "command": "vscode-jisho.disablePreviewHovers",
-        "title": "Turn Off Hovers in Markdown Preview",
-        "category": "Jisho",
-        "icon": {
-          "light": "media/preview-hovers-on-light.svg",
-          "dark": "media/preview-hovers-on-dark.svg"
-        }
-      },
-      {
-        "command": "vscode-jisho.enablePreviewHovers",
-        "title": "Turn On Hovers in Markdown Preview",
-        "category": "Jisho",
-        "icon": {
-          "light": "media/preview-hovers-off-light.svg",
-          "dark": "media/preview-hovers-off-dark.svg"
-        }
+        "command": "vscode-jisho.togglePreviewHovers",
+        "title": "Toggle Hovers in Markdown Preview",
+        "category": "Jisho"
       },
       {
         "command": "vscode-jisho.openSettings",
@@ -182,7 +169,7 @@
         "vscode-jisho.hover.markdownPreview": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the dictionary hover in VS Code's Markdown preview as well.\n\nThe preview cannot ask for one word at a time, so every Japanese word on the page is looked up when the page is rendered. Turn this off if a long document is slow to preview. The Jisho button in the preview's title bar switches it too. Requires `#vscode-jisho.hover.enabled#`."
+          "markdownDescription": "Show the dictionary hover in VS Code's Markdown preview as well.\n\nThe preview cannot ask for one word at a time, so every Japanese word on the page is looked up when the page is rendered. New words that you type get their hovers with your next edit, or about ten seconds after you stop. That second case reloads the preview, which closes any section you opened in it.\n\nTurn this off if the reload gets in your way, or if a long document is slow to preview. Jisho then leaves the preview alone. **Jisho: Toggle Hovers in Markdown Preview** switches it too. Requires `#vscode-jisho.hover.enabled#`."
         },
         "vscode-jisho.grammar.enabled": {
           "type": "boolean",
@@ -258,28 +245,6 @@
       }
     ],
     "menus": {
-      "commandPalette": [
-        {
-          "command": "vscode-jisho.disablePreviewHovers",
-          "when": "config.vscode-jisho.hover.markdownPreview"
-        },
-        {
-          "command": "vscode-jisho.enablePreviewHovers",
-          "when": "!config.vscode-jisho.hover.markdownPreview"
-        }
-      ],
-      "editor/title": [
-        {
-          "command": "vscode-jisho.disablePreviewHovers",
-          "when": "config.vscode-jisho.hover.enabled && config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
-          "group": "navigation@9"
-        },
-        {
-          "command": "vscode-jisho.enablePreviewHovers",
-          "when": "config.vscode-jisho.hover.enabled && !config.vscode-jisho.hover.markdownPreview && (activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor')",
-          "group": "navigation@9"
-        }
-      ],
       "editor/context": [
         {
           "submenu": "vscode-jisho.editorSubmenu",

@@ -9,9 +9,9 @@ import {
   SUPPORTED_LANGUAGES,
   VIEW_ID,
   previewHoversEnabled,
-  setPreviewHovers,
   toggleCodeComments,
-  toggleHighlighting
+  toggleHighlighting,
+  togglePreviewHovers
 } from "./host/hostSettings";
 import { CommentScopes } from "./host/grammar";
 import { beginTrace, endTrace, formatTrace, log } from "./host/log";
@@ -189,18 +189,15 @@ function activateJisho(context: vscode.ExtensionContext): JishoExports {
         );
       }
     ),
-    // Two commands rather than one toggle, so the preview's title bar shows which state it is in.
-    ...[true, false].map((enabled) =>
-      vscode.commands.registerCommand(
-        `vscode-jisho.${enabled ? "enable" : "disable"}PreviewHovers`,
-        async () => {
-          await setPreviewHovers(enabled);
-          vscode.window.setStatusBarMessage(
-            `Jisho: hovers in Markdown preview ${enabled ? "on" : "off"}`,
-            3000
-          );
-        }
-      )
+    vscode.commands.registerCommand(
+      "vscode-jisho.togglePreviewHovers",
+      async () => {
+        const enabled = await togglePreviewHovers();
+        vscode.window.setStatusBarMessage(
+          `Jisho: hovers in Markdown preview ${enabled ? "on" : "off"}`,
+          3000
+        );
+      }
     ),
     vscode.commands.registerCommand("vscode-jisho.openSettings", () => {
       void vscode.commands.executeCommand(
