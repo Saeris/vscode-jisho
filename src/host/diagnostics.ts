@@ -9,7 +9,7 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
 import type { DiagnosticField, Diagnostics } from "../shared/diagnostics";
-import { namesDatabaseExists } from "./ensureDatabase";
+import { namesDatabaseExists, wordStorageDir } from "./ensureDatabase";
 
 /** The settings whose values change behaviour, and the defaults they are compared against. */
 const SETTING_DEFAULTS: Record<string, string | number | boolean> = {
@@ -52,7 +52,7 @@ const dictionaryRevision = async (
 ): Promise<string> => {
   try {
     const uri = vscode.Uri.joinPath(
-      context.globalStorageUri,
+      await wordStorageDir(context),
       "jisho.db.version"
     );
     return (await vscode.workspace.fs.readFile(uri)).toString().trim();
