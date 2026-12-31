@@ -7,13 +7,12 @@
  */
 import * as vscode from "vscode";
 import {
-  groupSegments,
   japaneseRunAt,
   resolveWord,
   stripRuby,
-  toStrippedIndex
+  toStrippedIndex,
+  wordsOfRun
 } from "./hover";
-import { hasKanji } from "../shared/japanese";
 import { segment } from "./tokenizer";
 
 /**
@@ -38,9 +37,7 @@ export const targetWord = async (): Promise<
   const cursor = toStrippedIndex(stripped, position.character);
   const run = japaneseRunAt(stripped.text, cursor);
   if (run === null) return undefined;
-  const groups = hasKanji(run.text)
-    ? groupSegments(await segment(run.text))
-    : [];
+  const groups = await wordsOfRun(run.text, segment);
   const { surface, lookup } = resolveWord(run, groups, cursor);
   return { surface, lookup };
 };

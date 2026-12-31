@@ -330,6 +330,12 @@ describeIfDb("Dictionary (against built jisho.db)", () => {
     await expect(dict.resolveByLemma("本", "noun")).resolves.not.toBeNull();
   });
 
+  test("resolveByLemma prefers the entry a reading is common for", async () => {
+    // WHY: 彼方 ("yonder") is かなた and only rarely あなた, but it is frequent in newspapers and 貴方 is not ranked at all, so あなた answered "beyond".
+    const you = await dict.resolveByLemma("あなた", "pronoun", "アナタ");
+    expect(you?.glossPreview).toBe("you");
+  });
+
   test("resolveByLemma returns null for an unknown lemma", async () => {
     // WHY: the caller falls back to `search` only when this returns null, so an unmatched lemma must.
     await expect(
@@ -1225,6 +1231,32 @@ const cleanup = (tmp: string): void => {
     rmSync(`${tmp}${suffix}`, { force: true });
   }
 };
+
+describeIfDbForVersion("words the common dictionary leaves out", () => {
+  test("a rare kanji word does not count as one written in kana", async () => {
+    // WHY: only the full dictionary has 梳く ("to comb"), so no other test here sees it. Its kanji is not a common one, and that used to make it "usually kana": すいた in お腹がすいた was combed, not empty.
+    const tmp = withCorruptedCopy((db) => {
+      db.exec(`
+        INSERT INTO words (id, is_common) VALUES ('rare', 0);
+        INSERT INTO kanji (word_id, position, text) VALUES ('rare', 0, '梳く');
+        INSERT INTO kana (word_id, position, text) VALUES ('rare', 0, 'すく');
+        INSERT INTO senses (id, word_id, position) VALUES (999999999, 'rare', 0);
+        INSERT INTO glosses VALUES (999999999, 0, 'to comb');
+        INSERT INTO sense_tags VALUES (999999999, 'pos', 'v5k');
+        INSERT INTO search_terms (word_id, kind, term, term_lower)
+          VALUES ('rare', 'kana', 'すく', 'すく');
+      `);
+    });
+    const dict = await Dictionary.open(tmp);
+    try {
+      const word = await dict.resolveByLemma("すく", "verb", "スク");
+      expect(word?.headword).toBe("空く");
+    } finally {
+      await dict.close();
+      cleanup(tmp);
+    }
+  });
+});
 
 describeIfDbForVersion("schema version guard", () => {
   test("opens a matching-version database", async () => {

@@ -74,8 +74,12 @@ const fakeDeps = (overrides: Partial<HoverDeps> = {}): HoverDeps => ({
   segment: vi.fn<HoverDeps["segment"]>(async (text) => [
     { surface: text, lemma: text, reading: "", pos: "noun", parts: [] }
   ]),
-  search: async (lookup) => [{ id: lookup, headword: lookup }],
-  resolveByLemma: async (lemma) => ({ id: lemma, headword: lemma }),
+  search: async (lookup) => [{ id: lookup, headword: lookup, common: true }],
+  resolveByLemma: async (lemma) => ({
+    id: lemma,
+    headword: lemma,
+    common: true
+  }),
   // Only the fields the card reads.
   getWord: vi.fn<HoverDeps["getWord"]>(
     async () => ({ kana: [], senses: [] }) as never

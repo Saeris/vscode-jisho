@@ -6,23 +6,6 @@
  */
 import type { PartOfSpeech } from "./messages";
 
-/** Narrow a raw string to a PartOfSpeech, or "other" when it isn't one of the known categories. */
-export const asPartOfSpeech = (raw: string): PartOfSpeech => {
-  switch (raw) {
-    case "verb":
-    case "noun":
-    case "adjective":
-    case "adverb":
-    case "particle":
-    case "auxiliary": {
-      return raw;
-    }
-    default: {
-      return "other";
-    }
-  }
-};
-
 /**
  * Whether a JMdict POS code is compatible with a coarse tokenizer POS. Deliberately permissive within
  * a category (all `v*` verb classes count as "verb") — the goal is to REJECT a cross-category match
@@ -65,12 +48,13 @@ export const posMatches = (coarse: PartOfSpeech, code: string): boolean => {
       return code === "adj-pn" || code.startsWith("adj");
     }
     case "particle": {
-      return code === "prt";
+      // 助詞, plus 接続詞 (しかし, だから), which the tokenizer files here too.
+      return code === "prt" || code === "conj";
     }
     case "utterance": {
-      // 感動詞 / フィラー, plus the conjunctions folded in here for colouring. JMdict: `int`
-      // (interjection), `conj` (conjunction), `exp` (expression — many greetings are tagged this).
-      return code === "int" || code === "conj" || code === "exp";
+      // 感動詞 / フィラー. JMdict: `int` (interjection), `exp` (expression — many greetings are
+      // tagged this).
+      return code === "int" || code === "exp";
     }
     case "auxiliary": {
       return code.startsWith("aux") || code === "cop";
