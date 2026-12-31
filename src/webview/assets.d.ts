@@ -2,7 +2,7 @@
  * Ambient declarations for non-TS imports Vite resolves (CSS Modules, `?raw` assets).
  *
  * The CSS Module fallback exists so the CLI typecheck (`vp check`) accepts them; the editor's
- * `typescript-plugin-css-modules` provides more precise per-file class-name types that shadow this.
+ * `vp run check:css` checks the class names themselves (tsconfig.css.json).
  */
 declare module "*.module.css" {
   const classes: Readonly<Record<string, string>>;

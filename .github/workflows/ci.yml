@@ -104,6 +104,9 @@ jobs:
 
       - run: vp check
 
+      # Class names against their CSS modules, which `vp check` does not know (tsconfig.css.json).
+      - run: vp run check:css
+
       # The tokenizer loads IPADIC from a directory at runtime, so the corpus, spacing, furigana and
       # tokenizer specs cannot run without it. It is a gitignored build artifact (~16MB from GitHub's
       # own CDN), which is why it is provisioned here rather than committed.
