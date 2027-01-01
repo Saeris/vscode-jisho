@@ -115,7 +115,10 @@ const context = {
 
 const BUNDLED_DB = "/ext/assets/jisho.db";
 const BUNDLED_VERSION = "/ext/assets/jisho.db.version";
-const CACHED_DB = "/storage/jisho.db";
+/** Where a dev build keeps its linked copy. */
+const CACHED_DB = "/storage/dev/jisho.db";
+/** Where the installed extension keeps its download — in the SAME global storage as a dev build's. */
+const DOWNLOADED_DB = "/storage/jisho.db";
 
 describe("ensureDatabase", () => {
   beforeEach(() => {
@@ -187,7 +190,7 @@ describe("ensureDatabase", () => {
     // grammar notes kept working, because those read in-memory tables and never touch the database.
     // Half-working hovers with no error is the worst possible symptom.
     files.set(CACHED_DB, "db-v0");
-    files.set("/storage/jisho.db.version", "version-0"); // stale, so a refresh is attempted
+    files.set(`${CACHED_DB}.version`, "version-0"); // stale, so a refresh is attempted
     writesFail = true;
 
     const path = await ensureDatabase(context);
@@ -195,6 +198,24 @@ describe("ensureDatabase", () => {
     // A stale dictionary beats no dictionary. The caller gets a usable path either way.
     expect(path).toBe(CACHED_DB);
     expect(files.get(CACHED_DB)).toBe("db-v0");
+  });
+
+  it("keeps a dev build's copy apart from the installed extension's download", async () => {
+    // WHY (reported): an F5 host and the installed extension have the same id, so they share one
+    // global storage folder — and need different schemas whenever a branch is ahead of the release.
+    // The installed extension in another window held its schema-6 download open, every re-link
+    // failed with EBUSY, and the dev host served a dictionary it could not read, with an "Update"
+    // button that could not help. Had the re-link worked, the installed extension would have lost
+    // its own dictionary instead.
+    files.set(DOWNLOADED_DB, "installed-db");
+    files.set(`${DOWNLOADED_DB}.version`, "full schema6");
+
+    const path = await ensureDatabase(context);
+
+    expect(path).toBe(CACHED_DB);
+    expect(files.get(CACHED_DB)).toBe("db-v1");
+    expect(files.get(DOWNLOADED_DB)).toBe("installed-db");
+    expect(files.get(`${DOWNLOADED_DB}.version`)).toBe("full schema6");
   });
 
   it("still throws when a refresh is blocked and there is NO database", async () => {
@@ -212,9 +233,9 @@ describe("ensureDatabase", () => {
     files.delete(BUNDLED_DB);
     files.delete(BUNDLED_VERSION);
     const path = await ensureDatabase(context);
-    expect(path).toBe(CACHED_DB);
-    expect(downloadMock).toHaveBeenCalledWith(CACHED_DB);
-    expect(files.get(CACHED_DB)).toBe("downloaded-db");
+    expect(path).toBe(DOWNLOADED_DB);
+    expect(downloadMock).toHaveBeenCalledWith(DOWNLOADED_DB);
+    expect(files.get(DOWNLOADED_DB)).toBe("downloaded-db");
   });
 
   it("does not re-download when a downloaded copy already exists", async () => {

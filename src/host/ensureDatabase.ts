@@ -7,7 +7,8 @@
  *
  * Two backends behind one signature:
  *   - **dev:** link (or copy) the locally-built `assets/jisho.db` (produced by `vp run build:data`)
- *     that sits alongside the extension source when running via F5.
+ *     that sits alongside the extension source when running via F5, into its own `dev/` folder
+ *     (see `wordStorageDir`).
  *   - **installed:** download the full dictionary from its schema's GitHub Release
  *     (`dictionary-v7`) with a progress notification, sha256-verified (see `download.ts`).
  */
@@ -18,6 +19,8 @@ import { log } from "./log";
 
 const DB_NAME = "jisho.db";
 const VERSION_NAME = "jisho.db.version";
+/** The folder a dev build keeps its copy in, apart from the installed extension's (see `wordStorageDir`). */
+const DEV_DIR = "dev";
 
 /**
  * Materialize `from` at `to` as a HARD LINK, falling back to a byte copy.
@@ -88,12 +91,35 @@ const readText = async (uri: vscode.Uri): Promise<string | undefined> => {
   }
 };
 
+/**
+ * Where this build keeps the word dictionary: global storage for an installed extension, and a
+ * `dev/` folder inside it for a dev build (one with `assets/jisho.db` beside the source).
+ *
+ * The two must not share a file. An F5 host has the same extension id as the installed extension,
+ * so both get the same `globalStorageUri`, and they need different dictionaries whenever a branch
+ * has a newer schema than the release. Sharing failed in both directions:
+ *   - The installed extension in another window holds its download open, so on Windows every
+ *     re-link failed with EBUSY. The dev host then served the installed schema, which it cannot
+ *     read: "Your dictionary is older than this version of Jisho needs", with nothing to update.
+ *   - A re-link that worked put the dev schema where the installed extension looks, and the
+ *     installed extension could not read its own dictionary until it downloaded it again.
+ *
+ * A folder, not a second file name: the storage sweep deletes stray `jisho*.db` files but skips
+ * folders, and the installed extension's sweep runs in this same storage.
+ */
+export const wordStorageDir = async (
+  context: vscode.ExtensionContext
+): Promise<vscode.Uri> =>
+  (await exists(vscode.Uri.joinPath(context.extensionUri, "assets", DB_NAME)))
+    ? vscode.Uri.joinPath(context.globalStorageUri, DEV_DIR)
+    : context.globalStorageUri;
+
 export const ensureDatabase = async (
   context: vscode.ExtensionContext,
   /** Download progress, 0-100, for the panel — VS Code's notification gets it too. */
   onProgress: (percent: number) => void = () => {}
 ): Promise<string> => {
-  const storageDir = context.globalStorageUri;
+  const storageDir = await wordStorageDir(context);
   await vscode.workspace.fs.createDirectory(storageDir);
   const target = vscode.Uri.joinPath(storageDir, DB_NAME);
   const targetVersion = vscode.Uri.joinPath(storageDir, VERSION_NAME);
